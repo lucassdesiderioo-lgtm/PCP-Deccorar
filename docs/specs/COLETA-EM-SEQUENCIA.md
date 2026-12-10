@@ -15,6 +15,12 @@
 > - **D4** — **ninguém** passa por cima da trava;
 > - o **corte** de cada coleta se lança como o ML informa (hoje, "5 horas"), e o
 >   upload seguinte oferece a mesma coleta ou uma nova.
+> - **D5** — Operação lança a coleta nova pelo upload; **D6** — "a coleta não
+>   passou" solta a trava; **D7** — sim, a caixa de dia anterior esquecida no
+>   carrinho também trava;
+> - **D8** — o corte é o **tempo de preparação** combinado com o ML: **5 horas
+>   antes do início da janela** (coleta das 8h às 10h → corte 03:00). Não se
+>   digita: é calculado.
 
 ---
 
@@ -35,6 +41,16 @@
    anterior e não conferida**, então não pega nenhum dos dois casos.
 
 ## 2. As regras (rascunho)
+
+### R-SEQ-00 — o corte é o início da janela menos a preparação (D8)
+
+- `config.preparacao_horas` = **5**, na 906 Parâmetros (nível Admin). O corte de
+  cada coleta é **início da janela − preparação**: 08:00 → 03:00; 07:45 →
+  02:45; 12:15 → 07:15. Ninguém digita o corte, nem na 206 nem no upload.
+- ⚠️ A vírgula para trás de meia-noite (coleta às 04:00 → corte 23:00 da
+  véspera) é mostrada como "23:00 do dia anterior".
+- O corte lançado à mão na 206 antes da mudança fica como história; a 206
+  passa a mostrar o calculado.
 
 ### R-SEQ-01 — o upload sempre diz a saída (D3)
 
@@ -74,10 +90,17 @@
 ### R-SEQ-03 — as vendas do dia seguinte só imprimem com o dia de hoje entregue (D2, D4)
 
 - A 201 **recusa imprimir venda adiantada** (data de despacho depois de hoje)
-  enquanto existir caixa **impressa hoje** que ainda **não saiu da fábrica**:
-  - não conferida (sem bipe na 202), **ou**
-  - conferida e ainda num destino (carrinho ou Carro da agência), sem a entrega
+  enquanto existir, de hoje:
+  - caixa **impressa e não conferida** (sem bipe na 202), de qualquer coleta;
+    **ou**
+  - caixa **conferida de uma coleta cuja janela já terminou** e que continua no
+    carrinho, sem a entrega fechada; **ou**
+  - caixa de **agência** conferida, passado o horário de despacho, sem a viagem
     fechada.
+- ⚠️ **A caixa conferida de uma coleta que ainda não passou NÃO trava** (opção a
+  do efeito colateral, a aprovar): de manhã, entregue a 1ª coleta, as
+  adiantadas imprimem com as caixas da 2ª esperando o caminhão no carrinho. Às
+  14:15, se a 2ª não for entregue, a trava volta.
 - A recusa (409 `trava_entrega`) diz quantas caixas faltam, de qual coleta, e o
   que fazer: *"Feche a entrega do Carrinho A na Conferência"*.
 - **As vendas de hoje continuam imprimindo.** A trava só pega a adiantada.
@@ -119,6 +142,8 @@ que sobe o PDF.
 
 ## 4. Decisões em aberto
 
+- ~~D5 a D8~~ respondidos pelo dono (topo). Fica aberto: **a opção (a) do
+  efeito colateral** (R-SEQ-03).
 - **D5 — Quem lança a coleta nova e o corte no upload.** Hoje é só Supervisor e
   Admin (`coleta.horario`). Se quem sobe o PDF é Operação, ou a coleta já está
   lançada antes (pela 206, por quem corrige), ou ele passa a poder lançar pelo
