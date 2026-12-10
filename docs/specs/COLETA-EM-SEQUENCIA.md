@@ -1,0 +1,155 @@
+# COLETA-EM-SEQUENCIA — a 201 trabalha uma coleta de cada vez, e o dia só fecha entregue
+
+> **STATUS — 10/12/2026: RASCUNHO, esperando a aprovação do dono.** Nada construído.
+> Tipo: `REGRA` + `NOVIDADE` · risco 🔴 (trava nova na impressão da etiqueta de
+> venda). Nasceu do pedido do dono em 10/12/2026, com duas coletas no mesmo dia
+> (07:45–09:45, 111 vendas, e 12:15–14:15, 16 vendas).
+>
+> Respostas do dono (10/12/2026):
+> - **D1** — passar da 1ª coleta para a 2ª é só **ordem**, sem trava;
+> - **D2** — "terminado" é **entregue**, e não só conferido: *"o caminhão passa e
+>   as pessoas não estão dando saída por completo na Conferência, apenas
+>   conferindo e deixando lá. Daí já coloca mais PDF para o dia seguinte"*;
+> - **D3** — escolher a coleta no upload é **obrigatório**, com uma marca para o
+>   PDF de vendas do dia seguinte, que ainda não tem horário no ML;
+> - **D4** — **ninguém** passa por cima da trava;
+> - o **corte** de cada coleta se lança como o ML informa (hoje, "5 horas"), e o
+>   upload seguinte oferece a mesma coleta ou uma nova.
+
+---
+
+## 1. O problema
+
+1. **A 201 ignora a coleta.** O upload da 103 já pergunta *"Para qual saída são
+   estas vendas?"* e grava `lote.horario_id`, mas a 201 mostra uma lista só, e o
+   bipe do SKU escolhe a venda pela data de despacho. Com duas coletas no dia, a
+   bancada não sabe que a da 07:45 vem antes.
+2. **O upload não recebe o corte.** O quadro do upload só traz a janela; o corte
+   ("vendido até") se lança só na 206, e por isso fica vazio ou "a conferir".
+3. **A coleta é opcional no upload.** Sem escolha, a venda fica "sem coleta
+   marcada", e nenhuma ordem por coleta funciona.
+4. **O dia não fecha.** A caixa é conferida, vai para o carrinho, o caminhão
+   passa, e ninguém fecha a entrega do carrinho (spec CONFERENCIA-CARRINHOS,
+   R-ENT-01). Em seguida sobe o PDF do dia seguinte e começa a impressão das
+   adiantadas. A trava de hoje (R-TRV-01) só olha a caixa **impressa em dia
+   anterior e não conferida**, então não pega nenhum dos dois casos.
+
+## 2. As regras (rascunho)
+
+### R-SEQ-01 — o upload sempre diz a saída (D3)
+
+- No quadro *"Para qual saída são estas vendas?"* da 103, escolher é
+  **obrigatório**. São três caminhos:
+  - **uma coleta de hoje que já existe**: a lista mostra as coletas lançadas,
+    com janela e corte. A coleta escolhida no upload anterior vem marcada;
+  - **uma coleta nova**: janela (início e fim) **e corte**, como o ML mostra.
+    Ela é gravada na 206 (origem `upload`), igual à "Coleta nova" de hoje, agora
+    com o corte;
+  - **"Vendas do dia seguinte (ainda sem horário no ML)"**: nenhuma coleta é
+    marcada. As vendas entram como hoje e são adiantadas pela data de despacho
+    da etiqueta.
+- Sem nenhuma das três escolhas, o upload é **recusado (400) antes de ler o
+  PDF**, e nada é gravado.
+- Quem é nível Operação pode **escolher** uma coleta existente e marcar "dia
+  seguinte". Lançar uma coleta nova ou mudar o corte continua sendo de
+  `coleta.horario` (Supervisor). ⚠️ **Decisão em aberto (D5)**, ver §4.
+- A caixa de **agência** e a de **outro dia** num PDF subido para uma coleta
+  continuam sem a marca (R-HCO, a modalidade é a da etiqueta), e a resposta do
+  upload as conta, como hoje.
+
+### R-SEQ-02 — a 201 em blocos, por coleta (D1)
+
+- O "Faltam imprimir" vira blocos, na ordem: **atrasadas** → **1ª coleta** (a de
+  início mais cedo) → **2ª** → **3ª** → **coleta sem horário marcado** →
+  **agência**. Cada bloco diz a janela, o corte e quantas faltam imprimir e
+  conferir (a mesma conta da faixa, `coleta_horario.contar`, sem conta nova).
+- **O bipe do SKU pega a venda da coleta mais cedo primeiro** e, dentro dela, a
+  ordem de hoje (`ORDEM_URGENCIA`). Só depois vai à seguinte.
+- **Não há trava entre as coletas.** A venda da 2ª coleta imprime mesmo com a 1ª
+  aberta (ex.: falta estoque numa venda da 1ª). Ao imprimir fora da ordem, a
+  tela avisa: *"Ainda faltam N da coleta 07:45"*.
+- A venda do dia seguinte continua no painel "Pra despachar depois" e no bipe,
+  com o aviso azul de adiantada.
+
+### R-SEQ-03 — as vendas do dia seguinte só imprimem com o dia de hoje entregue (D2, D4)
+
+- A 201 **recusa imprimir venda adiantada** (data de despacho depois de hoje)
+  enquanto existir caixa **impressa hoje** que ainda **não saiu da fábrica**:
+  - não conferida (sem bipe na 202), **ou**
+  - conferida e ainda num destino (carrinho ou Carro da agência), sem a entrega
+    fechada.
+- A recusa (409 `trava_entrega`) diz quantas caixas faltam, de qual coleta, e o
+  que fazer: *"Feche a entrega do Carrinho A na Conferência"*.
+- **As vendas de hoje continuam imprimindo.** A trava só pega a adiantada.
+- **Ninguém passa por cima** (D4): não há chave nova, nem para o Admin Geral.
+- O que solta a caixa: a entrega fechada (`saida_id`/`saiu_em`), a venda
+  cancelada separada, a "caixa não encontrada" (R-TRV-03) e, ⚠️ **se o dono
+  aprovar (D6)**, o "🚚 A coleta não passou hoje" marcado na 202.
+- ⚠️ **Consequência a conferir com o dono:** com a 2ª coleta às 12:15–14:15, as
+  adiantadas só imprimem depois de o caminhão da 2ª levar e a entrega ser
+  fechada. É o que o pedido diz ("terminar o processo"), mas tira a impressão
+  das adiantadas da manhã.
+
+### R-SEQ-04 — o que NÃO muda
+
+- O saldo: a baixa continua no bipe da conferência (R-EST-03). Nada aqui mexe em
+  estoque.
+- A trava do dia anterior (R-TRV-01) continua igual. ⚠️ **Decisão em aberto
+  (D7):** estender a ela também a caixa de dia anterior conferida e esquecida no
+  carrinho.
+- A reimpressão nunca trava (R-TRV-02).
+- A urgência e a prioridade da próxima saída (R-PRI) não mudam.
+
+## 3. O que se constrói (proposta)
+
+| Onde | O quê |
+|---|---|
+| `coleta_horario.js` | ordem das coletas do dia para a 201; corte aceito vindo do upload |
+| `exp_route.js` (upload) | saída obrigatória; a opção "dia seguinte"; o corte da coleta nova |
+| `public/saida_upload.js` | o corte na coleta nova; a marca "Vendas do dia seguinte"; a última escolha vem marcada |
+| `fila_dia.js` / `GET /api/pendentes` | o `horario_id`, a janela e a ordem da coleta em cada linha |
+| `/api/proximo/:sku` | a coleta mais cedo primeiro |
+| `trava_dominio.js` | a régua nova `ESPERANDO_ENTREGA` (impressa hoje e não saiu) e a recusa da adiantada |
+| `etq_route.js` (`/api/embalar`) | recusa 409 `trava_entrega` só para a adiantada |
+| `public/embalagem.html` (201) | os blocos por coleta, o aviso fora da ordem, o quadro da trava de entrega |
+| testes | `teste_coleta_sequencia.js` (novo); `teste_horario_coleta.js`, `teste_trava_dia.js`, `teste_etiqueta.js`, `teste_upload.js` sem mudar o esperado do que não muda |
+
+**Depois do deploy:** recarregar os tablets da Etiqueta de Venda e o computador
+que sobe o PDF.
+
+## 4. Decisões em aberto
+
+- **D5 — Quem lança a coleta nova e o corte no upload.** Hoje é só Supervisor e
+  Admin (`coleta.horario`). Se quem sobe o PDF é Operação, ou a coleta já está
+  lançada antes (pela 206, por quem corrige), ou ele passa a poder lançar pelo
+  upload. Recomendação: **Operação pode lançar a coleta nova com o corte pelo
+  upload** (é copiar o que o ML mostra), e só **mudar** uma coleta existente
+  continua de Supervisor.
+- **D6 — "A coleta não passou hoje" solta a trava?** Recomendação: **sim**. Se o
+  caminhão não veio, a caixa não tem como sair, e travar as adiantadas por isso
+  pararia a bancada sem culpa de ninguém. A marcação fica gravada, com quem
+  marcou (R-FIM-01).
+- **D7 — A caixa de dia anterior conferida e ainda no carrinho trava a 201
+  inteira?** É o mesmo problema visto no dia seguinte. Recomendação: **sim, com o
+  mesmo "a coleta não passou" soltando**.
+- **D8 — O corte "5 horas".** O sistema hoje recusa corte **depois do início da
+  janela** (corte é "vendido até", R-HCO-07). Se "5 horas" é 05:00 da manhã
+  para a coleta das 07:45, cabe. Se é 17:00 do dia anterior, o corte é de outro
+  dia, e o campo precisa saber disso. Qual é?
+
+## 5. Onde mora
+
+```
+📍 LUGAR
+Telas novas: nenhuma (muda a 201 e o quadro do upload da 103)
+Abas novas: nenhuma
+Módulo novo ou inaugurado: nenhum
+
+🔐 ALÇADA
+Telas novas: nenhuma
+Ações novas: nenhuma (D4: ninguém passa por cima)
+Setores novos: nenhum
+Quem recebe: —
+(se D5 for "Operação lança a coleta nova": muda o que `pdf.subir` alcança no
+upload, sem chave nova)
+```
