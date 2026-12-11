@@ -4409,6 +4409,7 @@ aba Modo teste mostra um alerta âmbar. Falha de cobertura é visível, não sil
 | **Redesenho periódico apaga o campo que mora dentro do card** | A tela que se atualiza sozinha (o Carregamento, a cada 4 s) troca o `innerHTML` do card, e o campo de dentro nasce de novo, **vazio**. O motivo do "Liberar com divergência" sumia no meio da frase e, no iPad, o teclado fechava. Corrigido em 20/10/2026 | Quem redesenha guarda o digitado e devolve com o foco (`digitado`/`devolverDigitado` no `carregamento.html`), e a atualização **espera** enquanto a pessoa digita (`digitando()`) — o campo do bipe não conta, ele tem o foco o tempo todo. Campo novo dentro de card redesenhado entra nas duas listas. Travado pelo `teste_carregamento_tela.js` |
 | **`fetch` que falha some calado** | Sem rede, ou com o servidor devolvendo página de erro, o `await fetch(...).json()` lança e a promessa morre sem ninguém ver: nada na tela, nenhum som. No Carregamento a pessoa concluía que o leitor tinha falhado (20/10/2026) | O bipe passa por um `.catch` que **avisa** (`semConexao()`). A frase não promete que nada foi gravado — a resposta pode se perder depois da gravação —: manda bipar de novo, e na caixa de várias recomeçar a caixa |
 | **Leitor manda Tab ou espaço** | Código chega picado ou o Enter cai no vazio | Aceitar Enter **e** Tab; limpar com `replace(/[^A-Za-z0-9]/g,'')`; processar por timeout após a última tecla |
+| **`Cannot find module 'canvas'` no log do pm2** | Parece módulo faltando, e é o pdf.js: o `exp_route.js` carrega o `parse.js` na subida, o `pdfjs-dist` tenta o pacote opcional `canvas` e escreve **duas** linhas (`DOMMatrix` e `Path2D`) a cada start. Na coleta de 14/10/2026 eram 28 linhas, que dão 14 subidas. Ninguém instala o `canvas`, e nada quebra | Contar por nome de módulo (`grep -ho "Cannot find module '[^']*'" ~/.pm2/logs/*.log \| sort \| uniq -c`). Só um módulo que **não** seja o `canvas` é erro de verdade (`docs/auditoria/27`, ponto 6) |
 | **`DELETE` em tabela que se auto-referencia** | Com `foreign_keys = ON`, `DELETE FROM t` (todas) **passa** — o FK imediato é conferido no **fim da instrução** —, mas `DELETE ... WHERE id=1` com a filha de pé é **recusado**. Um `DELETE` filtrado que hoje casa com tudo passa por sorte, e quebra no dia em que o filtro deixar alguém | Soltar o ponteiro antes, e **só de quem aponta para linha que vai sair** — limpar o ponteiro de quem fica apaga o vínculo em silêncio (`tecido/limpar_sobras.js`, §19) |
 
 > ✅ **AS LINHAS DO LEITOR NO MODO ALT, DO REDESENHO E DO `fetch` CALADO ESTÃO
@@ -4733,6 +4734,12 @@ trava as quatro:
 > `backup.js` já faz pela API de backup do SQLite. Ela não grava nada na VPS
 > e não toca o banco em uso. A coleta nunca transfere banco: isso é um passo
 > à parte, com autorização explícita.
+
+> **A primeira coleta real (14/10/2026) e a análise dela** estão em
+> `docs/auditoria/27_ANALISE_COLETA_REAL_VPS.md`, com o plano de validação dos
+> bancos (`28`) e as correções priorizadas (`29`). Ela rodou pelo console do
+> painel, numa linha com `git fetch` antes. Esse `fetch` gravou no `.git` da
+> VPS (só ali), e a fase 4 da auditoria o proíbe daqui em diante.
 
 **Rode `node teste_coleta_vps.js` (76 casos) ao mexer em
 `scripts/auditoria/`.** Sete defeitos foram reintroduzidos um a um: sem
