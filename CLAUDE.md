@@ -3996,11 +3996,11 @@ Fase 5-B da spec `ACESSOS-UNIFICADOS` (dívida 2). Endereço novo:
 > `https://pcp.sistemadeccorar.com.br` e o login funcionou, e todos os tablets da
 > produção estão no endereço novo.
 >
-> ⚠️ **NÃO CONFERIDO NA PRODUÇÃO:** a marca `Secure` do cookie. Ela depende do
-> `X-Forwarded-Proto` que o Traefik manda e está coberta pelo `teste_login.js`
-> (seção 10), mas ninguém a viu sair no servidor de verdade. Também não se sabe qual
-> aparelho ficou no endereço velho na hora de fechar. Prova que não foi feita se
-> escreve como não feita.
+> ✅ **E O COOKIE SAI `Secure` NA PRODUÇÃO** (12/12/2026): um login pelo endereço
+> novo, feito no servidor, devolveu `sess=…; HttpOnly; SameSite=Lax; Secure`.
+>
+> ⚠️ **NÃO SE SABE qual aparelho ficou no endereço velho na hora de fechar.**
+> Prova que não foi feita se escreve como não feita.
 
 ### ⚠️ ARMADILHA #28 — a tela de Acessos era o caminho mais curto para o acesso total
 
