@@ -1,8 +1,9 @@
 > **STATUS · 12/12/2026 — RASCUNHO, AGUARDANDO O DONO** · nasceu do R5 dos
 > rascunhos de 26/10/2026 e das respostas do dono de 12/12/2026. **P-A e P-B
 > respondidas (12/12/2026):** a caixa sem pedido imprime só com liberação com
-> motivo, de Supervisor; o pedido do ML entra sem preço. Faltam P-C e P-D. Nada
-> aprovado, nada construído. `REGRA` 🔴 (etiqueta de venda e NF).
+> motivo, de Supervisor; o pedido do ML entra sem preço. **P-C e P-D respondidas:**
+> o título não traz a medida, e as fases entram uma de cada vez. Todas as
+> perguntas respondidas; espera a aprovação do dono. Nada construído. `REGRA` 🔴 (etiqueta de venda e NF).
 
 # A venda sob medida do Mercado Livre ligada à peça
 
@@ -140,10 +141,11 @@ venda **ou** o pack).
 - ~~**P-A.** A caixa sem pedido ligado~~ → **liberação com motivo, só de
   Supervisor** (12/12/2026, R6).
 - ~~**P-B.** Preço no pedido do ML~~ → **sem preço** (12/12/2026, R1-B).
-- **P-C.** O anúncio personalizado traz a medida no título? Se trouxer, o
-  sistema pode conferir a medida do título contra a do pedido, como a
-  conferência 3 já faz na medida padrão.
-- **P-D.** A ordem das fases: 1 → 2 → 3, ou a 2 e a 3 juntas?
+- ~~**P-C.** Medida no título do anúncio~~ → **não traz**. Não há conferência
+  de medida pelo título: a medida do pedido é a que o escritório digita a partir
+  da mensagem, e quem a confere é a bancada, como hoje.
+- ~~**P-D.** A ordem das fases~~ → **uma de cada vez**: 1, depois 2, depois 3,
+  cada uma com o seu deploy e a sua prova.
 
 ## 9. Fases
 
