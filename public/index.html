@@ -3098,8 +3098,9 @@ async function upMany(fl){
   for(var i=0;i<files.length;i++){
     document.getElementById('res').innerHTML='Lendo '+(i+1)+' de '+files.length+'...';
     try{
-      var j=await (await fetch('/api/lote/upload',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({pdf:await b64(files[i]), saida:saida})})).json();
-      if(j.erro){ if(j.motivo==='saida'){ document.getElementById('res').innerHTML='<b style="color:#ff6b6b">'+j.erro+'</b>'; return; } continue; }
+      /* a saída é obrigatória (COLETA-EM-SEQUENCIA): {saida} · {dia_seguinte} · {sem_saida} */
+      var j=await (await fetch('/api/lote/upload',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(Object.assign({pdf:await b64(files[i])}, saida||{}))})).json();
+      if(j.erro){ if(j.motivo==='saida'||j.motivo==='saida_obrigatoria'){ document.getElementById('res').innerHTML='<b style="color:#ff6b6b">'+j.erro+'</b>'; return; } continue; }
       saidaUpload.somar(j);
       nov+=j.novos; rep+=j.repetidas; rel+=(j.religadas||0); bloq+=(j.bloqueados||0); totQtd+=j.quantidade_duvida||0; if(j.conta_pdf&&!j.conta_pdf.fecha) contas.push(Object.assign({nome:files[i].name},j.conta_pdf)); ok++;
     }catch(e){}

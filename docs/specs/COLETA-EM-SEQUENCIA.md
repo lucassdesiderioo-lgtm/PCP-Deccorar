@@ -1,6 +1,33 @@
 # COLETA-EM-SEQUENCIA — a 201 trabalha uma coleta de cada vez, e o dia só fecha entregue
 
-> **STATUS — 10/12/2026: RASCUNHO, esperando a aprovação do dono.** Nada construído.
+> **STATUS — 12/12/2026: APROVADA PELO DONO** (protótipo da 201: *"ficou bom, pode
+> seguir com a construção"*) · **construída em 12/12/2026, falta subir** ·
+> `teste_coleta_sequencia.js` (60) · cartões **R-SEQ-00 a 04** em
+> `docs/regras/carregamento.md`; quatro linhas em `docs/DECISOES.md`.
+>
+> **O que mudou na construção** (vale o que está aqui):
+> - **a adiantada impressa hoje e não bipada não trava a próxima adiantada**:
+>   pela letra do R-SEQ-03 (a), cada adiantada impressa travaria a seguinte, e o
+>   lote de adiantadas do fim do dia sairia uma a uma. O (a) conta só a caixa
+>   **devida até hoje**;
+> - **a conferida sem coleta marcada conta pela última coleta do dia**; sem
+>   coleta lançada hoje, ela não trava pelo (b);
+> - **o "a coleta não passou" solta por caixa** (os ids que o `fim_dia` gravou),
+>   no dia devido ou depois;
+> - **a esquecida (D7) só conta a partir do deploy** (`config.seq_desde`,
+>   gravado uma vez): sem isso, o passivo antigo de caixa conferida sem saída
+>   travaria a 201 no primeiro dia;
+> - **o bipe, no empate de data, pega a coleta antes da agência** (a ordem dos
+>   blocos): até aqui era o menor id;
+> - **o dia sem saída para escolher sobe "sem saída"** (o horário avisado como
+>   errado e ninguém corrigiu, ou "sem coleta" sem agência): é o D1 da
+>   HORARIOS-DE-COLETA, que continua valendo nesses dias;
+> - **o tempo de preparação mora na 206**, e a 906 não ganhou nada;
+> - **a coleta nova pelo upload é uma rota própria** (`POST
+>   /api/saidas/coleta-nova`, `pdf.subir` ou `coleta.horario`), que só
+>   acrescenta.
+>
+> ~~RASCUNHO, esperando a aprovação do dono. Nada construído.~~
 > Tipo: `REGRA` + `NOVIDADE` · risco 🔴 (trava nova na impressão da etiqueta de
 > venda). Nasceu do pedido do dono em 10/12/2026, com duas coletas no mesmo dia
 > (07:45–09:45, 111 vendas, e 12:15–14:15, 16 vendas).

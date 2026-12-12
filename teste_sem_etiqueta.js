@@ -79,7 +79,7 @@ async function main(){
   const base='http://127.0.0.1:'+srv.address().port;
   const subir=async buf=>{
     const r=await fetch(base+'/api/lote/upload',{method:'POST',headers:{'Content-Type':'application/json'},
-      body:JSON.stringify({pdf:'data:application/pdf;base64,'+buf.toString('base64')})});
+      body:JSON.stringify({pdf:'data:application/pdf;base64,'+buf.toString('base64'), dia_seguinte:true})});
     return {status:r.status, body:await r.json()};
   };
   const lista=async()=>(await fetch(base+'/api/semetiqueta')).json();

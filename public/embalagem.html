@@ -59,6 +59,30 @@
   .modo button.on[data-modo=agencia]{background:var(--amber)}
   .modo button.on[data-modo=coleta]{background:#6f42c1}
   .card.lista{transition:opacity .15s}
+  /* COLETA-EM-SEQUENCIA: a coluna da direita empilha (blocos por coleta,
+     agência, depois) em vez de agência | coleta lado a lado */
+  .direita.seq{grid-template-columns:minmax(0,1fr)}
+  .direita.seq .span2{grid-column:auto}
+  .lista.col.fora{opacity:.45}
+  .blc{border:2px solid var(--line);border-radius:14px;margin-bottom:14px;overflow:hidden;background:#fff}
+  .blc .cab{padding:12px 14px;display:flex;align-items:center;gap:12px;flex-wrap:wrap;background:var(--panel);cursor:pointer}
+  .blc .num{width:38px;height:38px;border-radius:50%;display:grid;place-items:center;font-weight:800;font-size:18px;background:#fff;border:2px solid var(--line);flex:0 0 auto}
+  .blc .nome{font-size:18px;font-weight:800}.blc .meta{font-size:13px;color:var(--muted)}
+  .blc .cont{margin-left:auto;display:flex;gap:6px;flex-wrap:wrap}
+  .blc .pill{border-radius:20px;padding:4px 11px;font-size:13px;font-weight:700;background:#fff;border:1px solid var(--line)}
+  .blc .pill.r{color:var(--red);border-color:#efb1ad}.blc .pill.a{color:var(--amber);border-color:#e7cb8c}.blc .pill.g{color:var(--green);border-color:#a9d8b4}
+  .blc .corpo{padding:0 14px 8px}
+  .blc .dobra{padding:10px 14px;font-size:14px;color:var(--muted)}
+  .blc.vez{border-color:#6f42c1;box-shadow:0 0 0 3px #e6dcfa}.blc.vez .cab{background:#f1ebfd}.blc.vez .num{background:#6f42c1;color:#fff;border-color:#6f42c1}
+  .blc.depois{opacity:.7}
+  .blc.feita{border-color:#a9d8b4}.blc.feita .cab{background:#e7f5eb}.blc.feita .num{background:var(--green);color:#fff;border-color:var(--green)}
+  .blc.parada{border-color:#efb1ad}.blc.parada .cab{background:#fbe9e8}.blc.parada .num{border-color:var(--red);color:var(--red)}
+  .blc.atr{border-color:#efb1ad}.blc.atr .cab{background:#fbe9e8}
+  .selo{font-size:11px;font-weight:800;padding:3px 9px;border-radius:12px;text-transform:uppercase;letter-spacing:.5px;white-space:nowrap}
+  .selo.vez{background:#6f42c1;color:#fff}.selo.prox{background:#edf0f4;color:var(--muted)}.selo.ok{background:var(--green);color:#fff}.selo.par{background:var(--red);color:#fff}
+  #travaEntrega .te{border:3px solid var(--red);background:#fbe9e8;border-radius:16px;padding:14px 18px;margin-bottom:14px}
+  #travaEntrega .te h2{margin:0 0 6px;font-size:20px;color:var(--red)}
+  #travaEntrega .te .cx{border-top:1px solid #efb1ad;padding:8px 0;font-size:14px}
   .card.lista.ag .ttl{color:#7a5200}.card.lista.col .ttl{color:#4b2a91}
   .card.lista.col{border-color:#b9a3e6}
   .card.lista.foco.ag{border:2px solid var(--amber)}.card.lista.foco.col{border:2px solid #6f42c1}
@@ -181,9 +205,14 @@
         <div id="impLista"></div>
       </div>
     </div>
-    <div class="direita">
+    <!-- UM BLOCO POR COLETA, NA ORDEM DO HORÁRIO (COLETA-EM-SEQUENCIA, R-SEQ-02,
+         12/12/2026). A coleta da vez fica roxa e em cima; a de depois, recolhida;
+         a entregue, verde. Embaixo, a agência e o "Pra despachar depois". O
+         quadro vermelho da trava de entrega (R-SEQ-03) vem antes de tudo. -->
+    <div class="direita seq">
+      <div id="travaEntrega"></div>
+      <div class="lista col" id="cardCol"><div id="pendCol"></div><b id="totCol" style="display:none"></b></div>
       <div class="card lista ag" id="cardAg"><div class="ttl">🚗 Faltam imprimir — Agência <span style="font-weight:400;text-transform:none;letter-spacing:0">(vai no carro)</span><b id="totAg" style="margin-left:auto;font-size:18px"></b></div><div id="pendAg"></div></div>
-      <div class="card lista col" id="cardCol"><div class="ttl">🚚 Faltam imprimir — Coleta <span style="font-weight:400;text-transform:none;letter-spacing:0">(o caminhão busca)</span><b id="totCol" style="margin-left:auto;font-size:18px"></b></div><div id="pendCol"></div></div>
       <div class="card span2" id="futBox" style="display:none;border-left:4px solid #7aa3d8"></div>
     </div>
   </div>
@@ -380,8 +409,8 @@ async function scanSku(sku){
   const r=await rp.json();
   /* A TRAVA (R-TRV-01): o servidor recusa a impressão nova; a tela diz no
      bipe, antes de oferecer o "Imprimir". */
-  if(r.trava && r.trava.n>0){ banner('err','🔒 Não dá para imprimir agora',
-      'Há caixa de um dia anterior sem conferência: veja o quadro vermelho logo abaixo.');
+  if(r.trava && (r.trava.n>0 || r.trava.esquecidas>0)){ banner('err','🔒 Não dá para imprimir agora',
+      (r.trava.n>0?'Há caixa de um dia anterior sem conferência':'Há caixa conferida num dia anterior que não saiu da fábrica')+': veja o quadro vermelho logo abaixo.');
     beep(false); confirmar=null; carregarTrava(); return; }
   if(!r.cadastrado){ banner('err','SKU não cadastrado', '<span class="sku">'+sku+'</span> — cadastre no Admin.'); beep(false); confirmar=null; return; }
   // Sob medida nao tem estoque por definicao: a peca e feita contra o pedido.
@@ -402,6 +431,12 @@ async function scanSku(sku){
     else { banner('err','SKU não está no lote', 'Nenhuma venda de <span class="sku">'+sku+'</span> — nem pra hoje, nem pra frente. Já subiu o PDF do Mercado Livre?'); }
     beep(false); confirmar=null; return;
   }
+  /* A TRAVA DE ENTREGA (COLETA-EM-SEQUENCIA, R-SEQ-03): a venda do dia seguinte
+     só imprime com o dia de hoje entregue. O servidor recusaria o "Imprimir". */
+  if(r.trava_entrega && r.trava_entrega.travada){
+    banner('err','Não imprimi — venda do dia seguinte','<span class="sku">'+esc(sku)+'</span> · despachar <b>'+dataBR(r.pedido.despachar_em)+'</b><br>'+esc(r.trava_entrega.frase||''));
+    beep(false); confirmar=null; listaPend(); return;
+  }
   confirmar=r.pedido;
   confirmar._itens=r.itens||[];
   // ADIANTANDO: a venda existe e a peça está na prateleira, mas a entrega não é
@@ -419,7 +454,7 @@ async function scanSku(sku){
      de imprimir, na cor da coleta, e repete na hora do "Impresso ✓". */
   var col = r.coleta ? '<div style="background:#efe9fb;border:2px solid #b9a3e6;border-radius:8px;'
       +'padding:8px 10px;margin-bottom:8px;font-weight:800;color:#4b2a91">'
-      +'🚚 COLETA — o caminhão do Mercado Livre vem buscar'
+      +'🚚 COLETA'+(r.coleta_da_venda?' '+esc(r.coleta_da_venda.inicio)+'–'+esc(r.coleta_da_venda.fim):'')+' — o caminhão do Mercado Livre vem buscar'
       +'<div style="font-weight:400;font-size:13px;margin-top:2px">Depois de imprimir, leve pro <b>lugar reservado da coleta</b> '
       +'e bipe na Conferência. <b>Não vai no carro.</b></div></div>' : '';
   /* HIERARQUIA: O CLIENTE PRIMEIRO.
@@ -433,6 +468,10 @@ async function scanSku(sku){
   /* A caixa com mais de uma persiana tem tela própria: ali o que decide não é
      "confira esta venda", é "confira as PEÇAS". Os avisos de coleta e de
      adiantamento vão junto, no topo — eles continuam valendo. */
+  /* FORA DA VEZ (R-SEQ-02): só avisa; imprime igual. */
+  if(r.fora_da_vez) col='<div style="background:#fbf1db;border:2px solid #e7cb8c;border-radius:8px;padding:8px 10px;margin-bottom:8px;font-weight:700;color:#7a5200">'
+      +'⚠ Ainda faltam '+r.fora_da_vez.faltam+' da coleta '+esc(r.fora_da_vez.coleta)+' — ela vem primeiro.'
+      +'<div style="font-weight:400;font-size:13px;margin-top:2px">Pode imprimir esta, mas a coleta da vez é a de cima.</div></div>'+col;
   if(pecasDe(r.itens)>1){ telaPacote(r, col+adiant); return; }
   banner((r.coleta?'col':(r.adiantado?'warn':'cfm'))+' rotulo','Confira esta venda', col+adiant
     +'<div style="font-size:30px;font-weight:800;color:var(--txt);line-height:1.15;letter-spacing:-.5px;margin:2px 0 6px">'+esc(r.pedido.buyer)+'</div>'
@@ -459,7 +498,7 @@ async function imprimir(){
   const o=confirmar; if(!o) return; confirmar=null;
   try{
     const r=await (await fetch('/api/embalar',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({id:o.id})})).json();
-    if(r.erro){ banner('err',r.motivo==='trava_dia'?'🔒 Etiqueta de Venda travada':'Não deu pra embalar', esc(r.erro)); beep(false); stats(); if(r.motivo==='trava_dia') carregarTrava(); return; }
+    if(r.erro){ banner('err',r.motivo==='trava_dia'?'🔒 Etiqueta de Venda travada':(r.motivo==='trava_entrega'?'Não imprimi — venda do dia seguinte':'Não deu pra embalar'), esc(r.erro)); beep(false); stats(); if(r.motivo==='trava_dia') carregarTrava(); if(r.motivo==='trava_entrega') listaPend(); return; }
     mandarPraImpressora(o.id);
     /* A coleta repete o aviso DEPOIS de imprimir, que e quando a caixa sai da
        mao da pessoa: e aqui que ela decide se vai pro carro ou pro canto. */
@@ -569,7 +608,7 @@ function setModo(m){
   for(var i=0;i<bs.length;i++) bs[i].className=(bs[i].getAttribute('data-modo')===MODO?'on':'');
   var ag=document.getElementById('cardAg'), co=document.getElementById('cardCol');
   if(ag) ag.className='card lista ag'+(MODO==='agencia'?' foco':(MODO==='coleta'?' fora':''));
-  if(co) co.className='card lista col'+(MODO==='coleta'?' foco':(MODO==='agencia'?' fora':''));
+  if(co) co.className='lista col'+(MODO==='agencia'?' fora':'');
   var d=document.getElementById('modoDica');
   if(d) d.textContent = MODO==='todas' ? 'o bipe pega a venda mais urgente do SKU, de qualquer lista'
     : (MODO==='coleta' ? 'o bipe só pega vendas de coleta' : 'o bipe só pega vendas de agência');
@@ -694,37 +733,99 @@ function caixaNaColuna(v){
     +'<div style="background:#fff4e5;border-radius:6px;padding:6px 8px;font-size:13px;font-weight:700;color:#8a5a00">'+fita(v.pecas)+'</div>'
     +'</div>';
 }
+/* OS BLOCOS POR COLETA (COLETA-EM-SEQUENCIA, R-SEQ-02, 12/12/2026). As vendas
+   de coleta de hoje se agrupam pela coleta marcada no upload (`horario_id`), na
+   ordem do horário: a da vez (a primeira não entregue) roxa e aberta; as de
+   depois recolhidas (um toque abre); a entregue, verde. A venda atrasada vem num
+   bloco próprio, em cima; a de coleta sem horário marcado, depois das coletas.
+   Os números de cada coleta vêm do servidor (`/api/etiqueta/coletas`). */
+var SEQ=null, ABERTOS={};
+function selo(b){
+  if(b.entregue) return '<span class="selo ok">entregue</span>';
+  if(b.da_vez) return b.estado==='passou'&&b.por_imprimir===0 ? '<span class="selo par">passou · falta entregar</span>' : '<span class="selo vez">trabalhando agora</span>';
+  if(b.estado==='passou') return '<span class="selo par">passou · falta entregar</span>';
+  return '<span class="selo prox">depois da coleta da vez</span>';
+}
+function pills(b){
+  var h='';
+  if(b.por_imprimir) h+='<span class="pill r">'+b.por_imprimir+' a imprimir</span>';
+  if(b.por_conferir) h+='<span class="pill a">'+b.por_conferir+' a conferir</span>';
+  if(b.no_destino) h+='<span class="pill g">'+b.no_destino+' no carrinho</span>';
+  if(b.saiu && !b.entregue) h+='<span class="pill">'+b.saiu+' saíram</span>';
+  return h;
+}
+function blocoColeta(b, linhas, caixas, n){
+  var aberto = b.da_vez || ABERTOS[b.id];
+  var cls = b.entregue ? 'feita' : (b.estado==='passou' && !b.da_vez ? 'parada' : (b.da_vez ? 'vez' : 'depois'));
+  if(b.da_vez && b.estado==='passou' && b.por_imprimir===0) cls='parada';
+  var corpo = linhas.length||caixas.length ? linhasPend(linhas)+caixas.map(caixaNaColuna).join('') : '<div class="vazio" style="color:var(--green);padding:8px 0">✓ Nada faltando imprimir desta coleta</div>';
+  return '<div class="blc '+cls+'"><div class="cab" data-blc="'+b.id+'">'
+    +'<div class="num">'+(b.entregue?'✓':b.ordem)+'</div><div><div class="nome">Coleta '+esc(b.inicio)+' – '+esc(b.fim)+' '+selo(b)+'</div>'
+    +'<div class="meta">corte '+esc(b.corte||'—')+(b.corte_vespera?' do dia anterior':'')+' · '+b.total+(b.total===1?' venda':' vendas')+'</div></div>'
+    +'<div class="cont">'+pills(b)+'</div></div>'
+    +(aberto ? '<div class="corpo">'+corpo+'</div>'
+      : '<div class="dobra">'+(b.entregue?'Toque para ver.':(n?n+' a imprimir. Recolhida até a coleta da vez terminar — toque para ver. Imprimir daqui antes avisa, mas deixa.':'Toque para ver.'))+'</div>')
+    +'</div>';
+}
+function blocoSimples(cls, titulo, sub, linhas, caixas){
+  return '<div class="blc '+cls+'"><div class="cab"><div><div class="nome">'+titulo+'</div>'+(sub?'<div class="meta">'+sub+'</div>':'')+'</div></div>'
+    +'<div class="corpo">'+linhasPend(linhas)+caixas.map(caixaNaColuna).join('')+'</div></div>';
+}
+function desenharTravaEntrega(){
+  var el=document.getElementById('travaEntrega'); if(!el) return;
+  var t=SEQ&&SEQ.trava_entrega;
+  if(!t||!t.travada){ el.innerHTML=''; return; }
+  var h='<div class="te"><h2>🔒 Vendas do dia seguinte travadas</h2>'
+    +'<div style="font-size:15px;margin-bottom:6px">O dia de hoje não fechou. Para liberar, na <b>202 Conferência</b>:</div>';
+  (t.destinos||[]).forEach(function(d){
+    h+='<div class="cx"><b>'+(d.carrinho==='AG'?'Carro da agência':(d.carrinho==='(sem carrinho)'?'Sem carrinho':'Carrinho '+esc(d.carrinho)))+'</b> · '
+      +d.n+(d.n===1?' caixa':' caixas')+(d.coleta?' da coleta '+esc(d.coleta)+' · conferidas, entrega não fechada':(d.agencia?' de agência · passou das '+esc(d.agencia)+', viagem não fechada':''))+'</div>';
+  });
+  var nc=t.nao_conferidas||[];
+  if(nc.length) h+='<div class="cx"><b>'+nc.length+(nc.length===1?' caixa':' caixas')+'</b> impressa'+(nc.length===1?'':'s')+' hoje e ainda não bipada'+(nc.length===1?'':'s')
+    +(nc.length<=6?' · NF '+nc.map(function(c){ return esc(c.nf||'—'); }).join(', '):'')+'</div>';
+  h+='<div style="font-size:13px;color:var(--muted);margin-top:6px">Feche a entrega do carrinho com a foto, ou marque "🚚 A coleta não passou hoje". Ninguém passa por cima desta trava. As vendas de hoje continuam imprimindo normalmente.</div></div>';
+  el.innerHTML=h;
+}
+document.addEventListener('click',function(e){
+  var c=e.target.closest && e.target.closest('[data-blc]'); if(!c) return;
+  var id=c.getAttribute('data-blc'); ABERTOS[id]=!ABERTOS[id]; listaPend();
+});
 async function listaPend(){
   if(SEM_EMITIR) return;   // quem só decide a trava não lê esta lista (③ REVISÃO: 403 a cada volta)
-  var l=[], cx=[];
+  var l=[], cx=[], seq=null;
   try{
-    var rs=await Promise.all([fetch("/api/pendentes"), fetch("/api/pendentes/varias")]);
+    var rs=await Promise.all([fetch("/api/pendentes"), fetch("/api/pendentes/varias"), fetch("/api/etiqueta/coletas")]);
     if(rs[0].status===403){ semEmitir(); return; }
     l=await rs[0].json(); cx=await rs[1].json();
+    if(rs[2].ok){ try{ seq=await rs[2].json(); }catch(e){} }
     if(!Array.isArray(l)) l=[]; if(!Array.isArray(cx)) cx=[];
   }catch(e){}
+  SEQ=seq; desenharTravaEntrega();
   var elAg=document.getElementById("pendAg"), elCo=document.getElementById("pendCol");
   if(!elAg||!elCo) return;
-  /* DUAS LISTAS, UMA POR PORTA DE SAÍDA. O mesmo SKU pode estar nas duas,
-     cada um com a sua conta — e é assim que a caixa sai da prateleira já
-     sabendo o destino. Lista vazia não some (as duas ficam lado a lado, e
-     sumir uma desloca a outra): escreve que não falta nada. */
   var ag=l.filter(function(r){ return r.modalidade!=='coleta'; });
   var co=l.filter(function(r){ return r.modalidade==='coleta'; });
   var cxAg=cx.filter(function(v){ return v.modalidade!=='coleta'; });
   var cxCo=cx.filter(function(v){ return v.modalidade==='coleta'; });
-  /* O número da coluna é CAIXA: linhas comuns + caixas de várias (cada uma
-     vale 1). O servidor já tira a caixa de várias da linha por SKU, então a
-     soma não conta nada duas vezes — e bate com o "pra imprimir agora". */
   var soma=function(a,c){ var t=c.length; for(var i=0;i<a.length;i++) t+=a[i].qtd; return t; };
-  var tAg=document.getElementById('totAg'), tCo=document.getElementById('totCol');
-  if(tAg) tAg.textContent=soma(ag,cxAg)||''; if(tCo) tCo.textContent=soma(co,cxCo)||'';
-  var col=function(a,c,vazio){
-    if(!a.length && !c.length) return '<div class="vazio" style="color:var(--green)">'+vazio+'</div>';
-    return linhasPend(a)+c.map(caixaNaColuna).join('');
-  };
-  elAg.innerHTML=col(ag,cxAg,'✓ Nada faltando pra agência');
-  elCo.innerHTML=col(co,cxCo,'✓ Nada faltando pra coleta');
+  var tAg=document.getElementById('totAg'); if(tAg) tAg.textContent=soma(ag,cxAg)||'';
+  elAg.innerHTML=(!ag.length && !cxAg.length) ? '<div class="vazio" style="color:var(--green)">✓ Nada faltando pra agência</div>' : linhasPend(ag)+cxAg.map(caixaNaColuna).join('');
+  /* a coleta, por bloco */
+  var blocos=(seq&&seq.coletas)||[], ids={};
+  blocos.forEach(function(b){ ids[b.id]=1; });
+  var atr=co.filter(function(r){ return r.atrasada; }), cxAtr=cxCo.filter(atrasada);
+  var resto=co.filter(function(r){ return !r.atrasada; }), cxResto=cxCo.filter(function(v){ return !atrasada(v); });
+  var h='';
+  if(atr.length||cxAtr.length) h+=blocoSimples('atr','⚠ Coleta atrasada — o prazo do ML já passou','vem antes de tudo',atr,cxAtr);
+  blocos.forEach(function(b){
+    var li=resto.filter(function(r){ return r.horario_id===b.id; }), cb=cxResto.filter(function(v){ return v.horario_id===b.id; });
+    h+=blocoColeta(b, li, cb, soma(li,cb));
+  });
+  var sem=resto.filter(function(r){ return !r.horario_id || !ids[r.horario_id]; }), cxSem=cxResto.filter(function(v){ return !v.horario_id || !ids[v.horario_id]; });
+  if(sem.length||cxSem.length) h+=blocoSimples('', '🚚 Coleta sem horário marcado', blocos.length?'subiram sem dizer a coleta — vêm depois das coletas de cima':'o horário das coletas de hoje não foi lançado na 206', sem, cxSem);
+  if(!h) h='<div class="card"><div class="vazio" style="color:var(--green)">✓ Nada faltando pra coleta</div></div>';
+  elCo.innerHTML=h;
 }
 /* `marcar` liga a etiqueta de modalidade na linha, e ela só é passada pelo
    painel "Pra despachar depois" quando o que está à vista tem AGÊNCIA E COLETA
@@ -846,6 +947,10 @@ function renderFut(){
   var prox=ordem[0], nProx=(caixasPor[prox]||[]).length;
   for(var i=0;i<(por[prox]||[]).length;i++) nProx+=por[prox][i].qtd;
   var h='<div class="ttl">Pra despachar depois</div>'
+    /* a trava de entrega (R-SEQ-03): adiantar só com o dia de hoje entregue */
+    +(SEQ&&SEQ.trava_entrega&&SEQ.trava_entrega.travada
+      ? '<div style="color:var(--red);font-weight:700;font-size:13px;margin:-4px 0 6px">🔒 Travado até o dia de hoje ser entregue (quadro vermelho em cima).</div>'
+      : (SEQ&&SEQ.trava_entrega ? '<div style="color:var(--green);font-weight:700;font-size:13px;margin:-4px 0 6px">✓ Liberado para adiantar: o que já passou de hoje está entregue.</div>' : ''))
     +'<div style="font-size:14px;font-weight:700;margin:-4px 0 2px">'
     +totCx+' caixa'+(totCx>1?'s':'')+(totPc>totCx?' <span style="color:#8a5a00">· '+totPc+' peças</span>':'')
     +' em '+ordem.length+' data'+(ordem.length>1?'s':'')

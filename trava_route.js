@@ -3,6 +3,8 @@
  * A conta e as decisões moram no trava_dominio.js; aqui só a porta.
  * - GET  /api/etiqueta/trava — as caixas que travam, as não encontradas e as
  *   reimpressas esperando decisão (a tela 201 desenha);
+ * - GET  /api/etiqueta/coletas — os blocos por coleta e a trava de entrega
+ *   (COLETA-EM-SEQUENCIA);
  * - POST /api/etiqueta/trava/nao-encontrada            (expedicao.caixa_nao_encontrada)
  * - POST /api/etiqueta/trava/nao-encontrada/resolver   (idem)
  * - POST /api/etiqueta/reimpressa/decidir              (idem)
@@ -33,8 +35,22 @@ module.exports = function(app, db){
 
   app.get('/api/etiqueta/trava', (req, res) => responder(res, () => {
     const t = T.travada(db);
-    return { travada:t.travada, n:t.n, erro:t.erro || null, caixas:t.caixas, frase:t.travada ? T.frase(t.n) : null,
+    return { travada:t.travada, n:t.n, erro:t.erro || null, caixas:t.caixas, esquecidas:t.esquecidas || [],
+      frase:t.travada ? T.frase(t.n, (t.esquecidas || []).length) : null,
       nao_encontradas:T.naoEncontradas(db), reimpressas:T.reimpressas(db), pode_resolver:pode(req) };
+  }));
+
+  /* OS BLOCOS POR COLETA DA 201 (COLETA-EM-SEQUENCIA, R-SEQ-02 e 03): as
+     coletas de hoje na ordem, cada uma com o que falta, e a trava de entrega das
+     vendas do dia seguinte. Leitura; a conta é do coleta_horario e do
+     trava_dominio. */
+  app.get('/api/etiqueta/coletas', (req, res) => responder(res, () => {
+    const B = require('./coleta_horario').blocos(db);
+    let te = null;
+    try{ const x = T.travaEntrega(db); te = { travada:x.travada, n:x.n, frase:T.fraseEntrega(x), destinos:x.destinos,
+      nao_conferidas:x.nao_conferidas.map(c => ({ id:c.id, nf:c.nf, buyer:c.buyer, codigo:c.codigo })) }; }
+    catch(e){ console.log('[trava] trava de entrega: ' + e.message); te = { travada:false, n:0, erro:'não consegui conferir a trava de entrega' }; }
+    return Object.assign(B, { trava_entrega:te });
   }));
 
   app.post('/api/etiqueta/trava/nao-encontrada', (req, res) => {

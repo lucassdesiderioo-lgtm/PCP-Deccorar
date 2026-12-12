@@ -42,4 +42,16 @@ function filaDoDia(alias){
    como urgente. */
 const ORDEM_URGENCIA = "despachar_em ASC, id ASC";
 
-module.exports = { VENCE_HOJE, ORDEM_URGENCIA, filaDoDia };
+/* A ORDEM DO BIPE DA 201 (COLETA-EM-SEQUENCIA, R-SEQ-02, 12/12/2026): a data
+   continua mandando primeiro (ORDEM_URGENCIA); dentro da mesma data, a venda da
+   coleta de HOJE que começa mais cedo, depois a coleta sem horário marcado, e a
+   agência por último. O horário da coleta é o lançado na 206 (`saida_horario`);
+   a marca de outro dia ou de coleta tirada conta como "sem horário". */
+function ORDEM_BIPE(alias){
+  const p = alias ? alias+'.' : '';
+  return `${p}despachar_em ASC, COALESCE((SELECT h.inicio FROM saida_horario h WHERE h.id=${p}horario_id
+      AND h.removido_em IS NULL AND h.data=date('now','localtime')),
+    CASE WHEN COALESCE(${p}modalidade,'agencia')='coleta' THEN '98:00' ELSE '99:00' END) ASC, ${p}id ASC`;
+}
+
+module.exports = { VENCE_HOJE, ORDEM_URGENCIA, ORDEM_BIPE, filaDoDia };

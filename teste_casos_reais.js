@@ -68,7 +68,7 @@ async function rodar(caso){
     const buf=await montarPdf(caso.paginas);
     const subir=()=>fetch('http://127.0.0.1:'+srv.address().port+'/api/lote/upload',{method:'POST',
       headers:{'Content-Type':'application/json'},
-      body:JSON.stringify({pdf:'data:application/pdf;base64,'+buf.toString('base64')})});
+      body:JSON.stringify({pdf:'data:application/pdf;base64,'+buf.toString('base64'), dia_seguinte:true})});
     const r=await subir();
     const corpo=await r.json();
     ok(caso.id+': o upload aceitou o PDF', r.status===200 && corpo.ok, JSON.stringify(corpo));

@@ -250,6 +250,22 @@ module.exports=function(app,db){
       if(pedida!=null && pedida!==''){
         try{ saida=SAIDAS.saidaDeHoje(db,pedida); }catch(e){ return res.status(e.status||400).json({erro:e.message, motivo:'saida'}); }
       }
+      /* A SAÍDA É OBRIGATÓRIA (COLETA-EM-SEQUENCIA, R-SEQ-01, D3, 12/12/2026).
+         São três caminhos: uma saída de hoje (`saida`), a coleta nova lançada
+         antes pelo quadro (que vira `saida`), ou `dia_seguinte` — o PDF de vendas
+         do dia seguinte, que ainda não têm horário no ML. Sem nenhum, recusa
+         antes de ler o PDF. A exceção é o dia em que não há saída para escolher
+         (avisaram que o horário mudou e ninguém corrigiu, ou "sem coleta" sem
+         agência): aí sobe sem saída, como antes, para a bancada não parar. */
+      const diaSeguinte=!!(req.body&&req.body.dia_seguinte===true);
+      if(!saida && !diaSeguinte){
+        let semSaidaPossivel=false;
+        try{ const d=SAIDAS.dia(db,require('./relogio').hoje());
+          semSaidaPossivel = !!d.mudou || (d.sem_coleta && !(d.agencia && !d.rascunho)); }catch(e){}
+        if(!(semSaidaPossivel && req.body && req.body.sem_saida===true))
+          return res.status(400).json({motivo:'saida_obrigatoria',
+            erro:'Diga para qual saída são estas vendas: escolha a coleta de hoje, lance a coleta nova que o ML mostra, ou marque "Vendas do dia seguinte".'});
+      }
       const marca={marcadas:0,outro_dia:0,outra_modalidade:0};
       const marcar=saida?db.prepare('UPDATE lote SET horario_id=? WHERE id=?'):null;
       const buf=Buffer.from(b64,'base64');
@@ -494,7 +510,7 @@ module.exports=function(app,db){
                 sem_sku:semsku,bloqueados:bloq,divergencias:divs,coleta,modalidade_duvida:modal,
                 pacotes, folha_nao_fecha:naoFecha, varias_pecas:variasPecas,
                 saida: saida ? Object.assign({id:saida.id, tipo:saida.tipo, rotulo:SAIDAS.rotulo(saida)}, marca)
-                     : {sem_saida:true},
+                     : {sem_saida:true, dia_seguinte:diaSeguinte},
                 desconhecidos:Object.keys(desconhecidos).map(k=>({sku:k,qtd:desconhecidos[k]}))});
     }catch(e){ console.error(e); res.status(500).json({erro:String(e.message||e)}); }
   });
@@ -931,8 +947,15 @@ module.exports=function(app,db){
      A regua "mais de uma persiana" e a MESMA do `caixasDeVarias` (SUM(qtd) > 1):
      com duas reguas a caixa sumiria das duas listas, ou apareceria nas duas. */
   // a regua mora no carga.js desde 02/10/2026: o Carregamento faz a mesma pergunta
+  /* A COLETA DE HOJE DA CAIXA (COLETA-EM-SEQUENCIA, R-SEQ-02): a marca do
+     upload que ainda vale — uma coleta lançada para hoje e de pé. A de outro dia
+     ou tirada conta como "sem horário marcado". A 201 desenha um bloco por
+     coleta a partir disto. */
+  const HOR=a=>`(SELECT h.id FROM saida_horario h WHERE h.id=${a}.horario_id AND h.removido_em IS NULL
+      AND h.tipo='coleta' AND h.data=date('now','localtime'))`;
+  const ATRASO=a=>`CASE WHEN ${a}.despachar_em IS NOT NULL AND ${a}.despachar_em<date('now','localtime') THEN 1 ELSE 0 END`;
   const linhasDeSku=(filtro,porData)=>db.prepare(`SELECT l.codigo, COUNT(*) qtd,
-      ${porData?'l.despachar_em,':''}
+      ${porData?'l.despachar_em,':HOR('l')+' horario_id, '+ATRASO('l')+' atrasada,'}
       SUM(COALESCE((SELECT SUM(i.qtd) FROM lote_item i WHERE i.lote_id=l.id),1)) pecas,
       CASE WHEN ${COLETA('l')} THEN 'coleta' ELSE 'agencia' END modalidade,
       MIN(l.despachar_em) vence_em,
@@ -948,7 +971,7 @@ module.exports=function(app,db){
     LEFT JOIN tecido t ON t.codigo=s.tecido_codigo
     LEFT JOIN modelo m ON m.id=s.modelo_id
     WHERE ${filtro} AND NOT COALESCE(${VARIAS('l')},0)
-    GROUP BY ${porData?'l.despachar_em, ':''}l.codigo, CASE WHEN ${COLETA('l')} THEN 'coleta' ELSE 'agencia' END
+    GROUP BY ${porData?'l.despachar_em, ':HOR('l')+', '+ATRASO('l')+', '}l.codigo, CASE WHEN ${COLETA('l')} THEN 'coleta' ELSE 'agencia' END
     ORDER BY ${porData?'l.despachar_em, ':'atrasados DESC, '}qtd DESC`).all();
   /* O LIVRE, e nao o saldo (CONFERENCIA-E-BAIXA, fase 2-A, 22/10/2026): a peca
      da caixa impressa e nao conferida continua no saldo, e a lista diria "tem"
@@ -998,7 +1021,7 @@ module.exports=function(app,db){
      persianas (§5, armadilha #23), e contar linha foi exatamente o que deixou a
      NF 6490 sair com uma de duas. */
   const caixasDeVarias=(filtro)=>{
-    const vols=db.prepare(`SELECT l.id, l.codigo, l.buyer, l.nf, l.despachar_em,
+    const vols=db.prepare(`SELECT l.id, l.codigo, l.buyer, l.nf, l.despachar_em, ${HOR('l')} horario_id,
         CASE WHEN ${COLETA('l')} THEN 'coleta' ELSE 'agencia' END modalidade,
         (SELECT SUM(i.qtd) FROM lote_item i WHERE i.lote_id=l.id) pecas
       FROM lote l

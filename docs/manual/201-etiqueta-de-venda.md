@@ -2,8 +2,8 @@
 tela: 201
 titulo: Etiqueta de Venda
 situacao: rascunho
-atualizada_em: 2026-11-26
-cartoes: R-EST-03, R-EST-04, R-VOL-05, R-VOL-06, R-VOL-07, R-COL-01, R-COL-02, R-QUEM-01, R-CAR-02, R-PDF-08, R-TRV-01, R-TRV-02, R-TRV-03, R-TRV-04
+atualizada_em: 2026-12-12
+cartoes: R-EST-03, R-EST-04, R-VOL-05, R-VOL-06, R-VOL-07, R-COL-01, R-COL-02, R-QUEM-01, R-CAR-02, R-PDF-08, R-TRV-01, R-TRV-02, R-TRV-03, R-TRV-04, R-SEQ-02, R-SEQ-03, R-SEQ-04
 parametros: 
 ---
 
@@ -28,3 +28,4 @@ parametros:
 - 25/11/2026 — a caixa de várias persianas com um item cancelado pelo Mercado Livre depois da etiqueta não trava mais a tela; ela continua esperando decisão no card das canceladas
 - 25/11/2026 — no ar: a conferência nos carrinhos, a entrega por carrinho e a trava do dia seguinte passaram a valer na fábrica
 - 26/11/2026 — O aviso "sem estoque" passou a contar também as vendas da próxima saída (o próximo dia de coleta) cujo PDF já subiu: "só 2 livres para 3 de hoje e 4 de amanhã — faltam 5". A lista "Faltam imprimir" continua só com as de hoje.
+- 12/12/2026 — A lista do que falta imprimir da coleta virou um bloco por coleta, na ordem do horário: a da vez em cima e em destaque, as seguintes recolhidas, a entregue em verde. O bipe pega primeiro a venda da coleta mais cedo e avisa quando a venda é de uma coleta que não é a da vez (imprime igual). A venda do dia seguinte só imprime com o dia de hoje entregue: com caixa de hoje sem bipe, ou bipada de uma coleta que já passou e ainda no carrinho, a tela diz o que falta e não imprime. A caixa bipada num dia anterior que não saiu da fábrica também trava a tela.

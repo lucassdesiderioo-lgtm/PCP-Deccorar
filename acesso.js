@@ -971,6 +971,7 @@ module.exports = function(app, db){
     /* A trava da 201 (CONFERENCIA-CARRINHOS fase 3): ler e da bancada e do
        admin; soltar e decidir, da chave nova (a rota confere de novo). */
     if(eq('/api/etiqueta/trava') && M === 'GET') return ['etiqueta.emitir','expedicao.caixa_nao_encontrada','@admin'];
+    if(eq('/api/etiqueta/coletas') && M === 'GET') return ['etiqueta.emitir','expedicao.caixa_nao_encontrada','@admin'];   // os blocos por coleta da 201 (COLETA-EM-SEQUENCIA)
     if(M !== 'GET' && (eq('/api/etiqueta/trava/nao-encontrada') || eq('/api/etiqueta/trava/nao-encontrada/resolver')
        || eq('/api/etiqueta/reimpressa/decidir'))) return 'expedicao.caixa_nao_encontrada';
     if(M !== 'GET' && eq('/api/carregar')) return 'carregamento.executar';
@@ -1272,6 +1273,7 @@ module.exports = function(app, db){
        `coleta.horario`, que é de Supervisor e Admin (AJUSTE de 05/11/2026). */
     if(M === 'GET' && eq('/api/saidas/dia')) return ['coleta.horario','pdf.subir'];
     if(M === 'POST' && eq('/api/saidas/conferir')) return ['pdf.subir','coleta.horario'];   // o primeiro upload confere o dia (fase 3)
+    if(M === 'POST' && eq('/api/saidas/coleta-nova')) return ['pdf.subir','coleta.horario'];   // o upload acrescenta a coleta nova (COLETA-EM-SEQUENCIA, D5)
     if(pre('/api/saidas')) return 'coleta.horario';
     /* `pre` e nao `eq`: o conteudo da etiqueta (/api/config/kit/etiqueta, spec
        GERADOR-ETIQUETA-KIT) e a mesma pergunta do mesmo card — o que a

@@ -114,8 +114,10 @@ async function main(){
       { inicio:'15:00', fim:'17:00', corte:'13:00' }, { inicio:'12:00', fim:'14:00', corte:'10:00' } ] });
     eq('lançar a quinta responde 200', r.status, 200);
     r = await dia('2026-11-05');
-    eq('as coletas saem ordenadas pela hora (Coleta 1 = a mais cedo)', (r.body.coletas||[]).map(c => c.ordem + ' ' + c.inicio + '-' + c.fim + ' ' + c.corte),
-      ['1 12:00-14:00 10:00', '2 15:00-17:00 13:00']);
+    /* desde a COLETA-EM-SEQUENCIA (12/12/2026, R-SEQ-00) o corte é calculado:
+       início menos o tempo de preparação (5 h), e o corte digitado é ignorado */
+    eq('as coletas saem ordenadas pela hora (Coleta 1 = a mais cedo), com o corte calculado', (r.body.coletas||[]).map(c => c.ordem + ' ' + c.inicio + '-' + c.fim + ' ' + c.corte),
+      ['1 12:00-14:00 07:00', '2 15:00-17:00 10:00']);
     ok('o dia diz que foi lançado', r.body.lancado === true);
     r = await lancar({ data:'2026-11-06', origem:'tela', coletas:[
       { inicio:'11:15', fim:'13:15', corte:'07:15' }, { inicio:'15:00', fim:'17:00', corte:'11:00' } ] });
@@ -129,7 +131,8 @@ async function main(){
     r = await lancar({ data:'2026-11-09', origem:'tela', coletas:[{ inicio:'14:00', fim:'12:00' }] });
     eq('janela com o fim antes do início é recusada', r.status, 400);
     r = await lancar({ data:'2026-11-09', origem:'tela', coletas:[{ inicio:'12:00', fim:'14:00', corte:'12:30' }] });
-    eq('corte depois do início da janela é recusado', r.status, 400);
+    eq('o corte digitado não se grava: é calculado (R-SEQ-00)', r.status, 200);
+    eq('e sai 5 h antes do início', ((await dia('2026-11-09')).body.coletas||[])[0].corte, '07:00');
     r = await lancar({ data:'2026-11-09', origem:'tela', coletas:[{ inicio:'9h', fim:'14:00' }] });
     eq('hora fora do formato HH:MM é recusada', r.status, 400);
     r = await lancar({ data:'2026-11-04', origem:'tela', coletas:[{ inicio:'12:00', fim:'14:00' }] });
@@ -144,21 +147,21 @@ async function main(){
     eq('relançar pelo upload responde 200', r.status, 200);
     let d = (await dia('2026-11-05')).body.coletas;
     eq('a coleta corrigida mantém o mesmo id (as caixas continuam ligadas)', d[0].id, c12.id);
-    eq('o corte que não veio é preservado (ausente não é vazio)', d[0].corte, '10:00');
-    ok('e, com a janela mudada, fica "a conferir" (R-HCO-07)', d[0].corte_conferir === 1);
+    eq('a janela mudada refaz o corte calculado', d[0].corte, '07:30');
+    ok('e nunca fica "a conferir" (o corte não se digita mais)', d[0].corte_conferir === 0);
     ok('a coleta que não mudou não fica a conferir', d[1].corte_conferir === 0);
     r = await lancar({ data:'2026-11-05', origem:'tela', coletas:[
       { id:c12.id, inicio:'12:30', fim:'14:30', corte:'10:30' }, { id:c15.id, inicio:'15:00', fim:'17:00' } ] });
     d = (await dia('2026-11-05')).body.coletas;
-    ok('lançar o corte tira o "a conferir"', d[0].corte === '10:30' && d[0].corte_conferir === 0);
+    ok('lançar um corte à mão não muda nada', d[0].corte === '07:30' && d[0].corte_conferir === 0);
     r = await req('GET', '/api/saidas/historia?data=2026-11-05');
     const hist = r.body.eventos || [];
-    eq('a história tem as três mudanças da quinta', hist.length, 3);
+    eq('a história tem as duas mudanças da quinta (o corte à mão não muda nada)', hist.length, 2);
     ok('cada mudança diz quem e por onde', hist.every(e => e.usuario_id === 1 && e.usuario_nome === 'Expedição' && (e.origem === 'tela' || e.origem === 'upload')));
     ok('e guarda o antes e o depois', hist.some(e => /12:00/.test(JSON.stringify(e.antes)) && /12:30/.test(JSON.stringify(e.depois))));
     r = await lancar({ data:'2026-11-05', origem:'tela', coletas:[
       { id:c12.id, inicio:'12:30', fim:'14:30', corte:'10:30' }, { id:c15.id, inicio:'15:00', fim:'17:00' } ] });
-    eq('lançar igual não cria evento novo', ((await req('GET', '/api/saidas/historia?data=2026-11-05')).body.eventos||[]).length, 3);
+    eq('lançar igual não cria evento novo', ((await req('GET', '/api/saidas/historia?data=2026-11-05')).body.eventos||[]).length, 2);
 
     console.log('\n── 3. vazio não é "sem coleta" ──');
     r = await dia('2026-11-10');
@@ -185,10 +188,15 @@ async function main(){
     eq('e quantas por serem de outra modalidade', r.body.saida && r.body.saida.outra_modalidade, 1);
     r = await subir([vol({ venda:'V-HOJE-1', packId:hoje.packId })], { saida:c15.id });
     eq('a venda repetida não ganha marca nova', volume('V-HOJE-1').horario_id, c12.id);
-    r = await subir([vol({ venda:'V-SEM' })]);
-    eq('subir sem escolher passa (D1)', r.status, 200);
+    /* desde a COLETA-EM-SEQUENCIA (D3) a saída é obrigatória */
+    r = await subir([vol({ venda:'V-NADA' })]);
+    eq('subir sem escolher é recusado (R-SEQ-01)', r.status, 400);
+    eq('e diz o motivo', r.body.motivo, 'saida_obrigatoria');
+    eq('e nada foi gravado', volume('V-NADA'), undefined);
+    r = await subir([vol({ venda:'V-SEM' })], { dia_seguinte:true });
+    eq('"vendas do dia seguinte" passa sem saída', r.status, 200);
     eq('e a venda fica sem coleta marcada', volume('V-SEM').horario_id, null);
-    ok('e a resposta avisa', r.body.saida && r.body.saida.sem_saida === true);
+    ok('e a resposta avisa', r.body.saida && r.body.saida.sem_saida === true && r.body.saida.dia_seguinte === true);
     r = await subir([vol({ venda:'V-ERRADA' })], { saida:999999 });
     eq('saída que não existe é recusada', r.status, 400);
     eq('e nada foi gravado', volume('V-ERRADA'), undefined);
@@ -336,7 +344,7 @@ async function main(){
     RELOGIO.fixar('2026-11-23 07:30');
     st = await status();
     let d23 = (await dia('2026-11-23')).body;
-    eq('a segunda nasce com as coletas da segunda anterior (R-HCO-12)', (d23.coletas||[]).map(c => c.inicio + '-' + c.fim + ' ' + c.corte), ['11:00-13:00 09:00', '15:00-17:00 null']);
+    eq('a segunda nasce com as coletas da segunda anterior (R-HCO-12)', (d23.coletas||[]).map(c => c.inicio + '-' + c.fim + ' ' + c.corte), ['11:00-13:00 06:00', '15:00-17:00 10:00']);   // o corte é calculado (R-SEQ-00)
     ok('marcada como rascunho', d23.rascunho === true && (d23.coletas||[]).every(c => c.rascunho === 1));
     eq('a terça que já tinha lançamento não é tocada', ((await dia('2026-11-24')).body.coletas||[]).map(c => c.inicio + ' ' + c.rascunho), ['10:00 0']);
     let d27 = (await dia('2026-11-27')).body;
@@ -398,8 +406,10 @@ async function main(){
     d24 = (await dia('2026-11-24')).body;
     ok('grava quem avisou e quando', d24.mudou && d24.mudou.por === 'Beto');
     ok('e não pergunta de novo no próximo upload (D2)', d24.precisa_conferir === false);
-    r = await subir([vol({ venda:'V-MUDOU', despacharEm:'2026-11-24' })]);
-    eq('o PDF sobe sem saída (D1: não trava)', r.status, 200);
+    r = await subir([vol({ venda:'V-MUDOU0', despacharEm:'2026-11-24' })]);
+    eq('sem dizer nada, o upload é recusado também neste dia (R-SEQ-01)', r.status, 400);
+    r = await subir([vol({ venda:'V-MUDOU', despacharEm:'2026-11-24' })], { sem_saida:true });
+    eq('com o horário avisado como errado, o PDF sobe "sem saída" (D1: não trava)', r.status, 200);
     eq('e a venda fica sem coleta marcada', volume('V-MUDOU').horario_id, null);
     r = await subir([vol({ venda:'V-MUDOU2', despacharEm:'2026-11-24' })], { saida:d24.coletas[0].id });
     eq('a saída do horário avisado como errado é recusada', r.status, 400);
@@ -455,12 +465,12 @@ async function main(){
     podeHorario = false; usuario = { id:3, nome:'Beto' };   // quem sobe o PDF é Operação, sem producao.lancar
     db.prepare("INSERT INTO producao (codigo,qtd,origem) VALUES ('BK100100CINZA',5,NULL)").run();   // ordem manual antiga
     const pdfU = [vol({ venda:'V-URG-1', sku:'BK100100CINZA', despacharEm:'2026-11-23' }), vol({ venda:'V-URG-2', sku:'BK100100CINZA', despacharEm:'2026-11-23' })];
-    r = await subir(pdfU);
+    r = await subir(pdfU, { dia_seguinte:true });
     eq('o upload de quem é Operação responde 200', r.status, 200);
     const urgN = () => db.prepare("SELECT COALESCE(SUM(qtd),0) t FROM producao WHERE origem='ml' AND urgente=1 AND codigo='BK100100CINZA' AND data=date('now','localtime')").get().t;
     eq('as 2 vendas sem estoque viram 2 urgentes na ordem do dia, sem clique de ninguém', urgN(), 2);
     ok('e a resposta diz quantas urgentes o PDF gerou', r.body.urgentes >= 2, JSON.stringify(r.body.urgentes));
-    r = await subir(pdfU);
+    r = await subir(pdfU, { dia_seguinte:true });
     eq('subir o mesmo PDF de novo não dobra', urgN(), 2);
     ok('a ordem manual antiga não é tocada', !!db.prepare("SELECT 1 FROM producao WHERE codigo='BK100100CINZA' AND qtd=5 AND origem IS NULL").get());
     podeHorario = true; usuario = { id:1, nome:'Expedição' };

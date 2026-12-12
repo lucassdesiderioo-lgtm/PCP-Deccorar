@@ -8,6 +8,8 @@
  *   GET  /api/saidas/status        o relógio da bancada (fase 2) e as tarefas  quem trabalha na Expedição
  *   POST /api/saidas/conferir      o primeiro upload confere o dia (fase 3)   pdf.subir ou coleta.horario
  *   POST /api/saidas/semana/confirmar  "Confirmar semana" (fase 3)            coleta.horario
+ *   POST /api/saidas/preparacao    o tempo de preparação (COLETA-EM-SEQUENCIA)  coleta.horario
+ *   POST /api/saidas/coleta-nova   a coleta nova que o upload acrescenta (D5)   pdf.subir ou coleta.horario
  *
  * Toda leitura chama o `garantirSemana`: a semana nasce copiada como rascunho
  * no primeiro pedido de segunda a sábado (R-HCO-12), sem cron.
@@ -45,6 +47,16 @@ module.exports = function(app, db){
 
   app.post('/api/saidas/conferir', (req, res) => responder(res, () => { sem();
     return Object.assign(D.conferir(db, String((req.body || {}).resposta || ''), QUEM.pessoa(req)), { pode_editar: podeEditar(req) }); }));
+  /* O TEMPO DE PREPARAÇÃO (R-SEQ-00): o corte de cada coleta é o início menos
+     ele. Muda quem corrige horário; vale na hora para hoje e os dias seguintes. */
+  app.post('/api/saidas/preparacao', (req, res) => responder(res, () =>
+    D.mudarPreparacao(db, (req.body || {}).horas, QUEM.pessoa(req))));
+  /* A COLETA NOVA DO UPLOAD (D5): quem sobe o PDF só ACRESCENTA a coleta que o
+     ML mostra; mudar ou tirar uma existente continua na 206. */
+  app.post('/api/saidas/coleta-nova', (req, res) => responder(res, () => { sem();
+    const b = req.body || {};
+    return { coleta: D.acrescentarColeta(db, { inicio:b.inicio, fim:b.fim }, QUEM.pessoa(req)),
+      dia: Object.assign(D.dia(db, R.hoje()), { pode_editar: podeEditar(req) }) }; }));
   app.post('/api/saidas/semana/confirmar', (req, res) => responder(res, () =>
     ({ semana: D.confirmarSemana(db, String((req.body || {}).de || R.hoje()), QUEM.pessoa(req)) })));
 

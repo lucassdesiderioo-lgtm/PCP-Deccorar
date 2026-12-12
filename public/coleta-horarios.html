@@ -50,9 +50,12 @@
 </style></head><body>
 <header><div class="mark">⏱</div><div><b>Horários de coleta</b><div style="font-size:12px;color:var(--sub)">Copie de Mercado Livre → Preferências de venda → Horários de envio</div></div></header>
 <div class="wrap">
-  <p class="ajuda" id="ajudaSemana">Na segunda, lance a semana: a janela de cada coleta (o caminhão do ML) e o corte (“envie o que tiver vendido até”). O horário muda durante a semana: quem sobe o PDF confere e corrige o do dia. Dia que já passou fica só como registro.</p>
+  <p class="ajuda" id="ajudaSemana">Na segunda, lance a semana: a janela de cada coleta (o caminhão do ML). O corte (“envie o que tiver vendido até”) não se digita: é o início da janela menos o tempo de preparação. O horário muda durante a semana: quem sobe o PDF confere e corrige o do dia. Dia que já passou fica só como registro.</p>
   <div class="abas"><button id="abaA" class="on" type="button">Semana atual</button><button id="abaP" type="button">Próxima semana</button></div>
   <div class="semBar" id="semBar" style="display:none"></div>
+  <!-- O TEMPO DE PREPARAÇÃO (COLETA-EM-SEQUENCIA, R-SEQ-00): o corte de cada
+       coleta é o início da janela menos ele. Muda quem corrige horário. -->
+  <div class="dia" id="prep" style="display:none;margin-bottom:14px"></div>
   <div class="grade" id="grade"><div class="vazio">carregando…</div></div>
   <div class="dia" id="padrao" style="margin-top:18px;display:none"></div>
 </div>
@@ -72,7 +75,39 @@ function rascunho(d){
     agencia:d.agencia?d.agencia.fim:'', sem:!!d.sem_coleta, motivo:d.motivo||'feriado', motivo_texto:d.motivo_texto||'' };
   return estado.edit[d.data];
 }
+/* o tempo de preparação: hoje e os dias seguintes leem o de agora; o dia que
+   passou mostra o corte que tinha (vem gravado) */
+function prepDe(d){ return d && d.preparacao_horas!=null ? d.preparacao_horas : null; }
+function fmtH(n){ return String(n).replace('.',','); }
+function cortePrev(ini,d){
+  var p=prepDe(d); if(p==null){ var c=(d.coletas||[]).find(function(x){ return x.inicio===ini; }); return c&&c.corte?c.corte:'—'; }
+  var a=ini.split(':').map(Number), m=a[0]*60+a[1]-Math.round(p*60), v=m<0; if(v) m+=1440;
+  return String(Math.floor(m/60)).padStart(2,'0')+':'+String(m%60).padStart(2,'0')+(v?' do dia anterior':'');
+}
+function desenharPrep(){
+  var el=document.getElementById('prep'); if(!el) return;
+  var d=(estado.dias||[]).find(function(x){ return prepDe(x)!=null; });
+  if(!d){ el.style.display='none'; return; }
+  var dig=document.activeElement && document.activeElement.id==='prepH';
+  if(dig) return;   // não redesenha com alguém digitando (§12)
+  el.style.display='block';
+  el.innerHTML='<h3>Tempo de preparação</h3>'
+    +'<p class="ajuda" style="margin:0 0 8px">É o tempo combinado com o Mercado Livre para preparar a coleta. O corte de cada coleta é o início da janela menos ele: com 5 h, a coleta das 08:00 tem corte às 03:00. Mudou hoje, vale na hora para hoje e os dias seguintes; os dias que passaram ficam com o corte que tinham.</p>'
+    +'<div class="col"><input id="prepH" inputmode="decimal" style="width:5em" value="'+esc(fmtH(prepDe(d)))+'"> <span class="rot">horas (inteiras ou meias, de 1 a 12)</span>'
+    +'<button class="p" type="button" id="prepSalvar">Salvar</button></div><div class="msg" id="prepMsg"></div>';
+  document.getElementById('prepSalvar').onclick=async function(){
+    var m=document.getElementById('prepMsg'), v=document.getElementById('prepH').value;
+    var res=await fetch('/api/saidas/preparacao',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({horas:v})});
+    var j={}; try{ j=await res.json(); }catch(e){}
+    if(!res.ok){ m.className='msg err'; m.textContent=j.erro||'Não deu para salvar.'; return; }
+    m.className='msg'; m.textContent='Salvo: '+fmtH(j.preparacao_horas)+' h. Os cortes de hoje em diante foram refeitos.';
+    var dig2=document.getElementById('prepH'); if(dig2) dig2.blur();
+    await carregar(estado.ver); var m2=document.getElementById('prepMsg'); if(m2) m2.textContent='Salvo: '+fmtH(j.preparacao_horas)+' h. Os cortes de hoje em diante foram refeitos.';
+    try{ window.dispatchEvent(new Event('saidas-mudou')); }catch(e){}
+  };
+}
 function desenhar(){
+  desenharPrep();
   var h='';
   estado.dias.forEach(function(d){
     var r=rascunho(d), pas=d.passado, dis=pas?' disabled':'';
@@ -86,8 +121,9 @@ function desenhar(){
       h+='<div class="col c1"><b>Coleta '+(i+1)+'</b><input type="time" data-k="inicio" data-i="'+i+'" value="'+esc(c.inicio)+'"'+dis+'> às '
         +'<input type="time" data-k="fim" data-i="'+i+'" value="'+esc(c.fim)+'"'+dis+'>'
         +(pas?'':'<button class="x" type="button" title="tirar esta coleta" data-tira="'+i+'">✕</button>')+'</div>'
-        +'<div class="sub"><span class="rot">corte (vendido até)</span><input type="time" data-k="corte" data-i="'+i+'" value="'+esc(c.corte)+'"'+dis+'>'
-        +(c.conferir?'<span class="conf">a conferir</span>':'')+'</div>';
+        /* o corte é calculado (R-SEQ-00): início menos o tempo de preparação */
+        +'<div class="sub"><span class="rot">corte (vendido até)</span> '+(c.inicio?'<b>'+esc(cortePrev(c.inicio,d))+'</b>':'—')
+        +(c.inicio&&prepDe(d)!=null?' <span class="rot">('+fmtH(prepDe(d))+' h antes do início)</span>':'')+'</div>';
     });
     h+='<div class="col"><b>Agência</b><span class="rot">até</span><input type="time" data-k="agencia" value="'+esc(r.agencia)+'"'+dis+'>'
       +(pas||!r.agencia?'':'<button class="x" type="button" title="tirar a agência" data-tiraag="1">✕</button>')+'</div>';

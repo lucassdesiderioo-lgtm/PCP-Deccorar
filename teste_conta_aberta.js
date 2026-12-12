@@ -74,7 +74,7 @@ let srv, base;
 async function subir(c){
   const buf=await montarPdf(c.paginas);
   const r=await fetch(base+'/api/lote/upload',{method:'POST',headers:{'Content-Type':'application/json'},
-    body:JSON.stringify({pdf:'data:application/pdf;base64,'+buf.toString('base64')})});
+    body:JSON.stringify({pdf:'data:application/pdf;base64,'+buf.toString('base64'), dia_seguinte:true})});
   return { status:r.status, corpo:await r.json() };
 }
 async function get(u){ const r=await fetch(base+u); return { status:r.status, corpo:await r.json() }; }

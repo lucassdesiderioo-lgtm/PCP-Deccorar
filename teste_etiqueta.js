@@ -166,10 +166,11 @@ const ok = (n, c, extra) => { casos++;
 
   // ── O FILTRO DA TELA: Todas / Agência / Coleta (§8-B) ────────────────────
   // BK160160CINZA tem duas vendas pendentes de hoje: id 4 (agência) e id 7
-  // (coleta). Sem filtro, a mais urgente manda (empate de data → menor id).
+  // (coleta). Sem filtro, a mais urgente manda; no empate de data, desde a
+  // COLETA-EM-SEQUENCIA (R-SEQ-02) a coleta vem antes da agência (antes: menor id).
   db.prepare("UPDATE skus SET estoque=1 WHERE codigo='BK160160CINZA'").run();
   const pt = await chamar('GET /api/proximo/:sku', {}, {sku:'BK160160CINZA'});
-  ok('sem filtro (Todas) o bipe pega a mais urgente, de qualquer lista', pt.pedido && pt.pedido.id === 4 && pt.modo === 'todas', JSON.stringify({id:pt.pedido&&pt.pedido.id, modo:pt.modo}));
+  ok('sem filtro (Todas) o bipe pega a mais urgente; no empate, a coleta antes da agência', pt.pedido && pt.pedido.id === 7 && pt.modo === 'todas', JSON.stringify({id:pt.pedido&&pt.pedido.id, modo:pt.modo}));
   const pcol = await new Promise(r => { const res = { json:o=>r(o), status(){ return this; }, send:o=>r(o) };
     rotas['GET /api/proximo/:sku']({ body:{}, params:{sku:'BK160160CINZA'}, query:{modo:'coleta'}, headers:{} }, res); });
   ok('com filtro Coleta o bipe pula a venda de agência e pega a de coleta', pcol.pedido && pcol.pedido.id === 7 && pcol.coleta === true && pcol.modo === 'coleta', JSON.stringify({id:pcol.pedido&&pcol.pedido.id}));

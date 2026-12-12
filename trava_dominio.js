@@ -23,6 +23,7 @@
  * precisa desfazer os pedidos de ajuste se um deles for recusado.
  */
 const AJUSTE = require('./ajuste_dominio');
+const R = require('./relogio');
 
 function garantirSchema(db){
   const cols = ['nao_encontrada_em TEXT','nao_encontrada_por TEXT','nao_encontrada_por_id INTEGER',
@@ -43,6 +44,13 @@ function garantirSchema(db){
     teste             INTEGER DEFAULT 0
   )`);
   db.exec('CREATE INDEX IF NOT EXISTS ix_caixa_reimpressa ON caixa_reimpressa(status, lote_id)');
+  /* COLETA-EM-SEQUENCIA: o "a coleta não passou" (fim_dia) solta a caixa da trava
+     de entrega e da esquecida; e a data a partir da qual a caixa esquecida trava
+     (uma vez só: a do deploy). Sem ela, o passivo antigo de caixa conferida que
+     ninguém deu saída travaria a 201 no primeiro dia. */
+  try{ require('./fim_dia').garantir(db); }catch(e){}
+  db.exec('CREATE TABLE IF NOT EXISTS config (chave TEXT PRIMARY KEY, valor TEXT);');
+  try{ db.prepare("INSERT INTO config (chave,valor) VALUES ('seq_desde',?) ON CONFLICT(chave) DO NOTHING").run(R.hoje()); }catch(e){}
 }
 
 function erro(status, mensagem, extra){
@@ -64,6 +72,85 @@ const ESPERANDO_BIPE = `l.estagio='embalado' AND l.conferido_em IS NULL AND l.em
    régua do passivo das nunca conferidas. */
 const TRAVA = ESPERANDO_BIPE + ' AND l.nao_encontrada_em IS NULL';
 
+/* ── COLETA-EM-SEQUENCIA (R-SEQ-03, D2, D6, D7) ───────────────────────────
+   CONFERIDA E AINDA NA FÁBRICA: a caixa bipada que ninguém entregou (carrinho
+   ou Carro da agência, sem saída). É a régua do `carrinho_dominio.NA_FABRICA`,
+   com o apelido. */
+const CONF_NA_FABRICA = `l.conferido_em IS NOT NULL AND l.saida_id IS NULL AND l.saiu_em IS NULL
+  AND l.retirado_em IS NULL AND l.estagio IN ('carregado','embalado')
+  AND COALESCE(l.teste,0)=0 AND COALESCE(l.cancelada_varias,0)=0`;
+/* O dia em que a caixa tinha de sair: a data de despacho, ou o dia da impressão. */
+const DEVIDA = "COALESCE(l.despachar_em, date(l.embalado_em))";
+/* D6: o "🚚 A coleta não passou" marcado na 202 no dia devido (ou depois) solta
+   a caixa — o caminhão não veio, e ela não tinha como sair. */
+const SOLTA_FIM_DIA = `EXISTS (SELECT 1 FROM fim_dia f, json_each(f.ids) j
+  WHERE CAST(j.value AS INTEGER)=l.id AND COALESCE(f.teste,0)=0 AND f.dia >= ${DEVIDA})`;
+function desde(db){
+  try{ const r = db.prepare("SELECT valor FROM config WHERE chave='seq_desde'").get(); return r ? r.valor : R.hoje(); }
+  catch(e){ return R.hoje(); }
+}
+/* D7 — A CAIXA ESQUECIDA: conferida, devida num dia ANTERIOR e ainda na fábrica
+   (sem entrega e sem "a coleta não passou"). Trava a 201 inteira, como a não
+   conferida de ontem. Só a devida a partir do deploy (`seq_desde`). */
+function esquecidas(db){
+  return db.prepare(`SELECT l.id, l.codigo, l.buyer, l.nf, l.envio, l.carrinho, l.modalidade, l.despachar_em,
+      l.embalado_em, l.conferido_em, ${DEVIDA} devida
+    FROM lote l WHERE ${CONF_NA_FABRICA} AND ${DEVIDA} < ? AND ${DEVIDA} >= ? AND NOT ${SOLTA_FIM_DIA}
+    ORDER BY ${DEVIDA}, l.id`).all(R.hoje(), desde(db));
+}
+
+/* A TRAVA DE ENTREGA (R-SEQ-03, D2): a venda do DIA SEGUINTE só imprime com o
+   dia de hoje entregue. Trava quando existe, de hoje:
+   (a) caixa impressa hoje, devida até hoje, e não conferida;
+   (b) caixa conferida de uma COLETA cuja janela já terminou, ainda no carrinho;
+   (c) caixa de AGÊNCIA conferida, passado o horário de despacho, sem a viagem.
+   A conferida de uma coleta que ainda não passou NÃO trava (opção a do dono).
+   O "a coleta não passou" (D6) solta (b) e (c). Ninguém passa por cima (D4). */
+const DIAS = ['dom','seg','ter','qua','qui','sex','sab'];
+const hm = s => { const [h, m] = String(s).split(':').map(Number); return h * 60 + m; };
+function travaEntrega(db){
+  const hoje = R.hoje(), agora = hm(R.hora());
+  const H = require('./coleta_horario');
+  let d; try{ d = H.dia(db, hoje); }catch(e){ d = { coletas:[], rascunho:false, sem_coleta:false, agencia:null }; }
+  const coletas = d.rascunho ? [] : d.coletas;
+  const porId = new Map(coletas.map(c => [c.id, c]));
+  const ultima = coletas.length ? coletas.reduce((a, c) => hm(c.fim) > hm(a.fim) ? c : a) : null;
+  let despacho = d.agencia && !d.rascunho ? d.agencia.fim : null;
+  if(!despacho){ try{ const r = db.prepare('SELECT valor FROM config WHERE chave=?').get('despacho_' + DIAS[R.diaSemana(hoje)]); despacho = r && r.valor || '15:00'; }catch(e){ despacho = '15:00'; } }
+  const naoConf = db.prepare(`SELECT l.id, l.codigo, l.buyer, l.nf, l.modalidade, l.horario_id FROM lote l
+    WHERE l.estagio='embalado' AND l.conferido_em IS NULL AND date(l.embalado_em)=? AND ${DEVIDA} <= ?
+      AND l.saida_id IS NULL AND l.saiu_em IS NULL AND l.retirado_em IS NULL
+      AND COALESCE(l.teste,0)=0 AND COALESCE(l.cancelada_varias,0)=0 AND l.nao_encontrada_em IS NULL
+    ORDER BY l.id`).all(hoje, hoje);
+  const conf = db.prepare(`SELECT l.id, l.codigo, l.buyer, l.nf, l.modalidade, l.horario_id, l.carrinho FROM lote l
+    WHERE ${CONF_NA_FABRICA} AND ${DEVIDA} = ? AND NOT ${SOLTA_FIM_DIA} ORDER BY l.id`).all(hoje);
+  const parado = [];
+  for(const c of conf){
+    if(c.modalidade === 'coleta'){
+      if(d.sem_coleta) continue;
+      const h = porId.get(c.horario_id) || ultima;   // sem coleta marcada: a última do dia
+      if(h && hm(h.fim) <= agora) parado.push(Object.assign(c, { coleta: h.inicio + '–' + h.fim }));
+    } else if(hm(despacho) <= agora) parado.push(Object.assign(c, { coleta: null, agencia: despacho }));
+  }
+  /* agrupa a conferida parada por destino, para a frase dizer "Carrinho B" */
+  const destinos = {};
+  parado.forEach(c => { const k = c.carrinho || '(sem carrinho)'; (destinos[k] = destinos[k] || []).push(c); });
+  const n = naoConf.length + parado.length;
+  return { travada: n > 0, n, nao_conferidas: naoConf, paradas: parado,
+    destinos: Object.keys(destinos).map(k => ({ carrinho:k, n:destinos[k].length,
+      coleta: destinos[k][0].coleta, agencia: destinos[k][0].agencia || null })) };
+}
+function fraseEntrega(t){
+  if(!t || !t.travada) return null;
+  const p = [];
+  t.destinos.forEach(x => p.push(x.n + (x.n === 1 ? ' caixa' : ' caixas') + ' no ' +
+    (x.carrinho === 'AG' ? 'Carro da agência' : x.carrinho === '(sem carrinho)' ? 'canto, sem carrinho' : 'Carrinho ' + x.carrinho) +
+    (x.coleta ? ' (coleta ' + x.coleta + ', já passou)' : x.agencia ? ' (agência, passou das ' + x.agencia + ')' : '')));
+  if(t.nao_conferidas.length) p.push(t.nao_conferidas.length + (t.nao_conferidas.length === 1 ? ' caixa impressa hoje e ainda não bipada' : ' caixas impressas hoje e ainda não bipadas'));
+  return 'Antes de adiantar, termine o dia de hoje: ' + p.join(' · ') +
+    '. Na Conferência, feche a entrega (ou marque "a coleta não passou") e bipe o que falta.';
+}
+
 function caixas(db){
   return db.prepare(`SELECT l.id, l.codigo, l.buyer, l.nf, l.envio, l.impresso_por, l.embalado_em,
       l.despachar_em, l.modalidade,
@@ -83,12 +170,18 @@ function travada(db){
   try{ c = caixas(db); }
   catch(e){ console.log('[trava] não consegui conferir a trava da 201: ' + e.message);
     return { travada:false, n:0, caixas:[], erro:'não consegui conferir a trava' }; }
-  return { travada: c.length > 0, n: c.length, caixas: c };
+  let e = [];
+  try{ e = esquecidas(db); }catch(x){ console.log('[trava] não consegui conferir as caixas esquecidas: ' + x.message); }
+  return { travada: c.length + e.length > 0, n: c.length, caixas: c, esquecidas: e };
 }
-function frase(n){
-  return n + (n === 1 ? ' caixa impressa num dia anterior ainda não foi conferida'
-    : ' caixas impressas em dias anteriores ainda não foram conferidas') +
-    '. Bipe essas caixas na Conferência para liberar.';
+function frase(n, nEsq){
+  const p = [];
+  if(n) p.push(n + (n === 1 ? ' caixa impressa num dia anterior ainda não foi conferida'
+    : ' caixas impressas em dias anteriores ainda não foram conferidas'));
+  if(nEsq) p.push(nEsq + (nEsq === 1 ? ' caixa conferida num dia anterior ainda não saiu da fábrica'
+    : ' caixas conferidas em dias anteriores ainda não saíram da fábrica'));
+  return p.join(', e ') + '. ' + (n ? 'Bipe essas caixas na Conferência' + (nEsq ? ' e feche a entrega' : '') :
+    'Feche a entrega delas na Conferência (ou marque "a coleta não passou")') + ' para liberar.';
 }
 
 /* "CAIXA NÃO ENCONTRADA" (R-TRV-03): sem persiana para repor, um Supervisor
@@ -203,6 +296,6 @@ function contarReimpressas(db){
   const r = reimpressas(db); return { n:r.length, desde:r.length ? r[0].reimpressa_em : null };
 }
 
-module.exports = { garantirSchema, TRAVA, ESPERANDO_BIPE, caixas, travada, estaTravando, frase, marcarNaoEncontrada,
+module.exports = { garantirSchema, TRAVA, ESPERANDO_BIPE, caixas, travada, esquecidas, travaEntrega, fraseEntrega, estaTravando, frase, marcarNaoEncontrada,
   naoEncontradas, resolverNaoEncontrada, registrarReimpressa, reimpressas, decidirReimpressa, DECISOES,
   contarNaoEncontradas, contarReimpressas, erro };
