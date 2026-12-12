@@ -3992,9 +3992,15 @@ Fase 5-B da spec `ACESSOS-UNIFICADOS` (dívida 2). Endereço novo:
 > `X-Forwarded-For`, então quem entra pelo https aparece com o mesmo IP da
 > fábrica que quem entra pela 3010.
 >
-> ⚠️ **AINDA NÃO PROVADO:** o login pelo navegador no endereço novo com o cookie
-> saindo `Secure`, e qual era o aparelho que ficou no endereço velho. Prova que não
-> foi feita se escreve como não feita.
+> ✅ **PROVADO EM 12/12/2026:** o dono entrou pelo navegador em
+> `https://pcp.sistemadeccorar.com.br` e o login funcionou, e todos os tablets da
+> produção estão no endereço novo.
+>
+> ⚠️ **NÃO CONFERIDO NA PRODUÇÃO:** a marca `Secure` do cookie. Ela depende do
+> `X-Forwarded-Proto` que o Traefik manda e está coberta pelo `teste_login.js`
+> (seção 10), mas ninguém a viu sair no servidor de verdade. Também não se sabe qual
+> aparelho ficou no endereço velho na hora de fechar. Prova que não foi feita se
+> escreve como não feita.
 
 ### ⚠️ ARMADILHA #28 — a tela de Acessos era o caminho mais curto para o acesso total
 
