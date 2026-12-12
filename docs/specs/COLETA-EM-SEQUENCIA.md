@@ -2,7 +2,7 @@
 
 > **STATUS — 12/12/2026: APROVADA PELO DONO** (protótipo da 201: *"ficou bom, pode
 > seguir com a construção"*) · **construída em 12/12/2026, falta subir** ·
-> `teste_coleta_sequencia.js` (83) · cartões **R-SEQ-00 a 04** em
+> `teste_coleta_sequencia.js` (93) · cartões **R-SEQ-00 a 04** em
 > `docs/regras/carregamento.md`; quatro linhas em `docs/DECISOES.md`.
 >
 > **O que mudou na construção** (vale o que está aqui):
@@ -40,6 +40,22 @@
 >   a história da 206 escreve a troca do tempo de preparação; a faixa diz
 >   "(passou)" no corte da véspera. **Não confirmado** (fica como está): a
 >   agência solta pelo "a coleta não passou" — o R-SEQ-03 já a lista.
+>
+> - **Rodada 2 e teste de tela (12/12/2026)** consertaram, com teste antes: o
+>   passivo de conferidas de antes do deploy travava a venda do dia seguinte
+>   (agora só conta se devida ou conferida hoje); a "caixa não encontrada"
+>   recusava a conferida parada no carrinho; a "não encontrada" achada e bipada
+>   sumia de todas as travas; marcar outra caixa à tarde fazia valer a marca da
+>   manhã (`fim_dia.ids_em`, a hora de cada caixa); o diagnóstico não mostrava
+>   as esquecidas antes do deploy nem a trava de entrega; a coleta nova com a
+>   janela já passada era aceita; na 206, salvar o tempo de preparação apagava o
+>   digitado e o corte não acompanhava o início; na 201, a linha "Travado"
+>   ficava velha até 30 s, e o selo e o texto do bloco não batiam com a tela.
+>   **Não confirmados:** a marca antiga de "a coleta não passou" (é regra
+>   escrita: o último dia marcado) e o bloco da coleta passada que não fecha
+>   (é de propósito). **Em dúvida, para o dono:** "vendas do dia seguinte"
+>   deixa entrar sem marca a venda atrasada — recusar travaria o PDF antigo
+>   subido de novo num dia sem coleta lançada.
 >
 > ~~RASCUNHO, esperando a aprovação do dono. Nada construído.~~
 > Tipo: `REGRA` + `NOVIDADE` · risco 🔴 (trava nova na impressão da etiqueta de
