@@ -145,6 +145,8 @@ function lancar(dados,usuario){
   const x=dados||{};
   const rev=dRevenda.porId(x.revenda_id);
   exigir(rev,'revenda_inexistente','Revenda nao encontrada.');
+  exigir(rev.canal!=='mercado_livre','canal_sem_boleto',
+    'A revenda do Mercado Livre não tem boleto: a venda já está paga no ML.');
 
   const numero=String(x.numero||'').trim();
   exigir(numero,'numero_obrigatorio',

@@ -457,6 +457,9 @@ async function scanSku(sku){
       +'🚚 COLETA'+(r.coleta_da_venda?' '+esc(r.coleta_da_venda.inicio)+'–'+esc(r.coleta_da_venda.fim):'')+' — o caminhão do Mercado Livre vem buscar'
       +'<div style="font-weight:400;font-size:13px;margin-top:2px">Depois de imprimir, leve pro <b>lugar reservado da coleta</b> '
       +'e bipe na Conferência. <b>Não vai no carro.</b></div></div>' : '';
+  /* SOBMEDIDA-VENDA-ML fase 1: o pedido do sob medida ligado a esta venda.
+     Só mostra (a trava é a fase 2): verde com o pedido, âmbar sem. */
+  col += pedidoSmTxt(r.pedido_sm);
   /* HIERARQUIA: O CLIENTE PRIMEIRO.
      Aqui o bipe confere etiqueta contra etiqueta, nunca contra o produto (§4 do
      CLAUDE.md) — a caixa já está fechada num saco preto. Medida e cor são
@@ -485,6 +488,31 @@ async function scanSku(sku){
     +'<div style="margin-top:8px"><b>Bipe de novo</b> ou clique pra imprimir a etiqueta de venda.</div>',
     '<button class="primary" onclick="imprimir()">Imprimir etiqueta de venda</button><button class="ghost" onclick="idle()">Cancelar</button>');
   beep(true);
+}
+function pedidoSmTxt(ps){
+  if(!ps) return '';
+  var caixa=function(cor,borda,txt,sub){ return '<div style="background:'+cor+';border:2px solid '+borda+';border-radius:8px;padding:8px 10px;margin-bottom:8px;font-weight:700;color:#1c2b20">'+txt
+    +(sub?'<div style="font-weight:400;font-size:13px;margin-top:2px">'+sub+'</div>':'')+'</div>'; };
+  /* o pedido reaberto (ou ainda não enviado) aparece COMO rascunho, e não como
+     "sem pedido": lançar de novo seria recusado (③ REVISÃO) */
+  if(ps.situacao==='ligado'&&ps.marco==='rascunho') return caixa('#fbf1db','#e7cb8c',
+    '⚠ Pedido '+(ps.numero?'nº '+esc(ps.numero)+' ':'')+'em rascunho no sob medida',
+    'A venda está num pedido que ainda não foi enviado (ou foi reaberto). Peça ao escritório para enviar.');
+  if(ps.situacao==='ligado'){
+    var n=ps.persianas||0, pr=ps.prontas||0, cx=ps.persianas_caixa;
+    var difere=(cx!=null&&cx!==n), falta=pr<n;
+    var sub=[];
+    if(difere) sub.push('A caixa tem '+cx+(cx===1?' persiana':' persianas')+' sob medida, e o pedido '+n+'. Confira com o escritório.');
+    if(falta) sub.push('Ainda há persiana deste pedido que não terminou a embalagem.');
+    return caixa(difere||falta?'#fbf1db':'#e6f4ea', difere||falta?'#e7cb8c':'#9fd0ad',
+      (difere||falta?'⚠ ':'')+'Pedido nº '+esc(ps.numero)+' no sob medida · '+n+(n===1?' persiana':' persianas')+' · '+pr+(pr===1?' pronta':' prontas'),
+      sub.join(' '));
+  }
+  if(ps.situacao==='sem_pedido') return caixa('#fbf1db','#e7cb8c','⚠ Sem pedido no sob medida',
+    'Esta venda não foi lançada como pedido no sob medida. Peça ao escritório para lançar, com o número da venda.');
+  if(ps.situacao==='sem_numero') return caixa('#fbf1db','#e7cb8c','⚠ Esta etiqueta não traz número de venda nem de pack',
+    'Não dá para achar o pedido no sob medida. Confira a peça pelo cliente.');
+  return caixa('#fbf1db','#e7cb8c','⚠ Não deu para conferir o pedido no sob medida','Pode imprimir; confira a peça pelo cliente.');
 }
 function esc(s){ return String(s==null?'':s).replace(/[&<>"']/g,function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; }); }
 // Manda o PDF (etiqueta + DANFE) pra impressora. Mesma porta pra impressao e

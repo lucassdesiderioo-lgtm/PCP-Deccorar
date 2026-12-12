@@ -183,10 +183,11 @@ function desRevendas(){
     h=>el('th',{},[h]))));
   dados.revendas.forEach(r=>{
     const tr=el('tr',{class:r.ativo?'':'inativa'});
-    tr.appendChild(el('td',{},[el('b',{},[r.nome_fantasia]),el('br'),
+    tr.appendChild(el('td',{},[el('b',{},[r.nome_fantasia]),
+      r.canal==='mercado_livre'?el('span',{class:'nota'},[' · canal Mercado Livre']):'',el('br'),
       el('span',{class:'nota'},[r.razao_social+(r.cnpj?' · '+r.cnpj:'')])]));
     tr.appendChild(el('td',{},[r.vendedor_nome||el('span',{class:'falta'},['— sem vendedor —'])]));
-    tr.appendChild(el('td',{},[r.tabela_nome||el('span',{class:'falta'},['—'])]));
+    tr.appendChild(el('td',{},[r.tabela_nome||(r.canal==='mercado_livre'?el('span',{class:'nota'},['sem preço']):el('span',{class:'falta'},['—']))]));
     tr.appendChild(el('td',{class:'n'},[emPct(r.desconto_centesimos)+'%']));
     /* O limite pode nem chegar no JSON: quem nao ve custo nao recebe o campo
        (a poda do custo.js). Por isso o teste e por `in`, e nao por valor. */
@@ -327,6 +328,10 @@ function ficha(r){
       {chave:'forma_pagamento_id',rotulo:'Pagamento',valor:r.forma_pagamento_id,opcoes:opcoesForma()},
       {chave:'entrega',rotulo:'Entrega',valor:r.entrega,
        opcoes:[{valor:'entrega',texto:'Entregamos'},{valor:'retira',texto:'Ela retira'}]},
+      /* O CANAL (SOBMEDIDA-VENDA-ML): o pedido do Mercado Livre leva o número
+         da venda, entra sem preço e não tem boleto nem limite de crédito. */
+      {chave:'canal',rotulo:'Canal',valor:r.canal||'revenda',
+       opcoes:[{valor:'revenda',texto:'Revenda'},{valor:'mercado_livre',texto:'Mercado Livre (venda sem preço, sem boleto)'}]},
       {chave:'ativo',rotulo:'Situação',valor:String(r.ativo),
        opcoes:[{valor:'1',texto:'Ativa'},{valor:'0',texto:'Inativa'}]}
     ], async v=>{
@@ -357,9 +362,13 @@ function ficha(r){
   /* ⚠️ O DISPONÍVEL É DE QUEM TEM `boleto.ler`, e o limite é de quem tem
      `credito.editar` — são duas coisas e dois públicos. O vendedor lê o
      disponível (é a tarefa semanal da §4.13) e não mexe no limite. */
-  if(posso('boleto.ler')) box.appendChild(credito(r));
+  /* A revenda do Mercado Livre não tem crédito nem boleto (R-SMJ-01): o bloco
+     diz isso, e o limite — que o servidor sempre recusaria — não aparece. */
+  if(r.canal==='mercado_livre')
+    box.appendChild(el('p',{class:'nota'},['Sem crédito e sem boleto: a venda do Mercado Livre já está paga no ML.']));
+  else if(posso('boleto.ler')) box.appendChild(credito(r));
 
-  if(posso('credito.editar')){
+  if(posso('credito.editar')&&r.canal!=='mercado_livre'){
     box.appendChild(el('p',{class:'subtitulo'},['Limite de crédito']));
     box.appendChild(el('p',{class:'nota'},[
       'O limite é mostrado, não trava pedido: pedido de revenda estourada entra '+

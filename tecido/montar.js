@@ -108,6 +108,10 @@ function montar(app, prefixo, opcoes){
   /* FICHAS-NO-CADASTRO-UNICO (11/11/2026): o custo, a baixa pela ficha e o
      material extra do material do PCP (nucleo/material_pcp.js). */
   require('./nucleo/material_pcp').ligar(opcoes);
+  /* SOBMEDIDA-VENDA-ML (12/12/2026): a porta da VENDA do Mercado Livre — o
+     pedido do canal ML pergunta ao PCP se a venda ja chegou no PDF. Sem ela, a
+     tela do pedido diz "sem consulta" e nada trava. */
+  require('./nucleo/vendas_pcp').ligar(opcoes&&opcoes.vendasMl);
   /* `opcoes.permissoes(uid)` e a PORTA do acesso: devolve as chaves do PCP que
      a pessoa tem (o mesmo `permissoesDe` que decide as telas de la). Sem ela
      — num teste — vale a lista que vier em `req.usuario.permissoes`; sem as
@@ -182,6 +186,9 @@ function montar(app, prefixo, opcoes){
      falha aqui nao derrube a expedicao (o comentario do topo). Um require
      desfaria isso em silencio. */
   return { consumoDeMaterial: ()=>require('./dominio/consumo').materialDeCompra(),
+    /* SOBMEDIDA-VENDA-ML: a pergunta de volta da 201 — qual pedido de pe tem
+       esta venda (ou pack), e quantas persianas ja terminaram a embalagem. */
+    pedidoDaVendaMl: numeros=>require('./dominio/pedido').daVendaMl(numeros),
     /* COMPRAS-E-RECEBIMENTO fase 9: o rolo nasce aqui pelo Recebimento do PCP
        (a porta de volta e o `sobmedida_rolo.js` de la), e a lista de tecidos
        para o cadastro de material do PCP apontar. */

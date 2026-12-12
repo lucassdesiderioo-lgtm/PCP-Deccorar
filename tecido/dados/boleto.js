@@ -143,6 +143,8 @@ const aprovadosSemBoleto=revenda_id=>db.prepare(
   "SELECT COUNT(*) AS quantos, COALESCE(SUM(p.valor_total_centavos),0) AS valor "+
   "  FROM sm_pedido p "+
   " WHERE p.revenda_id=? AND p.marco='aprovado' AND p.cancelado_em IS NULL "+
+  /* o pedido do Mercado Livre nao espera boleto: a venda ja esta paga no ML */
+  "   AND NOT EXISTS (SELECT 1 FROM sm_revenda r WHERE r.id=p.revenda_id AND r.canal='mercado_livre') "+
   "   AND NOT EXISTS (SELECT 1 FROM sm_boleto_pedido bp "+
   "                     JOIN sm_boleto b ON b.id=bp.boleto_id "+
   "                    WHERE bp.pedido_id=p.id AND b.cancelado_em IS NULL)")

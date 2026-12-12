@@ -159,6 +159,11 @@ function montar(c,totalDoPedido,doItem){
     pedido_item:(c.pedido_numero||c.pedido_id)+'/'+String(c.item_n).padStart(2,'0'),
     produto:c.modelo_nome||'',
     cliente_final:c.cliente_final||null,
+    /* A VENDA DO ML (SOBMEDIDA-VENDA-ML): a bancada sabe de quem e a peca. O
+       numero inteiro fica no dado; no papel vao os ULTIMOS 6 digitos, o que a
+       pessoa compara de relance com a etiqueta de venda. */
+    ml_venda:c.ml_venda||null,
+    venda_ml:c.ml_venda?'venda ML final '+String(c.ml_venda).slice(-6):null,
     escolhas:escolhasDe(c),
     marca:c.material_marca||null, modelo_material:c.material_modelo||null,
     extras:extrasDe(c),

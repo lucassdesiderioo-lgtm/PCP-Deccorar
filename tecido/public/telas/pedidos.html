@@ -116,7 +116,7 @@ function tabela(linhas, aoClicar){
       if(d) prazo.appendChild(el('div',{},[d]));
     }else prazo.appendChild(el('span',{},['—']));
     tr.appendChild(prazo);
-    tr.appendChild(el('td',{class:'n'},[reais(p.valor_total)]));
+    tr.appendChild(el('td',{class:'n'},[p.canal==='mercado_livre'?'sem preço':reais(p.valor_total)]));
     if(p.sem_tecido) tr.appendChild(el('td',{},['sem tecido']));
     if(aoClicar) tr.onclick=()=>aoClicar(p.id);
     corpo.appendChild(tr);
@@ -162,6 +162,7 @@ async function novoPedido(){
 
 // ── Um pedido aberto ──────────────────────────────────────────────────────
 async function abrir(id){
+  vendaDigitada=null;   // abrir de novo mostra a venda gravada: o recusado so fica enquanto a recusa esta na tela
   aberto=await api('/api/pedidos/'+id);
   erro=null; novaPeca=null;
   if(aberto.itens.length===0&&!modelo) await carregarCatalogo();
@@ -219,6 +220,10 @@ function desenharAberto(){
       el('div',{class:'campo'},[ok])]));
   }else if(p.cliente_final) c.appendChild(el('p',{},['Cliente final: ',el('b',{},[p.cliente_final])]));
 
+  /* A VENDA DO MERCADO LIVRE (SOBMEDIDA-VENDA-ML fase 1): é ela que liga a peça
+     à etiqueta de venda na 201. A conferência com o PDF só AVISA. */
+  if(p.canal==='mercado_livre') c.appendChild(vendaMl(p));
+
   if(p.prazo){
     const t=['Pronto em '+p.prazo.atual_extenso];
     if(p.prazo.negociado) t.push(' (prometido no envio: '+p.prazo.prometido_extenso+')');
@@ -258,7 +263,8 @@ function desenharAberto(){
   /* ⚠️ SEM O PRECO DE VENDA O OBJETO `preco` NEM VEM (R-VAL: a poda de venda o
      tira). A tela escreve "—" e segue: sem esta guarda o `pr.valor_total`
      estourava no meio, e sumiam o Historico e o botao de Enviar (③ REVISAO). */
-  if(!pr) linhaTot('Total Deccorar','—');
+  if(p.sem_preco_canal) linhaTot('Sem preço','venda do Mercado Livre');
+  else if(!pr) linhaTot('Total Deccorar','—');
   else {
   const vivas=p.itens.filter(i=>!i.cancelado_em).length;
   linhaTot('Total Deccorar', !vivas?'—':
@@ -290,6 +296,50 @@ function desenharAberto(){
       (a.motivo?' · '+a.motivo:'')+(a.usuario_nome?' · '+a.usuario_nome:'')])));
     c.appendChild(h);
   }
+}
+
+let vendaDigitada=null;
+const SITUACAO_ML={
+  sem_venda:['falta','Diga o número da venda do Mercado Livre — sem ele o pedido não envia.'],
+  sem_consulta:['nota','Não deu para conferir a venda no PDF agora.'],
+  nao_chegou:['nota','A venda ainda não chegou no PDF do Mercado Livre. Tudo bem: ela é ligada quando chegar.'],
+  nao_sob_medida:['falta','⚠ Esta venda chegou no PDF, mas não é de SKU sob medida. Confira o número.'],
+  persianas_diferentes:['falta',''],
+  ok:['ok','Venda conferida no PDF.']
+};
+function vendaMl(p){
+  const box=el('div',{});
+  const m=p.ml||{};
+  if(!p.congelado&&p.marco!=='cancelado'&&posso('pedido.lancar')){
+    const i=el('input',{type:'text',value:(vendaDigitada&&vendaDigitada.id===p.id)?vendaDigitada.v:(m.venda||''),inputmode:'numeric',autocomplete:'off',
+      'aria-label':'Venda do Mercado Livre',placeholder:'número da venda ou do pack'});
+    const ok=el('button',{class:'bt',type:'button'},['Salvar']);
+    ok.onclick=async()=>{
+      try{ await api('/api/pedidos/'+p.id,{metodo:'PUT',silencioso:true,corpo:{ml_venda:i.value}});
+        erro=null; vendaDigitada=null; abrir(p.id); }
+      /* a recusa não apaga o digitado (§7-B, #33): ele fica no campo, corrigível */
+      catch(x){ erro=x.message; vendaDigitada={id:p.id, v:i.value}; desenharAberto(); }
+    };
+    box.appendChild(el('div',{class:'campos'},[
+      el('div',{class:'campo cresce'},[el('label',{},['Venda do Mercado Livre']),i]),
+      el('div',{class:'campo'},[ok])]));
+  }else box.appendChild(el('p',{},['Venda do Mercado Livre: ',el('b',{},[m.venda||'—'])]));
+  const s=SITUACAO_ML[m.situacao];
+  if(s){
+    let txt=s[1];
+    if(m.situacao==='persianas_diferentes')
+      txt='⚠ A venda no PDF tem '+m.persianas_venda+(m.persianas_venda===1?' persiana':' persianas')+
+        ', e este pedido tem '+m.persianas_pedido+'. Confira (pode estar sendo lançado aos poucos).';
+    if(m.situacao==='ok'&&m.nf) txt+=' NF '+m.nf+'.';
+    box.appendChild(el('p',{class:s[0]==='falta'?'falta':'nota'},[txt]));
+    /* o comprador do PDF, para conferir contra o cliente final (③ REVISAO) */
+    if(m.comprador){
+      box.appendChild(el('p',{class:'nota'},['Comprador no PDF: ',el('b',{},[m.comprador])]));
+      if(p.cliente_final&&p.cliente_final!==m.comprador)
+        box.appendChild(el('p',{class:'falta'},['⚠ O cliente final ("'+p.cliente_final+'") não é o comprador desta venda. Confira antes de enviar.']));
+    }
+  }
+  return box;
 }
 
 function desenharPeca(p,item){
@@ -523,7 +573,7 @@ function acoes(p){
         await carregar(); abrir(p.id);
       });
     else
-      bt('Enviar (congela preço e prazo)','primario',async()=>{
+      bt(p.sem_preco_canal?'Enviar (congela o prazo)':'Enviar (congela preço e prazo)','primario',async()=>{
         try{
           await api('/api/pedidos/'+p.id+'/enviar',{metodo:'POST',silencioso:true});
           erro=null; await carregar(); abrir(p.id);

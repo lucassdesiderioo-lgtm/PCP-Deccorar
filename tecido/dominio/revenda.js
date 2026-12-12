@@ -71,6 +71,11 @@ function cnpj(valor){
 const texto=v=>v===undefined?undefined:(v===null?null:String(v).trim());
 
 const ENTREGAS=['entrega','retira'];
+/* O CANAL da revenda (SOBMEDIDA-VENDA-ML, 12/12/2026): 'revenda' e a de sempre;
+   'mercado_livre' e a venda sob medida do ML, que entra sem preco e sem
+   boleto. Ausente nao mexe; a revenda nova nasce 'revenda' (o default). */
+const CANAIS=['revenda','mercado_livre'];
+const ehMl=r=>!!r&&r.canal==='mercado_livre';
 
 /* Os campos livres, num lugar so. Campo que entra aqui e campo que o
    `editar` sabe preservar quando nao vem — e a lista e uma so para nao
@@ -110,6 +115,12 @@ function camposComuns(dados){
     }
   }
   if(dados.ativo!==undefined) fora.ativo=dados.ativo?1:0;
+  if(dados.canal!==undefined){
+    const c=String(dados.canal==null?'':dados.canal).trim();
+    exigir(CANAIS.includes(c),'canal_invalido',
+      'O canal é "revenda" ou "mercado_livre".');
+    fora.canal=c;
+  }
   return fora;
 }
 
@@ -159,6 +170,15 @@ function editar(id,dados,usuario){
   }
   if(dados.razao_social!==undefined)
     exigir(campos.razao_social,'razao_social_obrigatoria','A razao social e o nome que vai na nota fiscal.');
+  /* ⚠️ O CANAL NAO TROCA COM PEDIDO ENVIADO: ele decide se o pedido tem preco
+     e se a revenda tem credito, e trocar no meio deixaria pedido sem preco
+     numa revenda que cobra boleto (ou o contrario), sem nada dizendo. */
+  if(campos.canal!==undefined&&campos.canal!==r.canal)
+    exigir(!d.temPedido(id),'canal_com_pedido',
+      'O canal desta revenda não se troca: ela já teve pedido enviado (mesmo que cancelado ou reaberto depois), ou tem um rascunho com a venda do ML. Cadastre outra revenda.');
+  if(campos.canal==='mercado_livre'||(campos.canal===undefined&&ehMl(r)))
+    exigir(r.valor_limite_credito_centavos==null,'canal_sem_credito',
+      'Tire o limite de crédito antes: a revenda do Mercado Livre não tem crédito, a venda já está paga no ML.');
   return d.atualizar(id,campos);
 }
 
@@ -207,6 +227,8 @@ function carteiras(){
 function definirLimite(id,valor,usuario){
   const r=d.porId(id);
   exigir(r,'revenda_inexistente','Revenda nao encontrada.');
+  exigir(!ehMl(r)||valor===null||valor===undefined||String(valor).trim()==='','canal_sem_credito',
+    'A revenda do Mercado Livre não tem limite de crédito: a venda já está paga no ML.');
   let novo=null;
   if(!(valor===null||valor===undefined||String(valor).trim()==='')){
     const n=Number(String(valor).trim().replace(',','.'));
@@ -349,7 +371,7 @@ function apagarContato(revenda_id,id){
   return {apagado:true};
 }
 
-module.exports={listar,porId,criar,editar,
+module.exports={CANAIS,ehMl,listar,porId,criar,editar,
   definirVendedor,carteiras,
   definirLimite,revisarLimite,limitesVencidos,historicoLimite,
   tabelas,definirDescontoTabela,historicoTabela,formasPagamento,

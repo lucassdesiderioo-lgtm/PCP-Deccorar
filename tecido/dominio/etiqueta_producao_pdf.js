@@ -120,7 +120,7 @@ function blocosDe(e, reservado){
   return [
     {bloco:'cabeca', texto:(e.pedido_item||e.pedido_numero)+'  ·  '+e.peca, y:27.5, tam:11, min:8,
       fonte:'forte', largura:L-reservado},
-    {bloco:'base', texto:[e.revenda, e.cliente_final, e.prazo].filter(Boolean).join('  ·  '),
+    {bloco:'base', texto:[e.revenda, e.venda_ml, e.cliente_final, e.prazo].filter(Boolean).join('  ·  '),
       y:23.5, tam:7.5, min:6, fonte:'normal', cinza:true, largura:L},
     {bloco:'produto', texto:[e.produto, e.medida, col, e.escolhas||e.comando].filter(Boolean).join('  ·  '),
       y:19.8, tam:7.5, min:6, fonte:'normal', largura:L},
