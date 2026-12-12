@@ -37,3 +37,4 @@ parametros:
 - 12/12/2026 — O quadro do pedido do sob medida fica âmbar quando ainda falta persiana pronta, ou quando a caixa tem outro número de persianas que o pedido; só aparece pedido já enviado.
 - 12/12/2026 — O pedido do sob medida que ainda está em rascunho (ou foi reaberto) aparece em âmbar como rascunho, para pedir ao escritório que o envie.
 - 12/12/2026 — no ar: a venda do Mercado Livre ligada ao pedido do sob medida (fase 1) passou a valer na fábrica
+- 12/12/2026 — no ar: a coleta em sequência (os blocos por coleta, a saída obrigatória no upload, o corte calculado pelo tempo de preparação e a trava do dia seguinte) passou a valer na fábrica
