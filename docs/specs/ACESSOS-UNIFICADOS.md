@@ -1,3 +1,9 @@
+> **STATUS · 12/12/2026 — 5-B ETAPA 1 NO AR** · o HTTPS em
+> `https://pcp.sistemadeccorar.com.br` subiu pelo serviço `pcp-https` no Traefik,
+> com certificado do Let's Encrypt. Passaram, pelo endereço novo, o teste de
+> segurança, o http virando https e o nome de fora levando 404, e os vizinhos
+> continuaram de pé. **Falta:** trocar os aparelhos para o endereço novo e a etapa
+> 2 (fechar a 3010 para a internet). Só então a spec vai para `docs/arquivo/` ·
 > **STATUS · 26/10/2026 — FALTA SÓ SUBIR A 5-B** · **fases 1, 2, 3, 4 e 6 no ar e
 > conferidas na tela pelo dono (26/10, PR #231)**: a migração da fase 2 criou **0**
 > exceções. **Fase 5-B em código (26/10):** o sistema é aberto por nome
