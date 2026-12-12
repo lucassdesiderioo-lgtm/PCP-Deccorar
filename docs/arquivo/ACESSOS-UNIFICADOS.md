@@ -1,3 +1,9 @@
+> **STATUS · 12/12/2026 — CONCLUÍDA, ARQUIVADA** · a etapa 2 da 5-B fechou a porta
+> 3010 para a internet: o `ufw` ficou só com `ALLOW IN 172.19.0.0/16` (o
+> `pcp-https`), o teste de segurança passou de novo pelo endereço novo e o endereço
+> velho não abre de fora. Com isto as seis fases estão no ar. **Ainda não provado:**
+> o login pelo navegador com o cookie saindo `Secure`. **Fica para depois:** HSTS,
+> depois de uma semana estável ·
 > **STATUS · 12/12/2026 — 5-B ETAPA 1 NO AR** · o HTTPS em
 > `https://pcp.sistemadeccorar.com.br` subiu pelo serviço `pcp-https` no Traefik,
 > com certificado do Let's Encrypt. Passaram, pelo endereço novo, o teste de
