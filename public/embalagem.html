@@ -457,6 +457,9 @@ async function scanSku(sku){
       +'🚚 COLETA'+(r.coleta_da_venda?' '+esc(r.coleta_da_venda.inicio)+'–'+esc(r.coleta_da_venda.fim):'')+' — o caminhão do Mercado Livre vem buscar'
       +'<div style="font-weight:400;font-size:13px;margin-top:2px">Depois de imprimir, leve pro <b>lugar reservado da coleta</b> '
       +'e bipe na Conferência. <b>Não vai no carro.</b></div></div>' : '';
+  /* SOBMEDIDA-VENDA-ML fase 1: o pedido do sob medida ligado a esta venda.
+     Só mostra (a trava é a fase 2): verde com o pedido, âmbar sem. */
+  col += pedidoSmTxt(r.pedido_sm);
   /* HIERARQUIA: O CLIENTE PRIMEIRO.
      Aqui o bipe confere etiqueta contra etiqueta, nunca contra o produto (§4 do
      CLAUDE.md) — a caixa já está fechada num saco preto. Medida e cor são
@@ -485,6 +488,19 @@ async function scanSku(sku){
     +'<div style="margin-top:8px"><b>Bipe de novo</b> ou clique pra imprimir a etiqueta de venda.</div>',
     '<button class="primary" onclick="imprimir()">Imprimir etiqueta de venda</button><button class="ghost" onclick="idle()">Cancelar</button>');
   beep(true);
+}
+function pedidoSmTxt(ps){
+  if(!ps) return '';
+  var caixa=function(cor,borda,txt,sub){ return '<div style="background:'+cor+';border:2px solid '+borda+';border-radius:8px;padding:8px 10px;margin-bottom:8px;font-weight:700;color:#1c2b20">'+txt
+    +(sub?'<div style="font-weight:400;font-size:13px;margin-top:2px">'+sub+'</div>':'')+'</div>'; };
+  if(ps.situacao==='ligado'){
+    var n=ps.persianas||0, pr=ps.prontas||0;
+    return caixa('#e6f4ea','#9fd0ad','Pedido nº '+esc(ps.numero||('rascunho #'+ps.id))+' no sob medida · '+n+(n===1?' persiana':' persianas')+' · '+pr+(pr===1?' pronta':' prontas'),
+      pr<n?'Ainda há persiana deste pedido que não terminou a embalagem.':'');
+  }
+  if(ps.situacao==='sem_pedido') return caixa('#fbf1db','#e7cb8c','⚠ Sem pedido no sob medida',
+    'Esta venda não foi lançada como pedido no sob medida. Peça ao escritório para lançar, com o número da venda.');
+  return caixa('#fbf1db','#e7cb8c','⚠ Não deu para conferir o pedido no sob medida','Pode imprimir; confira a peça pelo cliente.');
 }
 function esc(s){ return String(s==null?'':s).replace(/[&<>"']/g,function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; }); }
 // Manda o PDF (etiqueta + DANFE) pra impressora. Mesma porta pra impressao e

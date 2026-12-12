@@ -11,7 +11,7 @@ const db=require('../nucleo/db');
 const CAMPOS=`p.*,
   r.nome_fantasia AS revenda_nome,
   r.vendedor_usuario_id, r.vendedor_nome,
-  r.entrega AS revenda_entrega`;
+  r.entrega AS revenda_entrega, r.canal AS revenda_canal`;
 const DE='FROM sm_pedido p JOIN sm_revenda r ON r.id=p.revenda_id';
 
 const porId=id=>db.prepare('SELECT '+CAMPOS+' '+DE+' WHERE p.id=?').get(id);
@@ -38,7 +38,22 @@ const COLUNAS=['revenda_id','tipo','marco','numero','enviado_em','enviado_por',
   'tabela_id','tabela_nome','tabela_desconto_centesimos','desconto_centesimos',
   'valor_total_centavos','prazo_prometido','prazo_atual',
   'aprovado_em','aprovado_por','endereco_entrega_id','entrega','observacao','sem_tecido','cliente_final',
-  'cancelado_em','cancelado_por','cancelado_motivo'];
+  'cancelado_em','cancelado_por','cancelado_motivo','ml_venda'];
+
+/* A VENDA DO ML EM PEDIDO DE PE (SOBMEDIDA-VENDA-ML): o cancelado solta a venda. */
+const porVendaMl=(venda,fora)=>db.prepare("SELECT id, numero, marco FROM sm_pedido "+
+  "WHERE ml_venda=? AND marco<>'cancelado' AND id<>? ORDER BY id DESC LIMIT 1").get(venda,fora||0);
+const daVendasMl=vendas=>vendas.length?db.prepare("SELECT "+CAMPOS+" "+DE+
+  " WHERE p.ml_venda IN ("+vendas.map(()=>'?').join(',')+") AND p.marco<>'cancelado' ORDER BY p.id DESC LIMIT 1")
+  .get(...vendas):null;
+/* As persianas de pe do pedido, e quantas ja terminaram a EMBALAGEM: a peca so
+   esta pronta quando todo componente do setor embalagem dela terminou. */
+const prontasDoPedido=pedido_id=>db.prepare(
+  "SELECT COUNT(*) AS persianas, "+
+  "  SUM(CASE WHEN EXISTS(SELECT 1 FROM sm_pedido_componente c WHERE c.item_id=i.id AND c.setor='embalagem') "+
+  "       AND NOT EXISTS(SELECT 1 FROM sm_pedido_componente c WHERE c.item_id=i.id AND c.setor='embalagem' AND c.terminado_em IS NULL) "+
+  "      THEN 1 ELSE 0 END) AS prontas "+
+  "FROM sm_pedido_item i WHERE i.pedido_id=? AND i.cancelado_em IS NULL").get(pedido_id);
 
 function criar(d){
   const cols=COLUNAS.filter(c=>d[c]!==undefined);
@@ -129,7 +144,7 @@ const criarAlteracao=d=>db.prepare(`INSERT INTO sm_pedido_alteracao
   (pedido_id,item_id,o_que,antes,depois,motivo,usuario_nome)
   VALUES(@pedido_id,@item_id,@o_que,@antes,@depois,@motivo,@usuario_nome)`).run(d);
 
-module.exports={porId,porNumero,listar,maiorNumero,criar,atualizar,
+module.exports={porVendaMl,daVendasMl,prontasDoPedido,porId,porNumero,listar,maiorNumero,criar,atualizar,
   itens,item,proximoN,criarItem,atualizarItem,apagarItem,
   linhas,apagarLinhas,criarLinha,
   componentes,apagarComponentes,criarComponente,

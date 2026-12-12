@@ -33,7 +33,7 @@ const CAMPOS=`c.*,
   i.folha_mm, i.vias, i.lados,
   a.nome AS colecao_nome, l.nome AS linha_nome, cor.nome AS cor_nome,
   m.nome AS modelo_nome,
-  p.id AS pedido_id, p.numero AS pedido_numero, p.marco, p.prazo_atual, p.cliente_final,
+  p.id AS pedido_id, p.numero AS pedido_numero, p.marco, p.prazo_atual, p.cliente_final, p.ml_venda,
   r.nome_fantasia AS revenda_nome`;
 const DE=`FROM sm_pedido_componente c
   JOIN sm_pedido_item i ON i.id=c.item_id

@@ -2168,6 +2168,26 @@ CREATE TABLE sm_pedido_material (
 CREATE INDEX idx_sm_pedido_material ON sm_pedido_material(item_id);
 `});
 
+MIGRACOES.push({n:43, nome:'a venda do Mercado Livre ligada ao pedido, e o canal da revenda', sql:`
+/* === A VENDA SOB MEDIDA DO MERCADO LIVRE ===================================
+   Spec SOBMEDIDA-VENDA-ML, fase 1 (12/12/2026). A venda sob medida do ML chega
+   no PDF com o SKU SOBMEDIDA, um codigo so para pecas todas diferentes; o
+   pedido do sob medida passa a guardar o numero da venda (ou do pack), e e
+   essa a chave que liga o volume do PCP a persiana fisica.
+
+   O CANAL da revenda: 'revenda' (a de sempre) ou 'mercado_livre'. O pedido do
+   ML entra sem preco (decisao do dono, P-B) e a revenda dele nao tem limite de
+   credito nem boleto: a venda ja esta paga no ML.
+
+   ⚠️ UMA VENDA, UM PEDIDO DE PE: o indice parcial e a segunda trava (a
+   primeira e o dominio, que diz QUAL pedido ja tem a venda). O cancelado solta
+   a venda, porque o indice olha o marco. */
+ALTER TABLE sm_revenda ADD COLUMN canal TEXT NOT NULL DEFAULT 'revenda';
+ALTER TABLE sm_pedido ADD COLUMN ml_venda TEXT;
+CREATE UNIQUE INDEX idx_sm_pedido_ml_venda ON sm_pedido(ml_venda)
+  WHERE ml_venda IS NOT NULL AND marco<>'cancelado';
+`});
+
 function aplicar(db){
   db.exec("CREATE TABLE IF NOT EXISTS migracao(n INTEGER PRIMARY KEY, nome TEXT, aplicada_em TEXT DEFAULT (datetime('now','localtime')))");
   const feitas=new Set(db.prepare('SELECT n FROM migracao').all().map(r=>r.n));

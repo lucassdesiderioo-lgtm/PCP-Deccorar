@@ -44,7 +44,7 @@ const COLUNAS=['razao_social','nome_fantasia','cnpj','fiscal_cep','fiscal_lograd
   'fiscal_numero','fiscal_complemento','fiscal_bairro','fiscal_cidade','fiscal_uf',
   'vendedor_usuario_id','vendedor_nome','tabela_id','desconto_centesimos',
   'forma_pagamento_id','entrega','valor_limite_credito_centavos','limite_revisado_em',
-  'observacao','ativo'];
+  'observacao','ativo','canal'];
 
 function criar(d){
   const cols=COLUNAS.filter(c=>d[c]!==undefined);
@@ -136,7 +136,9 @@ const registrarPreco=p=>db.prepare(
 const historico=(alvo,alvo_id)=>db.prepare(
   'SELECT * FROM sm_preco_historico WHERE alvo=? AND alvo_id=? ORDER BY id DESC').all(alvo,alvo_id);
 
-module.exports={listar,porId,porNome,criar,atualizar,vencidos,
+const temPedido=id=>!!db.prepare("SELECT 1 FROM sm_pedido WHERE revenda_id=? AND marco<>'rascunho' LIMIT 1").get(id);
+
+module.exports={temPedido,listar,porId,porNome,criar,atualizar,vencidos,
   enderecos,endereco,enderecoPorApelido,criarEndereco,atualizarEndereco,apagarEndereco,tirarPadrao,
   contatos,contato,criarContato,atualizarContato,apagarContato,
   tabelas,tabela,gravarDescontoTabela,formasPagamento,formaPagamento,

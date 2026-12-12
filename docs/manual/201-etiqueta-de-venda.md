@@ -3,7 +3,7 @@ tela: 201
 titulo: Etiqueta de Venda
 situacao: rascunho
 atualizada_em: 2026-12-12
-cartoes: R-EST-03, R-EST-04, R-VOL-05, R-VOL-06, R-VOL-07, R-COL-01, R-COL-02, R-QUEM-01, R-CAR-02, R-PDF-08, R-TRV-01, R-TRV-02, R-TRV-03, R-TRV-04, R-SEQ-02, R-SEQ-03, R-SEQ-04
+cartoes: R-EST-03, R-EST-04, R-VOL-05, R-VOL-06, R-VOL-07, R-COL-01, R-COL-02, R-QUEM-01, R-CAR-02, R-PDF-08, R-TRV-01, R-TRV-02, R-TRV-03, R-TRV-04, R-SEQ-02, R-SEQ-03, R-SEQ-04, R-SMJ-05
 parametros: 
 ---
 
@@ -33,3 +33,4 @@ parametros:
 - 12/12/2026 — A caixa bipada antes de o sistema passar a cobrar a entrega não segura as vendas do dia seguinte. A caixa bipada de hoje e parada no carrinho depois da coleta também pode ser marcada "Caixa não encontrada"; a que foi marcada assim e depois apareceu e foi bipada volta a ser cobrada. O "a coleta não passou" vale pela hora em que cada caixa foi marcada.
 - 12/12/2026 — A caixa marcada "Caixa não encontrada" sai do carrinho, para não ir na entrega como se tivesse ido; marcar de novo uma caixa já decidida volta a abrir a pendência.
 - 12/12/2026 — O filtro Todas / Agência / Coleta continua; a coleta aparece em blocos dentro dele, e o bipe pega primeiro a coleta mais cedo.
+- 12/12/2026 — Ao bipar um SKU sob medida, a tela mostra o pedido do sob medida ligado à venda ("Pedido nº … · 2 persianas · 1 pronta"), ou "Sem pedido no sob medida" em âmbar. Só mostra: imprime como antes.

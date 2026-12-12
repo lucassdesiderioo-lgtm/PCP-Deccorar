@@ -120,6 +120,9 @@ function quadro(){
          AINDA" — é a regra 4 do custo, e é o mesmo defeito que só apareceu
          renderizando a tela na fase 3. **Aqui também só apareceu abrindo.** */
       valor_total_centavos:p.valor_total_centavos==null?null:p.valor_total_centavos,
+      /* O pedido do Mercado Livre NAO TEM PRECO por decisao (SOBMEDIDA-VENDA-ML):
+         ele nao e um valor faltando, entao nao torna a soma um piso. */
+      sem_preco_canal:p.revenda_canal==='mercado_livre',
       setores:linhasSetor, retido
     };
   };
@@ -145,11 +148,14 @@ function quadro(){
        (§18 e §7-B, regra 4): custo indefinido nunca vira zero, e um total
        que engoliu o desconhecido mente para baixo sem nada avisando. */
     const comValor=cartoes.filter(x=>x.valor_total_centavos!=null);
+    const comPreco=cartoes.filter(x=>!x.sem_preco_canal);
     return {id:c.id, nome:c.nome, etapa:c.etapa, ordem:c.ordem,
       quantidade:cartoes.length,
       valor_total_centavos:comValor.length
         ? comValor.reduce((s,x)=>s+x.valor_total_centavos,0) : null,
-      valor_piso:comValor.length>0&&comValor.length<cartoes.length,
+      valor_piso:comValor.length>0&&comValor.length<comPreco.length,
+      /* quantos pedidos do ML (sem preco) a coluna tem: a soma nao os inclui, e diz */
+      sem_preco_canal:cartoes.length-comPreco.length,
       cartoes};
   });
 

@@ -13,7 +13,7 @@ const db=require('../nucleo/db');
 const CAMPOS=`p.id, p.numero, p.tipo, p.marco, p.pronto_em, p.sem_tecido,
   p.prazo_prometido, p.prazo_atual, p.valor_total_centavos,
   p.enviado_em, p.aprovado_em, p.cancelado_em, p.revenda_id,
-  r.nome_fantasia AS revenda_nome, r.vendedor_nome`;
+  r.nome_fantasia AS revenda_nome, r.vendedor_nome, r.canal AS revenda_canal`;
 
 const pedidos=()=>db.prepare(
   'SELECT '+CAMPOS+' FROM sm_pedido p JOIN sm_revenda r ON r.id=p.revenda_id '+

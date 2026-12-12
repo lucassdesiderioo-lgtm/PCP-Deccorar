@@ -153,6 +153,9 @@ module.exports=function(app,db){
       if(h && h.data===hoje) coleta_da_venda={ordem:h.ordem, inicio:h.inicio, fim:h.fim}; }catch(e){} }
     res.json({trava,trava_entrega,fora_da_vez,coleta_da_venda,cadastrado:true,estoque:s.sob_medida?s.estoque:BAIXA.disponivel(db,s.codigo),total,pendentes:pend,futuros:fut,
               pedido:p||null,peca,sob_medida:!!s.sob_medida,adiantado,coleta,
+              /* SOBMEDIDA-VENDA-ML fase 1: o pedido do sob medida ligado a esta
+                 venda (ou o motivo de nao haver). So mostra; nao trava. */
+              pedido_sm:(s.sob_medida&&p)?require('./sobmedida_venda').pedidoDoVolume(p):null,
               /* ⚠️ O CRITERIO E PERSIANA, NAO LINHA. Uma caixa com 2 unidades do
                  MESMO SKU tem UMA linha em `lote_item` — com `itens.length>1`
                  ela devolvia lista vazia, a tela seguia o fluxo normal, imprimia

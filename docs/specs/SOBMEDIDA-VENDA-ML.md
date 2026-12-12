@@ -1,3 +1,11 @@
+> **STATUS · 12/12/2026 — APROVADA PELO DONO · FASE 1 CONSTRUÍDA, FALTA SUBIR** ·
+> o canal da revenda, a venda do ML no pedido (uma por pedido de pé), o envio sem
+> preço, a conferência com o PDF que só avisa, o comprador no cliente final, a
+> venda na etiqueta de produção, a 201 mostrando o pedido ligado e o quadro
+> sem virar piso por causa do pedido do ML. Cartões R-SMJ-01 a 05 em
+> `docs/regras/sobmedida.md`; `tecido/teste/venda_ml.test.js` e
+> `teste_venda_ml_sobmedida.js`. **Mudou na construção:** a revenda de cadastro
+> é a 610 (a spec dizia 609, que é o Simulador). **Próxima:** fase 2 (a trava). ·
 > **STATUS · 12/12/2026 — RASCUNHO, AGUARDANDO O DONO** · nasceu do R5 dos
 > rascunhos de 26/10/2026 e das respostas do dono de 12/12/2026. **P-A e P-B
 > respondidas (12/12/2026):** a caixa sem pedido imprime só com liberação com
@@ -53,7 +61,7 @@ venda **ou** o pack).
 
 ### Fase 1 — o vínculo (nada trava)
 
-- **R1. Um canal "Mercado Livre" no cadastro de revendas (609).** O pedido do ML
+- **R1. Um canal "Mercado Livre" no cadastro de revendas (610).** O pedido do ML
   entra por ele. **Não gera boleto nem conta no limite de crédito**: a venda já
   está paga no ML.
 - **R1-B. O pedido do ML entra SEM PREÇO** (decisão do dono, P-B). O envio não
@@ -122,7 +130,7 @@ venda **ou** o pack).
 
 ## 6. 📍 Lugar
 
-- **Telas novas:** nenhuma. Muda a 609 Revendas (o canal), a 611 Pedidos (o
+- **Telas novas:** nenhuma. Muda a 610 Revendas (o canal), a 611 Pedidos (o
   campo), a etiqueta de produção, a 201 e a 202.
 - **Abas novas:** nenhuma.
 - **Módulo novo ou inaugurado:** nenhum.

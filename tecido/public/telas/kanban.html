@@ -154,7 +154,8 @@ function desenhar(q){
     const c=el('div',{class:'col'});
     c.appendChild(el('h3',{},[col.nome, el('span',{class:'qtd'},[String(col.quantidade)])]));
     if(col.valor_total_centavos!==undefined&&col.valor_total_centavos!==null)
-      c.appendChild(el('div',{class:'soma'},[(col.valor_piso?'≥ ':'')+dinheiro(col.valor_total_centavos/100)]));
+      c.appendChild(el('div',{class:'soma'},[(col.valor_piso?'≥ ':'')+dinheiro(col.valor_total_centavos/100)
+        +(col.sem_preco_canal?' · +'+col.sem_preco_canal+' do Mercado Livre, sem preço':'')]));
     else c.appendChild(el('div',{class:'soma'},[' ']));
     if(!col.cartoes.length)
       /* ⚠️ COLUNA VAZIA DIZ O QUE O VAZIO SIGNIFICA. "Nada aqui" se parece

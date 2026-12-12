@@ -33,6 +33,7 @@ const {pode}=require('../nucleo/permissoes');
    teria dois donos no dia em que o backfill precisasse dela. */
 const etiquetas=require('./etiqueta_producao');
 const materiais=require('../nucleo/materiais');
+const vendasMl=require('../nucleo/vendas_pcp');
 
 const TIPOS=['orcamento','pedido'];
 const ENTREGAS=['entrega','retira'];
@@ -45,6 +46,25 @@ const ESCOLHAS=['modelo_id','abertura_id','cor_tecido_id','cor_acessorio_id',
   'acionamento','sentido','lado_corrente','folhas'];
 
 const nome=usuario=>(usuario&&usuario.nome)||null;
+/* O CANAL MERCADO LIVRE (SOBMEDIDA-VENDA-ML, 12/12/2026): o pedido do ML tem o
+   numero da venda e NAO TEM PRECO (decisao do dono, P-B). */
+const ehMl=p=>!!p&&(p.revenda_canal||p.canal)==='mercado_livre';
+
+/* A venda guarda SO OS DIGITOS: o pdf.js e o leitor picam o numero com
+   espacos (§12 do CLAUDE.md), e "2000 0123" e "20000123" sao a mesma venda. */
+function vendaMl(valor,revenda,proprio){
+  const t=valor==null?'':String(valor).replace(/\s+/g,'');
+  if(!t) return null;
+  exigir(revenda&&revenda.canal==='mercado_livre','venda_ml_fora_do_canal',
+    'A "Venda do ML" so existe no pedido de uma revenda do canal Mercado Livre.');
+  exigir(/^\d{6,20}$/.test(t),'venda_ml_invalida',
+    'A venda do ML e o numero da venda (ou do pack), so com numeros — veio "'+String(valor).trim()+'".');
+  const outro=d.porVendaMl(t,proprio);
+  exigir(!outro,'venda_ml_repetida',
+    'A venda '+t+' ja esta no pedido '+(outro&&(outro.numero||('rascunho #'+outro.id)))+
+    '. Uma venda do ML vai em um pedido so; cancele o outro antes.');
+  return t;
+}
 const ativo=i=>!i.cancelado_em;
 
 function pedidoOuErro(id){
@@ -70,8 +90,9 @@ function exigirRascunho(p){
 }
 
 // ── O cabecalho ───────────────────────────────────────────────────────────
-function camposCabecalho(dados,revenda){
+function camposCabecalho(dados,revenda,proprio){
   const fora={};
+  if(dados.ml_venda!==undefined) fora.ml_venda=vendaMl(dados.ml_venda,revenda,proprio);
   if(dados.tipo!==undefined){
     exigir(TIPOS.includes(dados.tipo),'tipo_invalido','O pedido e "orcamento" ou "pedido".');
     fora.tipo=dados.tipo;
@@ -100,6 +121,17 @@ function camposCabecalho(dados,revenda){
   return fora;
 }
 
+/* O COMPRADOR VEM DO PDF para o cliente final, quando ele esta vazio e a
+   pessoa nao digitou nada: nunca escreve por cima do digitado. */
+function compradorDoPdf(campos,p){
+  const venda=campos.ml_venda!==undefined?campos.ml_venda:(p&&p.ml_venda);
+  if(!venda) return;
+  if(campos.cliente_final!==undefined&&campos.cliente_final) return;
+  if(campos.cliente_final===undefined&&p&&p.cliente_final) return;
+  const c=vendasMl.consultar(venda);
+  if(c.ok&&c.venda&&c.venda.comprador) campos.cliente_final=String(c.venda.comprador).trim()||null;
+}
+
 function criar(dados,usuario){
   const dd=dados||{};
   const rev=dRevenda.porId(dd.revenda_id);
@@ -108,6 +140,7 @@ function criar(dados,usuario){
     'A revenda "'+rev.nome_fantasia+'" esta desativada. Reative em Revendas antes de lancar para ela.');
 
   const campos=camposCabecalho(dd,rev);
+  compradorDoPdf(campos,null);
   return db.transaction(()=>{
     const p=d.criar(Object.assign({
       revenda_id:rev.id, tipo:'orcamento', marco:'rascunho',
@@ -120,7 +153,8 @@ function criar(dados,usuario){
 function editar(id,dados,usuario){
   const p=pedidoOuErro(id);
   exigirRascunho(p);
-  const campos=camposCabecalho(dados||{},{id:p.revenda_id});
+  const campos=camposCabecalho(dados||{},dRevenda.porId(p.revenda_id),p.id);
+  compradorDoPdf(campos,p);
   /* ⚠️ A REVENDA NAO TROCA depois de criado, e isso e trava. Ela decide a
      tabela, o desconto, o endereco e a carteira: trocar no meio deixaria os
      itens lancados com o preco de uma e o dono de outra, sem nada em tela
@@ -298,6 +332,9 @@ function enviar(id,usuario,quando){
   exigir(itens.length,'pedido_vazio','Acrescente ao menos uma persiana antes de enviar.');
 
   const rev=dRevenda.porId(p.revenda_id);
+  const ml=rev&&rev.canal==='mercado_livre';
+  exigir(!ml||p.ml_venda,'venda_ml_obrigatoria',
+    'Diga o numero da venda do Mercado Livre (ou do pack) antes de enviar — e ele que liga a peca a etiqueta de venda.');
   const numero=p.numero||proximoNumero();
 
   // 1. calcula tudo ANTES de gravar qualquer coisa: recusa nao deixa meio
@@ -306,7 +343,7 @@ function enviar(id,usuario,quando){
   for(const item of itens){
     const r=calcularItem(item,p.revenda_id);
     const pr=r.preco.revenda;
-    for(const f of (pr?pr.sem_preco:r.preco.sem_preco))
+    if(!ml) for(const f of (pr?pr.sem_preco:r.preco.sem_preco))
       if(!falta.includes(f)) falta.push(f);
     calculados.push({item,r,tecido:conferirTecido(r)});
   }
@@ -324,14 +361,16 @@ function enviar(id,usuario,quando){
   return db.transaction(()=>{
     let semTecido=0;
     for(const {item,r,tecido} of calculados){
+      /* ⚠️ O PEDIDO DO ML ENVIA SEM PRECO: os valores ficam VAZIOS, nunca zero
+         (a regra 4 do custo), e nao nasce linha de preco nenhuma. */
       d.atualizarItem(item.id,Object.assign(gravarEscolhas(item,r),{
         degrau_nome:r.degrau?r.degrau.nome:null,
         m2_real_mm2:r.preco.m2_real_mm2, m2_cobrado_mm2:r.preco.m2_cobrado_mm2,
-        valor_subtotal_centavos:r.preco.valor_subtotal_centavos,
-        valor_final_centavos:r.preco.revenda?r.preco.revenda.valor_final_centavos:null,
+        valor_subtotal_centavos:ml?null:r.preco.valor_subtotal_centavos,
+        valor_final_centavos:ml?null:(r.preco.revenda?r.preco.revenda.valor_final_centavos:null),
         resumo:r.resumo, sem_tecido:tecido.sem, sem_tecido_motivo:tecido.motivo}));
       d.apagarLinhas(item.id);
-      r.preco.linhas.forEach((l,i)=>d.criarLinha({item_id:item.id, ordem:i+1,
+      if(!ml) r.preco.linhas.forEach((l,i)=>d.criarLinha({item_id:item.id, ordem:i+1,
         chave:l.chave, nome:l.nome, unidade:l.unidade,
         preco_unitario_centavos:l.preco_unitario_centavos, base:l.base,
         valor_centavos:l.valor_centavos}));
@@ -342,7 +381,7 @@ function enviar(id,usuario,quando){
        persiana ja saiu arredondada uma vez (secao 4.1), e e o valor dela que
        a revenda ve linha a linha no PDF — somar os arredondados e o unico
        jeito de o total da folha fechar com as parcelas impressas nela. */
-    const total=calculados.reduce((s,c)=>s+(c.r.preco.valor_subtotal_centavos||0),0);
+    const total=ml?null:calculados.reduce((s,c)=>s+(c.r.preco.valor_subtotal_centavos||0),0);
     d.atualizar(p.id,{
       marco:'enviado', numero,
       enviado_em:momento, enviado_por:nome(usuario),
@@ -353,7 +392,7 @@ function enviar(id,usuario,quando){
       prazo_prometido:pr.entrega, prazo_atual:pr.entrega,
       sem_tecido:semTecido});
     d.criarMarco({pedido_id:p.id, marco:'enviado',
-      detalhe:'pedido '+numero+' · '+u.emReais(total)+' · pronto '+pr.entrega_extenso,
+      detalhe:'pedido '+numero+' · '+(ml?'sem preco (Mercado Livre)':u.emReais(total))+' · pronto '+pr.entrega_extenso,
       usuario_nome:nome(usuario)});
     return porId(p.id);
   })();
@@ -572,7 +611,13 @@ function lerPrazo(p){
 function porId(id){
   const p=d.porId(id);
   if(!p) return null;
+  const ml=ehMl(p);
   const itens=d.itens(p.id).map(i=>lerItem(p,i));
+  /* ⚠️ O PEDIDO DO ML NAO TEM PRECO, nem no rascunho: a conta ao vivo do
+     rascunho daria um preco que ninguem vai cobrar, e a tela pediria para
+     "lancar o que falta". */
+  if(ml) for(const i of itens) Object.assign(i,{valor_subtotal_centavos:null, valor_subtotal:null,
+    valor_final_centavos:null, valor_final:null, linhas:[], sem_preco:[]});
   const vivos=itens.filter(i=>!i.cancelado_em);
 
   const total=vivos.reduce((s,i)=>s+(i.valor_subtotal_centavos||0),0);
@@ -588,6 +633,9 @@ function porId(id){
              vendedor_usuario_id:p.vendedor_usuario_id, vendedor_nome:p.vendedor_nome},
     entrega:p.entrega, endereco_entrega_id:p.endereco_entrega_id, observacao:p.observacao,
     cliente_final:p.cliente_final||null,
+    canal:p.revenda_canal||'revenda',
+    sem_preco_canal:ml,
+    ml:ml?lerVendaMl(p,vivos.length):null,
     sem_tecido:p.sem_tecido,
     enviado_em:p.enviado_em, enviado_por:p.enviado_por,
     aprovado_em:p.aprovado_em, aprovado_por:p.aprovado_por,
@@ -599,7 +647,10 @@ function porId(id){
     cancelado_em:p.cancelado_em, cancelado_por:p.cancelado_por, cancelado_motivo:p.cancelado_motivo,
     criado_em:p.criado_em, criado_por:p.criado_por,
     itens,
-    preco:{
+    preco:ml?{tabela:null, desconto_centesimos:null, desconto:null,
+      valor_total_centavos:null, valor_total:null, valor_piso_centavos:null, valor_piso:null,
+      valor_revenda_centavos:null, valor_revenda:null, valor_enviado_centavos:null, valor_enviado:null,
+      mudou_depois_do_envio:false, sem_preco:[]}:{
       tabela:p.tabela_id==null?null:{id:p.tabela_id, nome:p.tabela_nome,
         desconto_centesimos:p.tabela_desconto_centesimos,
         desconto:u.emPercentual(p.tabela_desconto_centesimos)},
@@ -621,6 +672,36 @@ function porId(id){
     prazo:lerPrazo(p),
     marcos:d.marcos(p.id), alteracoes:d.alteracoes(p.id)
   };
+}
+
+/* A CONFERENCIA COM O PCP, pela porta: so AVISA. A situacao e uma de
+   sem_venda · sem_consulta · nao_chegou · nao_sob_medida ·
+   persianas_diferentes · ok. */
+function lerVendaMl(p,persianas){
+  const fora={venda:p.ml_venda||null, persianas_pedido:persianas};
+  if(!p.ml_venda) return Object.assign(fora,{situacao:'sem_venda'});
+  const c=vendasMl.consultar(p.ml_venda);
+  if(!c.ok) return Object.assign(fora,{situacao:'sem_consulta'});
+  if(!c.venda) return Object.assign(fora,{situacao:'nao_chegou'});
+  const v=c.venda;
+  Object.assign(fora,{comprador:v.comprador||null, nf:v.nf||null,
+    persianas_venda:v.persianas==null?null:Number(v.persianas)});
+  if(!v.sob_medida) return Object.assign(fora,{situacao:'nao_sob_medida'});
+  if(fora.persianas_venda!=null&&fora.persianas_venda!==persianas)
+    return Object.assign(fora,{situacao:'persianas_diferentes'});
+  return Object.assign(fora,{situacao:'ok'});
+}
+
+/* A PERGUNTA DA 201 (a porta de volta): qual pedido de pe tem esta venda, ou
+   este pack, e quantas persianas dele ja terminaram a embalagem. */
+function daVendaMl(numeros){
+  const ns=[...new Set((numeros||[]).map(n=>String(n==null?'':n).replace(/\s+/g,'')).filter(Boolean))];
+  const p=d.daVendasMl(ns);
+  if(!p) return null;
+  const c=d.prontasDoPedido(p.id)||{};
+  return {id:p.id, numero:p.numero, marco:p.marco, venda:p.ml_venda,
+    persianas:c.persianas||0, prontas:c.prontas||0, pronto_em:p.pronto_em||null,
+    cliente_final:p.cliente_final||null};
 }
 
 function listar(filtro){
@@ -649,4 +730,4 @@ function fila(usuario){
 module.exports={criar,editar,virarPedido,
   acrescentarItem,editarItem,removerItem,cancelarItem,
   enviar,reabrir,aprovar,cancelar,negociarPrazo,
-  porId,listar,fila,proximoNumero,TIPOS,ESCOLHAS};
+  porId,listar,fila,proximoNumero,daVendaMl,TIPOS,ESCOLHAS};

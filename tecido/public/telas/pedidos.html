@@ -219,6 +219,10 @@ function desenharAberto(){
       el('div',{class:'campo'},[ok])]));
   }else if(p.cliente_final) c.appendChild(el('p',{},['Cliente final: ',el('b',{},[p.cliente_final])]));
 
+  /* A VENDA DO MERCADO LIVRE (SOBMEDIDA-VENDA-ML fase 1): é ela que liga a peça
+     à etiqueta de venda na 201. A conferência com o PDF só AVISA. */
+  if(p.canal==='mercado_livre') c.appendChild(vendaMl(p));
+
   if(p.prazo){
     const t=['Pronto em '+p.prazo.atual_extenso];
     if(p.prazo.negociado) t.push(' (prometido no envio: '+p.prazo.prometido_extenso+')');
@@ -258,7 +262,8 @@ function desenharAberto(){
   /* ⚠️ SEM O PRECO DE VENDA O OBJETO `preco` NEM VEM (R-VAL: a poda de venda o
      tira). A tela escreve "—" e segue: sem esta guarda o `pr.valor_total`
      estourava no meio, e sumiam o Historico e o botao de Enviar (③ REVISAO). */
-  if(!pr) linhaTot('Total Deccorar','—');
+  if(p.sem_preco_canal) linhaTot('Sem preço','venda do Mercado Livre');
+  else if(!pr) linhaTot('Total Deccorar','—');
   else {
   const vivas=p.itens.filter(i=>!i.cancelado_em).length;
   linhaTot('Total Deccorar', !vivas?'—':
@@ -290,6 +295,42 @@ function desenharAberto(){
       (a.motivo?' · '+a.motivo:'')+(a.usuario_nome?' · '+a.usuario_nome:'')])));
     c.appendChild(h);
   }
+}
+
+const SITUACAO_ML={
+  sem_venda:['falta','Diga o número da venda do Mercado Livre — sem ele o pedido não envia.'],
+  sem_consulta:['nota','Não deu para conferir a venda no PDF agora.'],
+  nao_chegou:['nota','A venda ainda não chegou no PDF do Mercado Livre. Tudo bem: ela é ligada quando chegar.'],
+  nao_sob_medida:['falta','⚠ Esta venda chegou no PDF, mas não é de SKU sob medida. Confira o número.'],
+  persianas_diferentes:['falta',''],
+  ok:['ok','Venda conferida no PDF.']
+};
+function vendaMl(p){
+  const box=el('div',{});
+  const m=p.ml||{};
+  if(!p.congelado&&p.marco!=='cancelado'&&posso('pedido.lancar')){
+    const i=el('input',{type:'text',value:m.venda||'',inputmode:'numeric',autocomplete:'off',
+      'aria-label':'Venda do Mercado Livre',placeholder:'número da venda ou do pack'});
+    const ok=el('button',{class:'bt',type:'button'},['Salvar']);
+    ok.onclick=async()=>{
+      try{ await api('/api/pedidos/'+p.id,{metodo:'PUT',silencioso:true,corpo:{ml_venda:i.value}});
+        erro=null; abrir(p.id); }
+      catch(x){ erro=x.message; desenharAberto(); }
+    };
+    box.appendChild(el('div',{class:'campos'},[
+      el('div',{class:'campo cresce'},[el('label',{},['Venda do Mercado Livre']),i]),
+      el('div',{class:'campo'},[ok])]));
+  }else box.appendChild(el('p',{},['Venda do Mercado Livre: ',el('b',{},[m.venda||'—'])]));
+  const s=SITUACAO_ML[m.situacao];
+  if(s){
+    let txt=s[1];
+    if(m.situacao==='persianas_diferentes')
+      txt='⚠ A venda no PDF tem '+m.persianas_venda+(m.persianas_venda===1?' persiana':' persianas')+
+        ', e este pedido tem '+m.persianas_pedido+'. Confira (pode estar sendo lançado aos poucos).';
+    if(m.situacao==='ok'&&m.nf) txt+=' NF '+m.nf+'.';
+    box.appendChild(el('p',{class:s[0]==='falta'?'falta':'nota'},[txt]));
+  }
+  return box;
 }
 
 function desenharPeca(p,item){

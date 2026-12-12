@@ -247,6 +247,8 @@ try{
   const sm = require('./tecido/montar').montar(app, null, {
     permissoes: uid => [...app.locals.acesso.permissoesDe(uid)],
     pessoas: () => db.prepare('SELECT id,nome FROM usuarios WHERE ativo=1 ORDER BY nome').all(),
+    /* SOBMEDIDA-VENDA-ML (12/12/2026): o pedido do canal ML pergunta pela venda */
+    vendasMl: n => require('./sobmedida_venda').consultar(db, n),
     materiais: () => db.prepare('SELECT id,nome,unidade,marca,modelo,vai_ficha FROM componente WHERE ativo=1 ORDER BY nome').all()
       .map(m => Object.assign(m, { codigo_cadastro:require('./material_dominio').codigoCadastro(m.id) })),
     /* FICHAS-NO-CADASTRO-UNICO (11/11/2026): o custo, a baixa pela ficha e o
@@ -266,7 +268,8 @@ try{
      sob medida cria o rolo la, e o cadastro de material do PCP aponta o tecido. */
   require('./sobmedida_rolo').ligar(sm && { criarRolos:sm.criarRolosDoRecebimento, tecidos:sm.tecidosParaCompras });
   require('./sobmedida_almox').ligar(sm && { estoque:sm.estoqueParaPcp });   // o saldo numa lista so (fase 10)
-  require('./sobmedida_pendencias').ligar(sm && sm.pendenciasParaPcp);   // as filas do sob medida na central (PENDENCIAS-NO-MENU fase 3)
+  require('./sobmedida_pendencias').ligar(sm && sm.pendenciasParaPcp);
+  require('./sobmedida_venda').ligar(sm && sm.pedidoDaVendaMl);   // a 201 pergunta o pedido ligado (SOBMEDIDA-VENDA-ML)   // as filas do sob medida na central (PENDENCIAS-NO-MENU fase 3)
 }catch(e){
   console.error('[sobmedida] NAO SUBIU:',e);
   app.use('/sobmedida',(req,res)=>res.status(503).send(

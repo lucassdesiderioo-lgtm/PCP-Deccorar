@@ -931,6 +931,35 @@
 - **Teste que trava:** `etiqueta_unidade.test.js`.
 - **Status:** em código (28/10/2026).
 
+### R-SMJ-01 · A revenda tem um canal; a do Mercado Livre não tem limite nem boleto
+- **Regra:** `sm_revenda.canal` é `revenda` (padrão) ou `mercado_livre`, escolhido na 610. A revenda do canal ML recusa limite de crédito (`canal_sem_credito`) e boleto (`canal_sem_boleto`). O canal não se troca com pedido enviado (`canal_com_pedido`).
+- **Por quê:** a venda do ML já está paga no ML (spec `SOBMEDIDA-VENDA-ML`, R1).
+- **Teste que trava:** `venda_ml.test.js`.
+- **Status:** em código (12/12/2026), falta subir.
+
+### R-SMJ-02 · O pedido do canal ML guarda a venda, uma venda por pedido de pé
+- **Regra:** `sm_pedido.ml_venda`, só com os dígitos (o leitor pica o número com espaços). Recusada fora do canal ML (`venda_ml_fora_do_canal`); obrigatória no envio (`venda_ml_obrigatoria`); uma venda só num pedido que não foi cancelado (`venda_ml_repetida`, que diz qual pedido a tem; o índice parcial é a segunda trava).
+- **Por quê:** é a chave que liga a venda do ML à persiana física (R2).
+- **Teste que trava:** `venda_ml.test.js`.
+- **Status:** em código (12/12/2026), falta subir.
+
+### R-SMJ-03 · O pedido do ML entra sem preço: vazio, nunca zero
+- **Regra:** o envio do pedido do canal ML não calcula nem congela preço e não cobra "o que falta lançar"; os valores das peças e do pedido ficam vazios e não nascem linhas de preço. A leitura do pedido do ML não mostra preço nem no rascunho. O quadro soma só os pedidos com preço e diz quantos do ML ficaram de fora — o pedido do ML não torna a soma um piso.
+- **Por quê:** decisão do dono (P-B, 12/12/2026); a regra 4 do custo (zero é um preço válido e mentiroso).
+- **Teste que trava:** `venda_ml.test.js`.
+- **Status:** em código (12/12/2026), falta subir.
+
+### R-SMJ-04 · A conferência com o PDF só avisa, e o comprador vem para o cliente final
+- **Regra:** o pedido pergunta ao PCP pela venda (a porta `vendas_pcp.js` ↔ `sobmedida_venda.consultar`): `nao_chegou`, `nao_sob_medida`, `persianas_diferentes` ou `ok`; sem porta ou com a porta falhando, `sem_consulta`. Nada trava. Com o cliente final vazio, o comprador do PDF entra nele; o digitado nunca é sobrescrito. A etiqueta de produção imprime "venda ML final" com os 6 últimos dígitos.
+- **Por quê:** o PDF pode chegar antes ou depois da peça (o dono, 12/12/2026); travar seria a armadilha #6.
+- **Teste que trava:** `venda_ml.test.js` e `teste_venda_ml_sobmedida.js`.
+- **Status:** em código (12/12/2026), falta subir.
+
+### R-SMJ-05 · A 201 mostra o pedido ligado, sem travar (fase 1)
+- **Regra:** no bipe de um SKU sob medida, a 201 pergunta ao sob medida (`sobmedida_venda.pedidoDoVolume`, pela venda ou pelo pack) e mostra *"Pedido nº N no sob medida · X persianas · Y prontas"* (pronta = todo componente da embalagem terminado), ou *"Sem pedido no sob medida"* em âmbar. Imprime como sempre: a trava é a fase 2.
+- **Teste que trava:** `teste_venda_ml_sobmedida.js` e `venda_ml.test.js`.
+- **Status:** em código (12/12/2026), falta subir.
+
 ## O que ainda não tem teste no sob medida
 
 R-SMM-01 (o try/catch que protege a expedição), R-SMD-01 (a paleta igual à do

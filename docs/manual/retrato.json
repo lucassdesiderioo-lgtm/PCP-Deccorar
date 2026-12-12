@@ -252,6 +252,11 @@
   "R-SMI-05": "e9d7a250951d9c9d",
   "R-SMI-06": "4b21a9aeac517261",
   "R-SMI-07": "4c4e0ebf8f9a4219",
+  "R-SMJ-01": "558423246660a83b",
+  "R-SMJ-02": "35f73064a3fc2fcf",
+  "R-SMJ-03": "bae88aee455dbe04",
+  "R-SMJ-04": "80f58a55387ce715",
+  "R-SMJ-05": "9c101a854aafcbd2",
   "R-SMK-01": "842597dc246d579f",
   "R-SMK-02": "d755789fedf32f81",
   "R-SMK-03": "720dc2da67227e58",
@@ -519,7 +524,8 @@
     "12/12/2026 — A coleta sem nenhuma venda marcada não fica mais como a da vez, e a que já passou com uma venda presa não esconde a seguinte. A caixa bipada hoje (mesmo de venda atrasada) não trava a tela inteira; a de dia anterior que não saiu aparece listada no quadro vermelho, e quem tem a permissão \"Caixa não encontrada\" pode soltá-la. O \"a coleta não passou\" só libera as vendas do dia seguinte se for marcado depois do horário da coleta.",
     "12/12/2026 — A caixa bipada antes de o sistema passar a cobrar a entrega não segura as vendas do dia seguinte. A caixa bipada de hoje e parada no carrinho depois da coleta também pode ser marcada \"Caixa não encontrada\"; a que foi marcada assim e depois apareceu e foi bipada volta a ser cobrada. O \"a coleta não passou\" vale pela hora em que cada caixa foi marcada.",
     "12/12/2026 — A caixa marcada \"Caixa não encontrada\" sai do carrinho, para não ir na entrega como se tivesse ido; marcar de novo uma caixa já decidida volta a abrir a pendência.",
-    "12/12/2026 — O filtro Todas / Agência / Coleta continua; a coleta aparece em blocos dentro dele, e o bipe pega primeiro a coleta mais cedo."
+    "12/12/2026 — O filtro Todas / Agência / Coleta continua; a coleta aparece em blocos dentro dele, e o bipe pega primeiro a coleta mais cedo.",
+    "12/12/2026 — Ao bipar um SKU sob medida, a tela mostra o pedido do sob medida ligado à venda (\"Pedido nº … · 2 persianas · 1 pronta\"), ou \"Sem pedido no sob medida\" em âmbar. Só mostra: imprime como antes."
    ],
    "situacao": "rascunho"
   },
@@ -864,7 +870,8 @@
    ],
    "corpo": "da39a3ee5e6b4b0d",
    "linhas": [
-    "21/11/2026 — ficha criada em rascunho"
+    "21/11/2026 — ficha criada em rascunho",
+    "12/12/2026 — A revenda ganhou o campo Canal: \"Revenda\" ou \"Mercado Livre\". A do Mercado Livre não tem limite de crédito nem boleto, e o canal não se troca depois de um pedido enviado."
    ],
    "situacao": "rascunho"
   },
@@ -879,7 +886,8 @@
    ],
    "corpo": "da39a3ee5e6b4b0d",
    "linhas": [
-    "21/11/2026 — ficha criada em rascunho"
+    "21/11/2026 — ficha criada em rascunho",
+    "12/12/2026 — O pedido de uma revenda do canal Mercado Livre tem o campo \"Venda do Mercado Livre\" (obrigatório para enviar, uma venda por pedido), entra sem preço e diz se a venda já chegou no PDF. O comprador do PDF vem para o cliente final, e a etiqueta de produção leva o final da venda."
    ],
    "situacao": "rascunho"
   },
@@ -914,7 +922,8 @@
    "acoes": [],
    "corpo": "da39a3ee5e6b4b0d",
    "linhas": [
-    "21/11/2026 — ficha criada em rascunho"
+    "21/11/2026 — ficha criada em rascunho",
+    "12/12/2026 — A soma da coluna não conta os pedidos do Mercado Livre, que não têm preço, e diz quantos ficaram de fora."
    ],
    "situacao": "rascunho"
   },

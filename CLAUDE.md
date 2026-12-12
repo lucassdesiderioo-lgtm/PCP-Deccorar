@@ -5533,6 +5533,37 @@ A fábrica tem **duas operações**: a medida padrão (tudo até a §18, banco
 | R-SMN-16 | Todo produto tem kit de instalação na ficha; sem kit, não ativa |
 | R-SMN-17 | A faixa de suporte serve a cada kit da ficha (o trilho e o bandô, cada um pela sua) |
 | R-SMN-18 | Nada na etiqueta de produção termina em "…": encolhe ou quebra; abreviações num lugar só |
+| R-SMJ-01 | A revenda tem canal; a do Mercado Livre não tem limite nem boleto, e o canal não troca com pedido enviado (12/12/2026) |
+| R-SMJ-02 | O pedido do canal ML guarda a venda (só dígitos), obrigatória no envio, uma venda por pedido de pé |
+| R-SMJ-03 | O pedido do ML entra sem preço: vazio, nunca zero; o quadro não vira piso por causa dele |
+| R-SMJ-04 | A conferência com o PDF só avisa; o comprador vem para o cliente final; a etiqueta leva a venda |
+| R-SMJ-05 | A 201 mostra o pedido do sob medida ligado à caixa SOBMEDIDA, sem travar (fase 1) |
+
+> ⚠️ **A VENDA SOB MEDIDA DO MERCADO LIVRE VIRA PEDIDO NO SOB MEDIDA, COM O NÚMERO
+> DA VENDA, E ENTRA SEM PREÇO** (spec `SOBMEDIDA-VENDA-ML`, fase 1, 12/12/2026;
+> cartões R-SMJ-01 a 05; linha em `docs/DECISOES.md`). O `SOBMEDIDA` é um código
+> só para peças todas diferentes (§7), e o pedido do sob medida passa a guardar a
+> venda do ML que liga a caixa à persiana. O que parece bug e não é:
+> - **o pedido do canal ML não tem preço**, nem no rascunho: os valores ficam
+>   **vazios, nunca zero**, e o envio não cobra "o que falta lançar". A revenda
+>   desse canal recusa limite de crédito e boleto — a venda já está paga no ML;
+> - **a conferência com o PDF só avisa** (`nao_chegou`, `nao_sob_medida`,
+>   `persianas_diferentes`, `ok`, e `sem_consulta` quando a porta não responde):
+>   o PDF pode chegar antes ou depois da peça. Atravessa pelas portas
+>   `tecido/nucleo/vendas_pcp.js` ↔ `sobmedida_venda.js` (ligadas no `server.js`),
+>   e a persiana conta PEÇA sob medida (o `qtd` do `lote_item`);
+> - **a 201 só MOSTRA o pedido ligado** (*"Pedido nº N no sob medida · 2
+>   persianas · 1 pronta"*, ou "Sem pedido no sob medida" em âmbar) e imprime como
+>   sempre. A trava (o bipe da etiqueta da embalagem de cada persiana) é a fase 2,
+>   e a conferência na 202 é a fase 3, uma de cada vez (decisão do dono);
+> - ⚠️ **a revenda do ML é cadastro**: alguém cria "Mercado Livre" na 610 e marca
+>   o canal. Sem isso a fase 1 não pega em ninguém (dívida 18).
+>
+> **Rode `cd tecido && npm test` (o `venda_ml.test.js`) e `node
+> teste_venda_ml_sobmedida.js` ao mexer no canal, no `ml_venda`, no envio do
+> pedido, nas duas portas ou no quadro da 201.** ⚠️ Construído, falta subir.
+> Ainda não provado com dado real: o primeiro pedido do ML lançado com a venda e a
+> 201 mostrando o pedido ligado.
 
 > ⚠️ **CANCELAR O BOLETO FECHA A BAIXA PEDIDA DELE** (CONSERTO de 12/11/2026,
 > R-SMF-12). Na mesma transação do `boleto.cancelar`, o pedido de baixa pendente
