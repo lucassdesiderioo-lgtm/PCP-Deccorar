@@ -34,3 +34,4 @@ parametros:
 - 12/12/2026 — A caixa marcada "Caixa não encontrada" sai do carrinho, para não ir na entrega como se tivesse ido; marcar de novo uma caixa já decidida volta a abrir a pendência.
 - 12/12/2026 — O filtro Todas / Agência / Coleta continua; a coleta aparece em blocos dentro dele, e o bipe pega primeiro a coleta mais cedo.
 - 12/12/2026 — Ao bipar um SKU sob medida, a tela mostra o pedido do sob medida ligado à venda ("Pedido nº … · 2 persianas · 1 pronta"), ou "Sem pedido no sob medida" em âmbar. Só mostra: imprime como antes.
+- 12/12/2026 — O quadro do pedido do sob medida fica âmbar quando ainda falta persiana pronta, ou quando a caixa tem outro número de persianas que o pedido; só aparece pedido já enviado.

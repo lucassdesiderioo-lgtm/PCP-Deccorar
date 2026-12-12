@@ -5552,8 +5552,13 @@ A fábrica tem **duas operações**: a medida padrão (tudo até a §18, banco
 >   o PDF pode chegar antes ou depois da peça. Atravessa pelas portas
 >   `tecido/nucleo/vendas_pcp.js` ↔ `sobmedida_venda.js` (ligadas no `server.js`),
 >   e a persiana conta PEÇA sob medida (o `qtd` do `lote_item`);
+> - **o comprador acompanha a venda**: trocar a venda troca o cliente final pelo
+>   comprador da venda nova (o da errada sairia na etiqueta de produção); o
+>   cliente final mandado junto, mesmo vazio, é o que vale. E **a venda e o pack
+>   da mesma caixa** não ficam em dois pedidos;
 > - **a 201 só MOSTRA o pedido ligado** (*"Pedido nº N no sob medida · 2
->   persianas · 1 pronta"*, ou "Sem pedido no sob medida" em âmbar) e imprime como
+>   persianas · 1 pronta"*, ou "Sem pedido no sob medida" em âmbar), só de pedido
+>   **enviado ou aprovado** do canal ML, e imprime como
 >   sempre. A trava (o bipe da etiqueta da embalagem de cada persiana) é a fase 2,
 >   e a conferência na 202 é a fase 3, uma de cada vez (decisão do dono);
 > - ⚠️ **a revenda do ML é cadastro**: alguém cria "Mercado Livre" na 610 e marca

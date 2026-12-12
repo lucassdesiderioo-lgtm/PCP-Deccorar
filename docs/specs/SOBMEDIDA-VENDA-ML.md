@@ -6,7 +6,7 @@
 > `docs/regras/sobmedida.md`; `tecido/teste/venda_ml.test.js` e
 > `teste_venda_ml_sobmedida.js`. **Mudou na construção:** a revenda de cadastro
 > é a 610 (a spec dizia 609, que é o Simulador). **Próxima:** fase 2 (a trava). ·
-> **STATUS · 12/12/2026 — RASCUNHO, AGUARDANDO O DONO** · nasceu do R5 dos
+> ~~**STATUS · 12/12/2026 — RASCUNHO, AGUARDANDO O DONO**~~ (história) · nasceu do R5 dos
 > rascunhos de 26/10/2026 e das respostas do dono de 12/12/2026. **P-A e P-B
 > respondidas (12/12/2026):** a caixa sem pedido imprime só com liberação com
 > motivo, de Supervisor; o pedido do ML entra sem preço. **P-C e P-D respondidas:**

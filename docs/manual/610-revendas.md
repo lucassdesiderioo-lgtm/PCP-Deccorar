@@ -22,3 +22,4 @@ parametros:
 ## Mudanças
 - 21/11/2026 — ficha criada em rascunho
 - 12/12/2026 — A revenda ganhou o campo Canal: "Revenda" ou "Mercado Livre". A do Mercado Livre não tem limite de crédito nem boleto, e o canal não se troca depois de um pedido enviado.
+- 12/12/2026 — A revenda do Mercado Livre não mostra crédito nem o campo de limite, e o canal também não se troca quando um rascunho já tem a venda do ML.
