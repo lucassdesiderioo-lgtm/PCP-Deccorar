@@ -60,7 +60,7 @@
   "R-CMP-54": "df41956957deaca5",
   "R-CMP-55": "d45e376aae7dacd7",
   "R-CMP-56": "7ce2485ba6eb8a7f",
-  "R-COL-01": "90b16ea5296f35b2",
+  "R-COL-01": "044964d8592b4562",
   "R-COL-02": "d8e47e6a100fc4b7",
   "R-COL-03": "fbc4df1e4bb28550",
   "R-COL-04": "f3201c7d9a94caeb",
@@ -125,12 +125,12 @@
   "R-EST-24": "80ed2e326257f9fa",
   "R-FIM-01": "9c1592b05a15565f",
   "R-HCO-01": "a0e19f91a02a79f1",
-  "R-HCO-02": "e6b277e804e83828",
+  "R-HCO-02": "f7dd3b053aa868bf",
   "R-HCO-03": "7d7b54aee14e5c46",
   "R-HCO-04": "36ded085116947a9",
-  "R-HCO-05": "2802b08157e9fa94",
+  "R-HCO-05": "e76f44e1ff75e047",
   "R-HCO-06": "a889095f746059b6",
-  "R-HCO-07": "08af912eb63b4958",
+  "R-HCO-07": "97ee14ab17536302",
   "R-HCO-08": "9a4a304e5c0d07bc",
   "R-HCO-09": "46bbced86b5514f3",
   "R-HCO-10": "abf01de1d3f7b0e5",
@@ -211,6 +211,11 @@
   "R-SEG-01": "48c0a76573332822",
   "R-SEG-02": "17d4fcbc6e8a3f64",
   "R-SEG-03": "14a2394e05e3a602",
+  "R-SEQ-00": "6312cb91a7f22499",
+  "R-SEQ-01": "bedf1dfce06536e0",
+  "R-SEQ-02": "d85c117d8a385ce9",
+  "R-SEQ-03": "c60850bfa70f93bb",
+  "R-SEQ-04": "fb6e0f2291f67dba",
   "R-SMA-01": "7dde84f5e0feab88",
   "R-SMA-02": "586462077e1730c1",
   "R-SMA-03": "a11f6b74aa1c4d1d",
@@ -331,7 +336,7 @@
   "R-TEM-01": "fc5cf3c7c63539e6",
   "R-TRV-01": "51945484bce5bbab",
   "R-TRV-02": "1b1ff7bbc58212f0",
-  "R-TRV-03": "1ccdf48344431959",
+  "R-TRV-03": "5478852aa98d5ffe",
   "R-TRV-04": "dfe21efefdfec8c9",
   "R-URG-01": "01fd9216f36e2cfb",
   "R-URG-02": "e88c40a1019b0bf3",
@@ -423,7 +428,9 @@
    "corpo": "da39a3ee5e6b4b0d",
    "linhas": [
     "21/11/2026 — ficha criada em rascunho",
-    "26/11/2026 — A urgência que nasce do PDF passou a contar todas as vendas até a próxima saída (o próximo dia de coleta), qualquer que seja o dia em que o PDF subiu: a venda de amanhã do PDF de hoje à noite continua urgente amanhã de manhã."
+    "26/11/2026 — A urgência que nasce do PDF passou a contar todas as vendas até a próxima saída (o próximo dia de coleta), qualquer que seja o dia em que o PDF subiu: a venda de amanhã do PDF de hoje à noite continua urgente amanhã de manhã.",
+    "12/12/2026 — Dizer para qual saída são as vendas passou a ser obrigatório: a coleta de hoje, a coleta nova que o Mercado Livre mostra (quem sobe o PDF pode acrescentar), ou \"Vendas do dia seguinte\", quando elas ainda não têm horário. O corte não se digita mais: é calculado pelo tempo de preparação. A escolha do PDF anterior do dia já vem marcada.",
+    "12/12/2026 — \"Vendas do dia seguinte\" é recusado quando o PDF tem venda para hoje: escolha a coleta, que só marca as de hoje."
    ],
    "situacao": "rascunho"
   },
@@ -507,7 +514,12 @@
     "25/11/2026 — \"Persiana perdida\" só aparece depois que a caixa reimpressa for bipada na Conferência; quem só decide a trava abre a tela e vê só o quadro",
     "25/11/2026 — a caixa de várias persianas com um item cancelado pelo Mercado Livre depois da etiqueta não trava mais a tela; ela continua esperando decisão no card das canceladas",
     "25/11/2026 — no ar: a conferência nos carrinhos, a entrega por carrinho e a trava do dia seguinte passaram a valer na fábrica",
-    "26/11/2026 — O aviso \"sem estoque\" passou a contar também as vendas da próxima saída (o próximo dia de coleta) cujo PDF já subiu: \"só 2 livres para 3 de hoje e 4 de amanhã — faltam 5\". A lista \"Faltam imprimir\" continua só com as de hoje."
+    "26/11/2026 — O aviso \"sem estoque\" passou a contar também as vendas da próxima saída (o próximo dia de coleta) cujo PDF já subiu: \"só 2 livres para 3 de hoje e 4 de amanhã — faltam 5\". A lista \"Faltam imprimir\" continua só com as de hoje.",
+    "12/12/2026 — A lista do que falta imprimir da coleta virou um bloco por coleta, na ordem do horário: a da vez em cima e em destaque, as seguintes recolhidas, a entregue em verde. O bipe pega primeiro a venda da coleta mais cedo e avisa quando a venda é de uma coleta que não é a da vez (imprime igual). A venda do dia seguinte só imprime com o dia de hoje entregue: com caixa de hoje sem bipe, ou bipada de uma coleta que já passou e ainda no carrinho, a tela diz o que falta e não imprime. A caixa bipada num dia anterior que não saiu da fábrica também trava a tela.",
+    "12/12/2026 — A coleta sem nenhuma venda marcada não fica mais como a da vez, e a que já passou com uma venda presa não esconde a seguinte. A caixa bipada hoje (mesmo de venda atrasada) não trava a tela inteira; a de dia anterior que não saiu aparece listada no quadro vermelho, e quem tem a permissão \"Caixa não encontrada\" pode soltá-la. O \"a coleta não passou\" só libera as vendas do dia seguinte se for marcado depois do horário da coleta.",
+    "12/12/2026 — A caixa bipada antes de o sistema passar a cobrar a entrega não segura as vendas do dia seguinte. A caixa bipada de hoje e parada no carrinho depois da coleta também pode ser marcada \"Caixa não encontrada\"; a que foi marcada assim e depois apareceu e foi bipada volta a ser cobrada. O \"a coleta não passou\" vale pela hora em que cada caixa foi marcada.",
+    "12/12/2026 — A caixa marcada \"Caixa não encontrada\" sai do carrinho, para não ir na entrega como se tivesse ido; marcar de novo uma caixa já decidida volta a abrir a pendência.",
+    "12/12/2026 — O filtro Todas / Agência / Coleta continua; a coleta aparece em blocos dentro dele, e o bipe pega primeiro a coleta mais cedo."
    ],
    "situacao": "rascunho"
   },
@@ -562,7 +574,9 @@
    ],
    "corpo": "da39a3ee5e6b4b0d",
    "linhas": [
-    "21/11/2026 — ficha criada em rascunho"
+    "21/11/2026 — ficha criada em rascunho",
+    "12/12/2026 — O corte de cada coleta deixou de ser digitado: é o início da janela menos o tempo de preparação, que se cadastra nesta tela (começa em 5 horas). Trocar o tempo vale na hora para hoje e os dias seguintes; os dias que passaram ficam com o corte que tinham.",
+    "12/12/2026 — Subir o PDF sem dizer a saída deixou de ser possível, menos no dia em que não há saída para escolher (avisaram que o horário mudou, ou \"sem coleta\")."
    ],
    "situacao": "rascunho"
   },

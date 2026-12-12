@@ -70,17 +70,86 @@ function garantirSchema(db){
   ['motivo TEXT', 'motivo_texto TEXT', 'conferido_em TEXT', 'conferido_por_id INTEGER', 'conferido_por TEXT',
    'mudou_em TEXT', 'mudou_por_id INTEGER', 'mudou_por TEXT'].forEach(x => { const [c, t] = x.split(' '); add('saida_dia', c, t); });
   add('saida_horario_evento', 'acao', 'TEXT');
+  db.exec('CREATE TABLE IF NOT EXISTS config (chave TEXT PRIMARY KEY, valor TEXT);');
+  /* Uma vez só: as coletas de hoje em diante ganham o corte calculado
+     (R-SEQ-00). O dia que passou fica como estava. */
+  try{
+    if(!db.prepare("SELECT 1 FROM config WHERE chave='seq_cortes_1'").get()){
+      db.transaction(() => {
+        regravarCortes(db, preparacao(db));
+        db.prepare("INSERT INTO config (chave,valor) VALUES ('seq_cortes_1',datetime('now','localtime'))").run();
+      })();
+    }
+  }catch(e){ console.log('[saidas] não regravei os cortes calculados: ' + e.message); }
 }
 const MOTIVOS = ['feriado', 'outro'];
 
 function erro(msg){ const e = new Error(msg); e.status = 400; return e; }
 const min = hm => { const [h, m] = String(hm).split(':').map(Number); return h * 60 + m; };
 
+/* ── O TEMPO DE PREPARAÇÃO (COLETA-EM-SEQUENCIA, R-SEQ-00, D8) ───────────
+   O tempo que a fábrica combinou com o ML para preparar a coleta: o corte de
+   cada coleta é o início da janela menos ele. É CADASTRO (config
+   `preparacao_horas`), não número no código — o dono: "amanhã podemos mudar
+   para 4". Horas inteiras ou meias, de 1 a 12. */
+const PREP_PADRAO = 5;
+function preparacao(db){
+  try{
+    const r = db.prepare("SELECT valor FROM config WHERE chave='preparacao_horas'").get();
+    const n = r ? Number(String(r.valor).replace(',', '.')) : NaN;
+    return Number.isFinite(n) && n >= 1 && n <= 12 ? n : PREP_PADRAO;
+  }catch(e){ return PREP_PADRAO; }
+}
+/* O corte de uma janela que começa em `inicio`. Antes da meia-noite, é o
+   mesmo horário do dia anterior (`vespera`). */
+function corteDe(inicio, prep){
+  let m = min(inicio) - Math.round(prep * 60);
+  const vespera = m < 0;
+  if(vespera) m += 24 * 60;
+  return { corte: String(Math.floor(m / 60)).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0'), vespera };
+}
+/* Muda o tempo de preparação (`coleta.horario`, pela rota). Vale na hora para
+   hoje e os dias seguintes: o corte gravado deles é refeito, e o dia que passou
+   fica com o que tinha. A troca vai para a história dos horários. */
+function mudarPreparacao(db, valor, pessoa){
+  const txt = String(valor == null ? '' : valor).trim().replace(',', '.');
+  const n = Number(txt);
+  if(txt === '' || !Number.isFinite(n)) throw erro('O tempo de preparação tem que ser um número de horas.');
+  if(n < 1 || n > 12) throw erro('O tempo de preparação vai de 1 a 12 horas.');
+  if(Math.round(n * 2) !== n * 2) throw erro('O tempo de preparação é em horas inteiras ou meias (4 · 4,5 · 5).');
+  const antes = preparacao(db);
+  const pid = pessoa ? pessoa.id : null, pnome = pessoa ? pessoa.nome : null;
+  db.transaction(() => {
+    db.prepare("INSERT INTO config (chave,valor) VALUES ('preparacao_horas',?) ON CONFLICT(chave) DO UPDATE SET valor=excluded.valor").run(String(n));
+    regravarCortes(db, n);
+    if(antes !== n)
+      db.prepare("INSERT INTO saida_horario_evento (data,antes,depois,origem,usuario_id,usuario_nome,acao) VALUES (?,?,?,'tela',?,?,'preparacao')")
+        .run(R.hoje(), JSON.stringify({ preparacao_horas:antes }), JSON.stringify({ preparacao_horas:n }), pid, pnome);
+  })();
+  return { preparacao_horas:n, antes };
+}
+/* Grava o corte calculado nas coletas de hoje em diante (a história do dia que
+   passou não se mexe). */
+function regravarCortes(db, prep){
+  const up = db.prepare('UPDATE saida_horario SET corte=?, corte_conferir=0 WHERE id=?');
+  db.prepare("SELECT id, inicio FROM saida_horario WHERE tipo='coleta' AND removido_em IS NULL AND inicio IS NOT NULL AND data>=?")
+    .all(R.hoje()).forEach(r => up.run(corteDe(r.inicio, prep).corte, r.id));
+}
+
 /* O dia como a tela o lê. `lancado` diz se alguém lançou alguma coisa. */
 function dia(db, data){
   const rows = db.prepare(`SELECT id,tipo,ordem,inicio,fim,corte,corte_conferir,rascunho FROM saida_horario
     WHERE data=? AND removido_em IS NULL ORDER BY tipo, ordem`).all(data);
   rows.forEach(r => { r.rascunho = r.rascunho ? 1 : 0; });
+  /* O CORTE É CALCULADO (COLETA-EM-SEQUENCIA, R-SEQ-00): início da janela menos
+     o tempo de preparação. Hoje e os dias seguintes leem o tempo de AGORA; o
+     dia que passou fica com o corte gravado (é história). */
+  const prep = data >= R.hoje() ? preparacao(db) : null;
+  rows.forEach(r => {
+    if(r.tipo !== 'coleta') return;
+    if(prep != null && r.inicio){ const c = corteDe(r.inicio, prep); r.corte = c.corte; r.corte_vespera = c.vespera; r.corte_conferir = 0; }
+    else r.corte_vespera = false;
+  });
   const d = db.prepare('SELECT * FROM saida_dia WHERE data=?').get(data) || {};
   const coletas = rows.filter(r => r.tipo === 'coleta');
   const agencia = rows.find(r => r.tipo === 'agencia') || null;
@@ -88,7 +157,7 @@ function dia(db, data){
   const lancado = coletas.length > 0 || sem || !!agencia;
   const conferido = d.conferido_em ? { em:d.conferido_em, por_id:d.conferido_por_id, por:d.conferido_por } : null;
   const mudou = d.mudou_em ? { em:d.mudou_em, por_id:d.mudou_por_id, por:d.mudou_por } : null;
-  return { data, coletas, agencia, sem_coleta: sem,
+  return { data, coletas, agencia, sem_coleta: sem, preparacao_horas: prep,
     motivo: sem ? (d.motivo || null) : null, motivo_texto: sem ? (d.motivo_texto || null) : null,
     lancado, passado: data < R.hoje(),
     rascunho: rows.some(r => r.rascunho === 1),
@@ -126,10 +195,9 @@ function lancar(db, data, corpo, pessoa, origem){
       const n = 'Coleta ' + (i + 1);
       if(!HM.test(String(c.inicio || '')) || !HM.test(String(c.fim || ''))) throw erro(n + ': a janela tem que ser HH:MM às HH:MM.');
       if(min(c.inicio) >= min(c.fim)) throw erro(n + ': o fim da janela tem que ser depois do início.');
-      const temCorte = Object.prototype.hasOwnProperty.call(c, 'corte');
-      const corte = temCorte ? (c.corte == null || c.corte === '' ? null : String(c.corte)) : undefined;
-      if(corte != null && !HM.test(corte)) throw erro(n + ': o corte tem que ser HH:MM.');
-      if(corte != null && min(corte) > min(c.inicio)) throw erro(n + ': o corte ("vendido até") não pode ser depois do início da janela.');
+      /* O corte não se digita desde a COLETA-EM-SEQUENCIA (R-SEQ-00): é o início
+         menos o tempo de preparação. O campo `corte` que vier é ignorado. */
+      const corte = corteDe(String(c.inicio), preparacao(db)).corte;
       const id = c.id == null || c.id === '' ? null : +c.id;
       if(id != null && !antes.coletas.some(x => x.id === id)) throw erro(n + ': essa coleta não é deste dia.');
       return { id, inicio:String(c.inicio), fim:String(c.fim), corte };
@@ -175,10 +243,7 @@ function lancar(db, data, corpo, pessoa, origem){
         if(c.id != null){
           const v = antes.coletas.find(x => x.id === c.id);
           const janelaMudou = v.inicio !== c.inicio || v.fim !== c.fim;
-          let corte = v.corte, conferir = v.corte_conferir;
-          if(c.corte !== undefined){ corte = c.corte; conferir = 0; }
-          else if(janelaMudou && v.corte != null) conferir = 1;
-          if(corte != null && min(corte) > min(c.inicio)) conferir = 1;
+          const corte = c.corte, conferir = 0;
           if(v.ordem !== ordem || janelaMudou || corte !== v.corte || conferir !== v.corte_conferir)
             db.prepare(`UPDATE saida_horario SET ordem=?, inicio=?, fim=?, corte=?, corte_conferir=?, origem=?,
               usuario_id=?, usuario_nome=?, atualizado_em=datetime('now','localtime') WHERE id=?`)
@@ -186,7 +251,7 @@ function lancar(db, data, corpo, pessoa, origem){
         } else {
           db.prepare(`INSERT INTO saida_horario (data,tipo,ordem,inicio,fim,corte,corte_conferir,origem,usuario_id,usuario_nome,atualizado_em)
             VALUES (?,'coleta',?,?,?,?,0,?,?,?,datetime('now','localtime'))`)
-            .run(data, ordem, c.inicio, c.fim, c.corte === undefined ? null : c.corte, origem, pid, pnome);
+            .run(data, ordem, c.inicio, c.fim, c.corte, origem, pid, pnome);
         }
       });
     }
@@ -268,7 +333,7 @@ function garantirSemana(db){
       if(fonte.sem_coleta || (!fonte.coletas.length && !fonte.agencia)) continue;
       const ins = db.prepare(`INSERT INTO saida_horario (data,tipo,ordem,inicio,fim,corte,corte_conferir,origem,rascunho,atualizado_em)
         VALUES (?,?,?,?,?,?,?,'copia',1,datetime('now','localtime'))`);
-      fonte.coletas.forEach(c => ins.run(data, 'coleta', c.ordem, c.inicio, c.fim, c.corte, c.corte_conferir));
+      fonte.coletas.forEach(c => ins.run(data, 'coleta', c.ordem, c.inicio, c.fim, corteDe(c.inicio, preparacao(db)).corte, 0));
       if(fonte.agencia) ins.run(data, 'agencia', 1, null, fonte.agencia.fim, null, 0);
       db.prepare("INSERT INTO saida_horario_evento (data,antes,depois,origem,acao) VALUES (?,?,?,'copia','copia')")
         .run(data, JSON.stringify(retrato(alvo)), JSON.stringify(retrato(dia(db, data))));
@@ -384,7 +449,7 @@ function status(db){
     const ini = min(c.inicio), fim = min(c.fim);
     const estado = agora < ini ? 'antes' : agora < fim ? 'janela' : 'passou';
     return Object.assign({ id:c.id, ordem:c.ordem, inicio:c.inicio, fim:c.fim, corte:c.corte,
-      corte_conferir:!!c.corte_conferir, estado, minutos: ini - agora }, contar(db, 'horario_id=?', c.id));
+      corte_conferir:!!c.corte_conferir, corte_vespera:!!c.corte_vespera, estado, minutos: ini - agora }, contar(db, 'horario_id=?', c.id));
   });
   const proxima = coletas.find(c => c.estado !== 'passou') || null;
   const sem_marca = contar(db, `COALESCE(modalidade,'agencia')='coleta'
@@ -447,5 +512,69 @@ function proximaColeta(db, data, hora){
   return { data: mais(data, 1), confirmar:1 };
 }
 
-module.exports = { garantirSchema, dia, lancar, semana, infoSemana, historia, saidaDeHoje, motivoSemMarca, rotulo,
+/* ── A COLETA NOVA PELO UPLOAD (COLETA-EM-SEQUENCIA, D5) ──────────────────
+   Quem sobe o PDF (nível Operação) lança a coleta nova que o ML mostra, com a
+   janela; o corte é calculado. Só ACRESCENTA: mudar ou tirar uma coleta que já
+   existe continua com quem corrige horário (`coleta.horario`). Devolve a coleta
+   criada, já valendo como saída do upload. */
+function acrescentarColeta(db, corpo, pessoa){
+  corpo = corpo || {};
+  const hoje = R.hoje();
+  const d = dia(db, hoje);
+  if(d.rascunho) throw erro('O horário de hoje veio copiado da semana passada: confira ("Está certo") antes de acrescentar uma coleta.');
+  if(d.sem_coleta) throw erro('Hoje está marcado como "sem coleta": quem corrige horário tira a marcação na 206 antes.');
+  if(d.mudou) throw erro('Avisaram que o horário de hoje mudou no ML: até alguém corrigir na 206, não dá para acrescentar coleta.');
+  const ini = String(corpo.inicio || ''), fim = String(corpo.fim || '');
+  if(!HM.test(ini) || !HM.test(fim)) throw erro('A coleta nova: a janela tem que ser HH:MM às HH:MM.');
+  if(d.coletas.some(c => c.inicio === ini)) throw erro('Já existe uma coleta de hoje começando às ' + ini + ': escolha ela.');
+  if(min(fim) <= min(ini)) throw erro('A coleta nova: o fim da janela tem que ser depois do início.');
+  /* a janela que já passou não é a coleta que o ML mostra agora (③ REVISÃO) */
+  if(min(fim) <= min(R.hora())) throw erro('Essa janela (' + ini + ' às ' + fim + ') já passou: confira no Envios do ML o horário da coleta.');
+  const coletas = d.coletas.map(c => ({ id:c.id, inicio:c.inicio, fim:c.fim }));
+  coletas.push({ inicio:ini, fim });
+  const depois = lancar(db, hoje, { coletas }, pessoa, 'upload');
+  return depois.coletas.find(c => c.inicio === ini);
+}
+
+/* ── OS BLOCOS DA 201 (COLETA-EM-SEQUENCIA, R-SEQ-02) ─────────────────────
+   As coletas de HOJE na ordem do horário, cada uma com o que falta imprimir,
+   conferir, o que está no carrinho e o que saiu — pela marca da caixa
+   (`lote.horario_id`). A "da vez" é a primeira que ainda não foi entregue. Só
+   vale o horário lançado (o rascunho não, R-HCO-13). */
+function blocos(db){
+  const hoje = R.hoje(), agora = min(R.hora());
+  const d = dia(db, hoje);
+  const valem = d.rascunho ? [] : d.coletas;
+  const q = db.prepare(`SELECT
+      SUM(CASE WHEN estagio IN ('pendente','bloqueado') THEN 1 ELSE 0 END) por_imprimir,
+      SUM(CASE WHEN estagio='embalado' AND conferido_em IS NULL AND saida_id IS NULL AND saiu_em IS NULL AND retirado_em IS NULL THEN 1 ELSE 0 END) por_conferir,
+      SUM(CASE WHEN conferido_em IS NOT NULL AND saida_id IS NULL AND saiu_em IS NULL AND retirado_em IS NULL
+               AND estagio IN ('carregado','embalado') THEN 1 ELSE 0 END) no_destino,
+      SUM(CASE WHEN saida_id IS NOT NULL OR saiu_em IS NOT NULL OR retirado_em IS NOT NULL THEN 1 ELSE 0 END) saiu,
+      COUNT(*) total
+    FROM lote WHERE horario_id=? AND estagio<>'cancelado' AND COALESCE(teste,0)=0`);
+  let vez = null;
+  const out = valem.map(c => {
+    const n = q.get(c.id) || {};
+    const k = x => +(x || 0);
+    const b = { id:c.id, ordem:c.ordem, inicio:c.inicio, fim:c.fim, corte:c.corte, corte_vespera:!!c.corte_vespera,
+      estado: agora < min(c.inicio) ? 'antes' : agora < min(c.fim) ? 'janela' : 'passou',
+      por_imprimir:k(n.por_imprimir), por_conferir:k(n.por_conferir), no_destino:k(n.no_destino), saiu:k(n.saiu), total:k(n.total) };
+    b.vazia = b.total === 0;
+    b.entregue = b.total > 0 && b.por_imprimir === 0 && b.por_conferir === 0 && b.no_destino === 0;
+    return b;
+  });
+  /* A DA VEZ (③ REVISÃO): a primeira com o que imprimir e cuja janela ainda não
+     passou; senão, a primeira com o que imprimir; senão, a primeira com caixa
+     ainda na fábrica. A coleta vazia nunca é a da vez, e a que passou com uma
+     venda presa (sem estoque, bloqueada) não esconde a seguinte (D1: é ordem). */
+  vez = out.find(b => b.por_imprimir > 0 && b.estado !== 'passou')
+     || out.find(b => b.por_imprimir > 0)
+     || out.find(b => !b.vazia && !b.entregue) || null;
+  out.forEach(b => { b.da_vez = vez === b; });
+  return { data:hoje, agora:R.hora(), preparacao_horas:preparacao(db), lancado:d.lancado && !d.rascunho,
+    rascunho:d.rascunho, sem_coleta:d.sem_coleta, coletas:out, vez: vez ? vez.id : null };
+}
+
+module.exports = { garantirSchema, preparacao, corteDe, mudarPreparacao, acrescentarColeta, blocos, dia, lancar, semana, infoSemana, historia, saidaDeHoje, motivoSemMarca, rotulo,
   status, agenciaDeHoje, garantirSemana, confirmarSemana, conferir, tarefas, proximaColeta, MAX_COLETAS };

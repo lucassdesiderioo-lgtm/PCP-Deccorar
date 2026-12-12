@@ -69,7 +69,7 @@ Etiqueta de Venda ────┤
 ## A coleta na Etiqueta de Venda e no Carregamento
 
 ### R-COL-01 · "Faltam imprimir" são duas listas, e o filtro decide o que o bipe pega
-- **Regra:** `GET /api/pendentes` devolve **uma linha por SKU e por modalidade**, e a tela mostra Agência e Coleta lado a lado. O filtro **Todas / Agência / Coleta** fica salvo por aparelho (`localStorage.etq_modo`). Em "Todas" o bipe pega a venda mais urgente do SKU; num filtro ele **só** pega vendas daquela lista (`/api/proximo/:sku?modo=`), e quando o SKU só tem venda na outra lista a resposta traz `na_outra_lista` e a tela diz isso. O bipe da coleta mostra a tarja violeta **antes** de imprimir.
+- **Regra:** `GET /api/pendentes` devolve **uma linha por SKU e por modalidade**, e a tela mostra Agência e Coleta lado a lado. O filtro **Todas / Agência / Coleta** fica salvo por aparelho (`localStorage.etq_modo`). Em "Todas" o bipe pega a venda mais urgente do SKU; num filtro ele **só** pega vendas daquela lista (`/api/proximo/:sku?modo=`), e quando o SKU só tem venda na outra lista a resposta traz `na_outra_lista` e a tela diz isso. O bipe da coleta mostra a tarja violeta **antes** de imprimir. **Desde 12/12/2026 a coleta aparece em blocos, um por coleta, e o bipe segue a ordem da coleta mais cedo** (`fila_dia.ORDEM_BIPE`, R-SEQ-02); o filtro e o `na_outra_lista` continuam.
 - **Por quê:** é quem cola a etiqueta que decide onde a caixa para. "SKU não está no lote" para uma venda que está na outra lista seria mentira.
 - **Exceções:** nenhuma. A etiqueta sai igual e o estoque baixa igual (−1).
 - **Teste que trava:** `teste_etiqueta.js`.
@@ -97,7 +97,7 @@ disse. Tela **206 Horários de coleta** (`/coleta-horarios`) e o quadro
 - **Status:** no ar desde 05/11/2026 (PRs #292 e #293); falta a prova com dado real.
 
 ### R-HCO-02 · De 0 a 3 coletas por dia; janela e corte
-- **Regra:** cada coleta tem janela `HH:MM` às `HH:MM` (início antes do fim) e corte ("vendido até") opcional, no máximo no início. A Coleta 1 é a mais cedo. Sábado entra.
+- **Regra:** cada coleta tem janela `HH:MM` às `HH:MM` (início antes do fim) e corte ("vendido até") ~~opcional, no máximo no início~~ — desde 12/12/2026 calculado (R-SEQ-00). A Coleta 1 é a mais cedo. Sábado entra.
 - **Status:** no ar desde 05/11/2026 (PRs #292 e #293); falta a prova com dado real.
 
 ### R-HCO-03 · Lançar de novo substitui, e a história fica
@@ -109,7 +109,7 @@ disse. Tela **206 Horários de coleta** (`/coleta-horarios`) e o quadro
 - **Status:** no ar desde 05/11/2026 (PRs #292 e #293); falta a prova com dado real.
 
 ### R-HCO-05 · Nada trava
-- **Regra:** o PDF sobe sem saída escolhida (D1), e a tela avisa em âmbar que as vendas ficam "sem coleta marcada". Só se recusa a saída que não existe ou não é de hoje — antes de ler o PDF, nada gravado.
+- **Regra:** ~~o PDF sobe sem saída escolhida (D1), e a tela avisa em âmbar que as vendas ficam "sem coleta marcada".~~ **Desde 12/12/2026 a saída é obrigatória** (R-SEQ-01): sem saída, só no dia em que não há saída para escolher. Só se recusa a saída que não existe ou não é de hoje — antes de ler o PDF, nada gravado.
 - **Status:** no ar desde 05/11/2026 (PRs #292 e #293); falta a prova com dado real.
 
 ### R-HCO-06 · O relógio conta até o INÍCIO da janela
@@ -117,9 +117,10 @@ disse. Tela **206 Horários de coleta** (`/coleta-horarios`) e o quadro
 - **Onde aparece:** 201, 202, 103 (onde se sobe o PDF) e 206 para todo mundo, e qualquer tela para nível Supervisor ou acima (D5).
 - **Status:** no ar desde 05/11/2026 (PRs #292 e #293); falta a prova com dado real.
 
-### R-HCO-07 · Janela mudada sem corte novo deixa o corte "a conferir"
-- **Regra:** o campo `corte` ausente preserva o gravado (ausente não é vazio); vazio de propósito apaga. Se a janela mudou e o corte não veio — o caso do upload, onde o Envios de hoje não mostra o corte —, ele fica "a conferir" em âmbar até alguém lançar.
-- **Status:** no ar desde 05/11/2026 (PRs #292 e #293); falta a prova com dado real.
+### R-HCO-07 · ~~Janela mudada sem corte novo deixa o corte "a conferir"~~ — substituído pelo R-SEQ-00 (12/12/2026)
+- ~~**Regra:** o campo `corte` ausente preserva o gravado (ausente não é vazio); vazio de propósito apaga. Se a janela mudou e o corte não veio — o caso do upload, onde o Envios de hoje não mostra o corte —, ele fica "a conferir" em âmbar até alguém lançar.~~
+- **Desde 12/12/2026** o corte não se digita: é o início da janela menos o tempo de preparação (R-SEQ-00), e nunca fica "a conferir".
+- **Status:** substituído (construído, falta subir).
 
 ### R-HCO-08 · Dia passado é só registro
 - **Regra:** lançar num dia que já passou é recusado (400); a tela mostra o dia sem campos.
@@ -470,7 +471,7 @@ disse. Tela **206 Horários de coleta** (`/coleta-horarios`) e o quadro
 - **Status:** no ar desde 25/11/2026 (PRs #375 e #377).
 
 ### R-TRV-03 · O que solta a trava
-- **Regra:** o bipe na 202; separar como venda cancelada; ou, sem persiana para repor, quem tem `expedicao.caixa_nao_encontrada` (Supervisor, sensível) marca **"caixa não encontrada"** com motivo — a caixa não muda de estágio nem de saldo, e vira a pendência "Etiqueta de Venda — caixa não encontrada" na 204 até alguém resolver com o que foi decidido com o ML (ou até a caixa aparecer e ser bipada).
+- **Regra:** o bipe na 202; separar como venda cancelada; ou, sem persiana para repor, quem tem `expedicao.caixa_nao_encontrada` (Supervisor, sensível) marca **"caixa não encontrada"** com motivo — a caixa não muda de estágio nem de saldo (desde 12/12/2026 sai do carrinho, R-SEQ-03), e vira a pendência "Etiqueta de Venda — caixa não encontrada" na 204 até alguém resolver com o que foi decidido com o ML (ou até a caixa aparecer e ser bipada).
 - **Por quê:** a venda está parada; decidir com o Mercado Livre (spec §6).
 - **Teste que trava:** `teste_trava_dia.js`.
 - **Status:** no ar desde 25/11/2026 (PRs #375 e #377).
@@ -480,6 +481,40 @@ disse. Tela **206 Horários de coleta** (`/coleta-horarios`) e o quadro
 - **Por quê:** a reimpressão não pede motivo, e é assim que o sistema reconhece sozinho a persiana que pode ter sumido (saíram duas da prateleira e baixou uma).
 - **Teste que trava:** `teste_trava_dia.js`.
 - **Status:** no ar desde 25/11/2026 (PRs #375 e #377).
+
+## A coleta em sequência e o dia entregue (spec COLETA-EM-SEQUENCIA, 12/12/2026)
+
+### R-SEQ-00 · O corte é o início da janela menos o tempo de preparação
+- **Regra:** o corte de cada coleta não se digita: é o início da janela menos o **tempo de preparação** (`config.preparacao_horas`, começa em 5), cadastrado na 206 por quem corrige horário (`coleta.horario`), em horas inteiras ou meias de 1 a 12. Mudar vale na hora para hoje e os dias seguintes; o dia que passou fica com o corte que tinha. Antes da meia-noite, o corte é "do dia anterior". A troca vai para a história dos horários (`acao='preparacao'`). Dono único: `coleta_horario.js`.
+- **Por quê:** o dono (12/12/2026): o corte é *"o tempo de preparação que falamos para o Mercado Livre"*, e *"amanhã podemos mudar para 4"*.
+- **Exceções:** o corte digitado (na 206 ou no upload) é ignorado. Substitui o R-HCO-07 ("corte ausente preserva; janela mudada deixa a conferir").
+- **Teste que trava:** `teste_coleta_sequencia.js`, `teste_horario_coleta.js`.
+- **Status:** construído, falta subir.
+
+### R-SEQ-01 · O upload sempre diz a saída
+- **Regra:** o `POST /api/lote/upload` recusa (400 `saida_obrigatoria`) antes de ler o PDF sem uma das três: a saída de hoje (`saida`), a coleta nova lançada pelo quadro (que vira `saida`), ou `dia_seguinte` (o PDF de vendas do dia seguinte, ainda sem horário no ML). Quem sobe o PDF (nível Operação) **acrescenta** a coleta nova (`POST /api/saidas/coleta-nova`, D5); mudar ou tirar uma que existe continua na 206. A escolha do upload anterior do dia vem marcada (neste computador).
+- **Exceções:** o dia sem saída para escolher (avisaram que o horário mudou e ninguém corrigiu, ou "sem coleta" sem agência) aceita `sem_saida`, como antes (D1 da HORARIOS-DE-COLETA). ⚠️ **"Vendas do dia seguinte" com venda de despacho HOJE no PDF é recusado** (400 `dia_seguinte_com_hoje`, ③ REVISÃO): senão vira o jeito de não escolher a coleta. Escolher a coleta é sempre seguro — ela só marca a venda de hoje.
+- **Teste que trava:** `teste_horario_coleta.js`, `teste_coleta_sequencia.js`.
+- **Status:** construído, falta subir.
+
+### R-SEQ-02 · A 201 em blocos por coleta, a mais cedo primeiro, sem trava entre elas
+- **Regra:** o "Faltam imprimir" da coleta vira um bloco por coleta de hoje (a marca do upload, `lote.horario_id`), na ordem do horário: a da vez roxa e aberta; as de depois recolhidas (a que já passou com venda por imprimir fica aberta, em vermelho); a sem venda marcada, apagada; a entregue verde. Antes, a atrasada; depois, a coleta sem horário marcado; a agência e o "Pra despachar depois" embaixo. Os números de cada bloco saem do `coleta_horario.blocos` (`GET /api/etiqueta/coletas`). **O bipe pega a coleta mais cedo primeiro** (`fila_dia.ORDEM_BIPE`). ⚠️ **A da vez** (③ REVISÃO) é a primeira com o que imprimir e cuja janela ainda não passou; senão, a primeira com o que imprimir; senão, a primeira com caixa ainda na fábrica. A coleta sem venda marcada nunca é a da vez, e a que passou com uma venda presa (sem estoque, bloqueada) não esconde a seguinte. Ainda sobre o bipe: a data manda antes; na mesma data, a coleta de hoje que começa mais cedo, depois a sem horário, e a agência por último. A venda de outra coleta com a da vez aberta **imprime, com aviso** ("ainda faltam N da coleta 07:45").
+- **Por quê:** o dono (D1): passar da 1ª para a 2ª coleta é ordem, não trava — se uma venda da 1ª não tem estoque, a trava pararia a 2ª.
+- **Teste que trava:** `teste_coleta_sequencia.js`, `teste_etiqueta.js`.
+- **Status:** construído, falta subir.
+
+### R-SEQ-03 · A venda do dia seguinte só imprime com o dia de hoje entregue
+- **Regra:** o `POST /api/embalar` recusa (409 `trava_entrega`) a venda com despacho **depois de hoje** enquanto existir, de hoje: (a) caixa impressa hoje, devida até hoje, sem o bipe da Conferência; (b) caixa conferida de uma coleta **cuja janela já terminou**, ainda no carrinho (sem coleta marcada, conta pela última coleta do dia); (c) caixa de agência conferida, passado o despacho, sem a viagem. A conferida de coleta que ainda não passou **não trava** (opção a do dono). A venda de hoje imprime sempre. Ninguém passa por cima (D4). O que solta: fechar a entrega, o "🚚 a coleta não passou" (D6) **marcado hoje depois do fim da janela da coleta da caixa** (ou do despacho, na agência — marcar cedo não desliga a tarde), separar como cancelada, "caixa não encontrada" (que passou a aceitar a impressa hoje e não bipada). Conta a conferida **devida até hoje**: a atrasada conferida hoje e a que ficou de ontem com "a coleta não passou" esperam o caminhão de hoje (③ REVISÃO). A conferida devida antes do deploy (`seq_desde`) só conta se foi devida ou conferida hoje — o passivo antigo não trava. A hora que vale é a em que **cada caixa** foi marcada (marcar outra à tarde não faz valer a marca da manhã). "Caixa não encontrada" aceita também a conferida parada no carrinho, e **tira a caixa do carrinho** (como o "não achei" da recontagem: senão a entrega a levava como se tivesse ido); marcar de novo reabre a pendência já resolvida; a "não encontrada" achada e bipada depois volta às travas (③ REVISÃO, rodada 2). A régua é do `trava_dominio.travaEntrega`.
+- **Por quê:** o dono (D2): *"o caminhão passa e as pessoas não estão dando saída por completo na Conferência, apenas conferindo e deixando lá. Daí já coloca mais PDF para o dia seguinte"*.
+- **Exceções:** a adiantada impressa hoje e não bipada **não** trava a próxima adiantada (senão o lote de adiantadas travaria a cada etiqueta). A conta que falhar não trava (vai ao log).
+- **Teste que trava:** `teste_coleta_sequencia.js`.
+- **Status:** construído, falta subir.
+
+### R-SEQ-04 · A caixa conferida num dia anterior e ainda na fábrica trava a 201 inteira
+- **Regra:** a caixa **conferida num dia anterior**, devida num dia anterior e sem saída entra na trava do dia seguinte (R-TRV-01): nenhuma etiqueta nova sai. A impressa ontem **para hoje** não conta, nem a atrasada conferida **hoje** (essa é da R-SEQ-03). Solta: fechar a entrega; o "a coleta não passou" **do último dia marcado** antes de hoje (marca antiga, com outro dia marcado depois sem a caixa, não solta); "caixa não encontrada" (Supervisor, com motivo; vira pendência na 204) — inclusive a esquecida que o "não achei" da recontagem tirou do carrinho. O quadro vermelho da 201 lista cada uma. Só conta a caixa devida a partir do **dia seguinte ao deploy** (`config.seq_desde`, gravado uma vez), e o `diagnosticar_trava.js` lista todas — dizendo as que ainda não contam — e a trava de entrega (③ REVISÃO).
+- **Por quê:** o dono (D7): é o mesmo problema da R-SEQ-03 visto no dia seguinte.
+- **Teste que trava:** `teste_coleta_sequencia.js`.
+- **Status:** construído, falta subir.
 
 ## A saída do caminhão (coleta)
 

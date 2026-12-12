@@ -1,4 +1,4 @@
-const {VENCE_HOJE,ORDEM_URGENCIA}=require('./fila_dia');
+const {VENCE_HOJE,ORDEM_BIPE}=require('./fila_dia');
 const {ehColeta,COLETA,AGENCIA}=require('./carga');
 const BAIXA=require('./baixa_dominio');
 const QUEM=require('./quem');
@@ -13,6 +13,9 @@ module.exports=function(app,db){
      esta rota que grava nelas, e um banco que subiu sem o exp_route (um
      teste, um script) estouraria na primeira impressao. */
   try{ db.exec('ALTER TABLE lote ADD COLUMN impresso_por_id INTEGER'); }catch(e){}
+  /* a coleta da caixa (HORARIOS-DE-COLETA); o bipe ordena por ela desde a
+     COLETA-EM-SEQUENCIA — o ALTER guardado, como o de cima */
+  try{ db.exec('ALTER TABLE lote ADD COLUMN horario_id INTEGER'); }catch(e){}
   try{ db.exec('ALTER TABLE lote_item ADD COLUMN conferido_por_id INTEGER'); }catch(e){}
   /* A coluna `baixado_em` (e a virada, uma vez so) e do baixa_dominio. O
      exp_route ja chama no boot; chamar aqui tambem e o modulo nao depender da
@@ -22,6 +25,9 @@ module.exports=function(app,db){
   /* A trava da 201 (fase 3) le colunas e a tabela do trava_dominio: o modulo
      garante o schema para subir sozinho, como a baixa. */
   require('./trava_dominio').garantirSchema(db);
+  /* O bipe ordena pela coleta de hoje (COLETA-EM-SEQUENCIA): a tabela dos
+     horários tem de existir mesmo com este módulo subindo sozinho. */
+  require('./coleta_horario').garantirSchema(db);
   const pecasDaCaixa=require('./pecas_caixa')(db);
   app.get('/api/proximo/:sku',(req,res)=>{
     const sku=(req.params.sku||'').trim().toUpperCase();
@@ -73,9 +79,13 @@ module.exports=function(app,db){
        O que impede adiantar o que nao pode e a trava de estoque, que ja existe
        logo abaixo: sem peca na prateleira nada e impresso. E exatamente a regra
        "so se tiver estoque disponivel". */
-    const p=db.prepare(`SELECT id,codigo,cor,buyer,city,nf,packId,venda,envio,despachar_em,modalidade
+    /* A COLETA MAIS CEDO PRIMEIRO (COLETA-EM-SEQUENCIA, R-SEQ-02): dentro da
+       mesma data, a venda da 1ª coleta de hoje vem antes da 2ª, depois a coleta
+       sem horário marcado, e a agência por último. A data continua mandando
+       antes (o atrasado e o sem data na frente; o futuro no fim). */
+    const p=db.prepare(`SELECT id,codigo,cor,buyer,city,nf,packId,venda,envio,despachar_em,modalidade,horario_id
       FROM lote WHERE codigo=? AND estagio='pendente'`+FM+`
-      ORDER BY `+ORDEM_URGENCIA+` LIMIT 1`).get(sku);
+      ORDER BY `+ORDEM_BIPE()+` LIMIT 1`).get(sku);
     /* Quando o filtro nao acha nada, a tela precisa saber se e porque NAO HA
        venda desse SKU ou porque ha, mas na OUTRA lista — sao dois avisos
        diferentes ("nenhuma de coleta; tem 3 na agencia" x "SKU nao esta no
@@ -122,8 +132,26 @@ module.exports=function(app,db){
        mostrasse o saldo deixaria bipar o que o servidor vai recusar. */
     /* A trava vai junto (R-TRV-01): a tela avisa no bipe, antes de oferecer o
        "Imprimir" que o servidor vai recusar. */
-    let trava=null; try{ const t=require('./trava_dominio').travada(db); trava={n:t.n}; }catch(e){}
-    res.json({trava,cadastrado:true,estoque:s.sob_medida?s.estoque:BAIXA.disponivel(db,s.codigo),total,pendentes:pend,futuros:fut,
+    let trava=null; try{ const t=require('./trava_dominio').travada(db); trava={n:t.n, esquecidas:(t.esquecidas||[]).length}; }catch(e){}
+    /* A TRAVA DE ENTREGA vai junto quando a venda é do dia seguinte: a tela diz
+       "Não imprimi" no bipe, sem oferecer o "Imprimir" que o servidor recusa. */
+    let trava_entrega=null;
+    if(p && p.despachar_em && p.despachar_em>hoje){
+      try{ const TD=require('./trava_dominio'), te=TD.travaEntrega(db);
+        if(te.travada) trava_entrega={travada:true, n:te.n, frase:TD.fraseEntrega(te), destinos:te.destinos}; }catch(e){}
+    }
+    /* FORA DA VEZ (R-SEQ-02): a venda é de uma coleta de hoje que não é a da vez,
+       e a da vez ainda tem o que imprimir. Só avisa: imprime igual. */
+    let fora_da_vez=null;
+    if(p && p.horario_id && !(p.despachar_em && p.despachar_em>hoje)){
+      try{ const B=require('./coleta_horario').blocos(db); const v=B.coletas.find(c=>c.da_vez);
+        if(v && v.id!==p.horario_id && v.por_imprimir>0 && B.coletas.some(c=>c.id===p.horario_id))
+          fora_da_vez={coleta:v.inicio+'–'+v.fim, faltam:v.por_imprimir}; }catch(e){}
+    }
+    let coleta_da_venda=null;
+    if(p && p.horario_id){ try{ const h=db.prepare("SELECT inicio,fim,ordem,data FROM saida_horario WHERE id=? AND removido_em IS NULL").get(p.horario_id);
+      if(h && h.data===hoje) coleta_da_venda={ordem:h.ordem, inicio:h.inicio, fim:h.fim}; }catch(e){} }
+    res.json({trava,trava_entrega,fora_da_vez,coleta_da_venda,cadastrado:true,estoque:s.sob_medida?s.estoque:BAIXA.disponivel(db,s.codigo),total,pendentes:pend,futuros:fut,
               pedido:p||null,peca,sob_medida:!!s.sob_medida,adiantado,coleta,
               /* ⚠️ O CRITERIO E PERSIANA, NAO LINHA. Uma caixa com 2 unidades do
                  MESMO SKU tem UMA linha em `lote_item` — com `itens.length>1`
@@ -205,9 +233,20 @@ module.exports=function(app,db){
        (D18), sob medida igual (D19) —, nenhuma etiqueta NOVA sai, para ninguem
        (D11). A reimpressao nao passa por aqui (R-TRV-02). A regua e do
        trava_dominio, dono unico. */
-    const TRV=require('./trava_dominio').travada(db);
-    if(TRV.travada) return res.status(409).json({erro:require('./trava_dominio').frase(TRV.n),
-      motivo:'trava_dia', caixas:TRV.caixas});
+    const TD=require('./trava_dominio');
+    const TRV=TD.travada(db);
+    /* D7 (COLETA-EM-SEQUENCIA): a caixa CONFERIDA num dia anterior que ninguém
+       entregou também trava a 201 inteira. */
+    if(TRV.travada) return res.status(409).json({erro:TD.frase(TRV.n,(TRV.esquecidas||[]).length),
+      motivo:'trava_dia', caixas:TRV.caixas, esquecidas:TRV.esquecidas||[]});
+    /* A TRAVA DE ENTREGA (COLETA-EM-SEQUENCIA, R-SEQ-03): a venda do DIA
+       SEGUINTE só imprime com o dia de hoje entregue. A venda de hoje passa
+       sempre. Ninguém passa por cima (D4). A conta que falhar não trava. */
+    const hojeE=require('./relogio').hoje();
+    if(o.despachar_em && o.despachar_em>hojeE){
+      let TE=null; try{ TE=TD.travaEntrega(db); }catch(e){ console.log('[trava] não consegui conferir a trava de entrega: '+e.message); }
+      if(TE && TE.travada) return res.status(409).json({erro:TD.fraseEntrega(TE), motivo:'trava_entrega', trava_entrega:TE});
+    }
 
     /* ── A CAIXA COM MAIS DE UMA PERSIANA (§5-B) ────────────────────────────
        Uma etiqueta, varias pecas. O que muda aqui e tudo o que depende de

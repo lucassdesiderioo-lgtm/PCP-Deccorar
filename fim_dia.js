@@ -25,8 +25,15 @@ function garantir(db){
     por TEXT DEFAULT '',
     por_id INTEGER,
     ids TEXT DEFAULT '[]',
-    teste INTEGER DEFAULT 0)`);
+    teste INTEGER DEFAULT 0,
+    ids_em TEXT DEFAULT '{}')`);
+  /* COLETA-EM-SEQUENCIA (③ REVISÃO, rodada 2): a hora em que CADA caixa foi
+     marcada. Marcar outra caixa depois atualiza `em`, e sem isto a caixa
+     marcada de manhã passava a valer como marcada à tarde. */
+  try{ const c = db.prepare('PRAGMA table_info(fim_dia)').all().map(x => x.name);
+    if(!c.includes('ids_em')) db.exec("ALTER TABLE fim_dia ADD COLUMN ids_em TEXT DEFAULT '{}'"); }catch(e){}
 }
+const mapa = s => { try{ const v = JSON.parse(s || '{}'); return v && typeof v === 'object' && !Array.isArray(v) ? v : {}; }catch(e){ return {}; } };
 const hoje = db => db.prepare("SELECT date('now','localtime') d").get().d;
 const lista = s => { try{ const v = JSON.parse(s || '[]'); return Array.isArray(v) ? v.map(Number).filter(Number.isFinite) : []; }catch(e){ return []; } };
 function emTeste(db){
@@ -42,13 +49,16 @@ function registrar(db, ids, quem){
   const qid = quem && quem.id != null ? +quem.id : null;
   const limpos = [...new Set((ids || []).map(Number).filter(Number.isFinite))];
   const ja = db.prepare('SELECT * FROM fim_dia WHERE dia=? AND COALESCE(teste,0)=? ORDER BY id DESC').get(dia, t);
+  const agora = require('./relogio').agora();
   if(ja){
     const juntos = [...new Set(lista(ja.ids).concat(limpos))];
-    db.prepare("UPDATE fim_dia SET ids=?, por=?, por_id=?, em=datetime('now','localtime') WHERE id=?")
-      .run(JSON.stringify(juntos), nome, qid, ja.id);
+    const em = mapa(ja.ids_em); limpos.forEach(i => { em[i] = agora; });
+    db.prepare("UPDATE fim_dia SET ids=?, por=?, por_id=?, em=datetime('now','localtime'), ids_em=? WHERE id=?")
+      .run(JSON.stringify(juntos), nome, qid, JSON.stringify(em), ja.id);
   } else {
-    db.prepare('INSERT INTO fim_dia (dia, por, por_id, ids, teste) VALUES (?,?,?,?,?)')
-      .run(dia, nome, qid, JSON.stringify(limpos), t);
+    const em = {}; limpos.forEach(i => { em[i] = agora; });
+    db.prepare('INSERT INTO fim_dia (dia, por, por_id, ids, teste, ids_em) VALUES (?,?,?,?,?,?)')
+      .run(dia, nome, qid, JSON.stringify(limpos), t, JSON.stringify(em));
   }
   return doDia(db);
 }

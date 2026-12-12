@@ -315,7 +315,7 @@ function estiloDasPermissoes(d){
         var resto=' · '+plural(p.por_imprimir,'por imprimir','por imprimir')+' · '+plural(p.por_conferir,'por conferir','por conferir')+semTxt;
         if(p.estado==='janela'){ t='🚚 Coleta '+jan+' — o caminhão pode estar na porta'+resto; cor='#b42318'; txt='#fff'; }
         else {
-          t='🚚 Próxima coleta '+jan+' — faltam '+hm(p.minutos)+resto+(p.corte?' · corte '+p.corte+(p.corte_conferir?' (a conferir)':(d.agora&&p.corte<=d.agora?' (passou)':'')):'');
+          t='🚚 Próxima coleta '+jan+' — faltam '+hm(p.minutos)+resto+(p.corte?' · corte '+p.corte+(p.corte_conferir?' (a conferir)':((p.corte_vespera||(d.agora&&p.corte<=d.agora))?' (passou)':'')):'');
           if(falta && p.minutos<60){ cor='#b42318'; txt='#fff'; }
           else if(falta && p.minutos<120){ cor='#c98a00'; txt='#1a1300'; }
         }

@@ -129,7 +129,7 @@ async function main(){
   const base='http://127.0.0.1:'+srv.address().port;
   async function subir(buf){
     const r=await fetch(base+'/api/lote/upload',{method:'POST',headers:{'Content-Type':'application/json'},
-      body:JSON.stringify({pdf:'data:application/pdf;base64,'+buf.toString('base64')})});
+      body:JSON.stringify({pdf:'data:application/pdf;base64,'+buf.toString('base64'), dia_seguinte:true})});
     return {status:r.status, body:await r.json()};
   }
   const vol=w=>db.prepare('SELECT * FROM lote WHERE '+w+' ORDER BY id DESC').get();

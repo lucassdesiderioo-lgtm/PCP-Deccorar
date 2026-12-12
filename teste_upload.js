@@ -80,7 +80,7 @@ async function main(){
   async function subir(volumes, pdf){
     proximos = volumes;
     const r = await fetch(base + '/api/lote/upload', { method:'POST', headers:{'Content-Type':'application/json'},
-      body: JSON.stringify({ pdf: pdf===undefined ? 'data:application/pdf;base64,' + Buffer.from('%PDF-teste').toString('base64') : pdf }) });
+      body: JSON.stringify({ pdf: pdf===undefined ? 'data:application/pdf;base64,' + Buffer.from('%PDF-teste').toString('base64') : pdf, dia_seguinte:true }) });
     return { status:r.status, body: await r.json() };
   }
   try{
