@@ -1,7 +1,9 @@
 # HTTPS — `https://pcp.sistemadeccorar.com.br` (fase 5-B da spec `ACESSOS-UNIFICADOS`)
 
-> ✅ **ETAPA 1 NO AR DESDE 12/12/2026** (o comando que rodou é o do passo 2,
-> abaixo). Falta trocar os aparelhos e rodar a etapa 2.
+> ✅ **AS DUAS ETAPAS ESTÃO NO AR DESDE 12/12/2026.** A etapa 1 rodou com o
+> comando do passo 2, abaixo. A etapa 2 fechou a 3010 para a internet: o `ufw`
+> ficou com uma regra só na porta, `ALLOW IN 172.19.0.0/16`. Os comandos de
+> desfazer continuam valendo.
 >
 > **26/10/2026.** Passo a passo do servidor. Rode **um comando por vez** e confira
 > o resultado antes do próximo. Nada aqui mexe no Traefik nem no n8n.
@@ -109,11 +111,17 @@ pelo https. As conexões que o `pcp-https` abre têm que vir de `172.19.…`; se
 vierem de outra faixa, a regra abaixo está errada e não se fecha nada:
 
 ```bash
-ss -tn state established '( sport = :3010 )' | awk 'NR>1{print $4}' | cut -d: -f1 | sort | uniq -c
+for i in $(seq 60); do ss -tn state established '( sport = :3010 )' | awk 'NR>1{print $4}'; sleep 5; done | sed -E 's/^\[(::ffff:)?//; s/\]?:[0-9]+$//' | sort | uniq -c
 ```
 
+Ele olha por 5 minutos. O PCP escuta em IPv4 e IPv6, e o endereço chega como
+`[::ffff:172.19.0.11]:porta`: cortar pelos `:` (a primeira versão deste passo)
+parte o endereço no meio e imprime só `[`.
+
 Aparecerem também IPs de fora é normal enquanto houver aparelho no endereço
-velho — é exatamente quem ainda falta trocar.
+velho — é exatamente quem ainda falta trocar. ⚠️ **O IP gravado nos logins não
+diz qual aparelho é**: o PCP grava o `X-Forwarded-For`, e quem entra pelo https
+aparece com o mesmo IP da fábrica que quem entra pela 3010.
 
 ```bash
 ufw allow from 172.19.0.0/16 to any port 3010 proto tcp
@@ -121,7 +129,16 @@ ufw delete allow 3010/tcp
 ```
 
 A primeira linha deixa o serviço `pcp-https` continuar chegando ao PCP; a
-segunda tira a porta da internet. Confira de novo o passo 3.
+segunda tira a porta da internet — as **duas** regras, a de IPv4 e a de IPv6.
+Confira:
+
+```bash
+ufw status numbered | grep 3010
+```
+
+Tem que sobrar **uma linha só**, `3010/tcp ALLOW IN 172.19.0.0/16`. Depois,
+confira de novo o passo 3 e abra `http://187.77.62.147:3010/login` num celular
+só com dados móveis: tem que **não abrir**.
 
 **Desfazer a etapa 2:** `ufw allow 3010/tcp`
 

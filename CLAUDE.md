@@ -3975,13 +3975,26 @@ Fase 5-B da spec `ACESSOS-UNIFICADOS` (dívida 2). Endereço novo:
 > vira https (301), e um nome que não é o do PCP leva 404. O n8n, o Portainer, o
 > Postgres e o Traefik continuaram `1/1`.
 >
-> ⚠️ **AINDA NÃO FEITO, E NÃO PROVADO:**
-> - o login pelo navegador no endereço novo, com o cookie saindo `Secure`;
-> - os tablets e computadores trocados para o endereço novo;
-> - a **etapa 2**, que fecha a porta 3010 para a internet.
+> ✅ **A ETAPA 2 ESTÁ NO AR DESDE 12/12/2026: A PORTA 3010 FECHOU PARA A
+> INTERNET.** O dono trocou os tablets para o endereço novo, e o `ufw` ficou com
+> uma regra só na 3010, `ALLOW IN 172.19.0.0/16` (o `pcp-https`); as duas regras
+> abertas, a de IPv4 e a de IPv6, saíram. Depois disso o teste de segurança passou
+> de novo pelo endereço novo (telas 302, API 401, `/login` 200), e o endereço
+> velho, aberto num celular só com dados móveis, **não abriu**. Desfazer:
+> `ufw allow 3010/tcp`.
 >
-> Enquanto a etapa 2 não roda, o PIN ainda pode viajar aberto por quem usa o
-> endereço velho. Prova que não foi feita se escreve como não feita.
+> ⚠️ **UM APARELHO DA FÁBRICA AINDA ESTAVA NO ENDEREÇO VELHO NA HORA DE FECHAR**:
+> a observação de 5 minutos achou conexões direto na 3010 vindas do IP da
+> internet da fábrica, e o dono decidiu fechar assim mesmo. Esse aparelho passa a
+> dar "não foi possível conectar" e se resolve abrindo nele
+> `https://pcp.sistemadeccorar.com.br`. ⚠️ **O IP da tabela `sessao` não serve
+> para achar quem está no endereço velho**: o `auth.js` grava o
+> `X-Forwarded-For`, então quem entra pelo https aparece com o mesmo IP da
+> fábrica que quem entra pela 3010.
+>
+> ⚠️ **AINDA NÃO PROVADO:** o login pelo navegador no endereço novo com o cookie
+> saindo `Secure`, e qual era o aparelho que ficou no endereço velho. Prova que não
+> foi feita se escreve como não feita.
 
 ### ⚠️ ARMADILHA #28 — a tela de Acessos era o caminho mais curto para o acesso total
 
@@ -4839,7 +4852,7 @@ Ordenadas por risco. Não são bugs desconhecidos — são decisões adiadas.
 | 1b | ~~`fila` não tem `CREATE TABLE` em lugar nenhum~~ **RESOLVIDO em 14/08/2026** — criada em `db.js` | — |
 | 1d | ~~`revisao.modo` e `producao.origem`/`urgente` sem migração~~ **RESOLVIDO em 14/08/2026** — auditoria completa, ver §17 | — |
 | 1c | ~~**Embalagem em teste consome linha real da `fila`**~~ **RESOLVIDO em 17/09/2026** — a fila é filtrada pelo mesmo `teste` do momento: em modo teste consome linha de teste, fora dele consome linha real (§4, armadilha #26) | — |
-| 2 | **Sem HTTPS.** PINs trafegam em texto aberto. O PIN passou a ter 6 dígitos em 21/10/2026 (fase 5-A da `ACESSOS-UNIFICADOS`). **Em código desde 26/10/2026 (fase 5-B), e a etapa 1 no ar desde 12/12/2026:** `https://pcp.sistemadeccorar.com.br` pelo Traefik que já existe, com certificado do Let's Encrypt, e o cookie `Secure` por https (§10, `docs/HTTPS.md`). **Só se risca quando a porta 3010 fechar** (etapa 2): enquanto ela estiver aberta, o PIN ainda pode viajar aberto por quem usa o endereço velho | Alto se exposto à internet |
+| 2 | ~~**Sem HTTPS.** PINs trafegam em texto aberto~~ **RESOLVIDO em 12/12/2026** — `https://pcp.sistemadeccorar.com.br` pelo Traefik que já existe, com certificado do Let's Encrypt e o cookie `Secure` por https (etapa 1), e a porta 3010 fechada para a internet, aberta só para o `pcp-https` (etapa 2) (§10, `docs/HTTPS.md`). **Fica para depois:** HSTS, depois de uma semana estável | — |
 | 3 | **Revisão perdida em falha de conexão** — sem fila local de reenvio | Médio — buraco silencioso no relatório |
 | 4 | ~~`POST /api/producao` (manual) não aceita `data`, `origem` nem `urgente`~~ **DEIXOU DE EXISTIR em 05/11/2026** — a rota saiu com a lista de lançar à mão (spec `PRODUCAO-SO-DO-PDF`) | — |
 | 5 | Upload não permite escolher a data das vendas | Médio — vendas de amanhã entram como hoje |
