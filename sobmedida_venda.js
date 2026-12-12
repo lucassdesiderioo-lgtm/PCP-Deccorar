@@ -51,7 +51,7 @@ const ligar = fn => { porta = (typeof fn === 'function') ? fn : null; };
 const ligada = () => !!porta;
 
 /* A volta: o pedido ligado ao volume, ou o motivo de nao haver. Nunca estoura. */
-function pedidoDoVolume(lote){
+function pedidoDoVolume(lote, db){
   if(!lote) return null;
   if(!porta) return { situacao:'sem_consulta' };
   /* A etiqueta so com "Envio:" (R-PDF-11) nao tem venda nem pack: nao ha o que
@@ -60,7 +60,12 @@ function pedidoDoVolume(lote){
   if(!ns.length) return { situacao:'sem_numero' };
   try{
     const p = porta(ns);
-    return p ? Object.assign({ situacao:'ligado' }, p) : { situacao:'sem_pedido' };
+    if(!p) return { situacao:'sem_pedido' };
+    /* quantas persianas sob medida a CAIXA tem, para a 201 dizer quando o pedido
+       tem outro numero (③ REVISAO) */
+    let caixa = null;
+    if(db) try{ const c = consultar(db, ns[0]); caixa = c ? c.persianas : null; }catch(e){ caixa = null; }
+    return Object.assign({ situacao:'ligado', persianas_caixa:caixa }, p);
   }catch(e){
     console.error('[sobmedida] a porta do pedido da venda do ML falhou:', e && e.message);
     return { situacao:'sem_consulta' };

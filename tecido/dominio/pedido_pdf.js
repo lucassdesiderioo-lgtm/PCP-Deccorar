@@ -64,6 +64,7 @@ function gerar(pedido){
     linha(pedido.revenda.nome_fantasia,{tam:11,fonte:forte});
     // O cliente final, opcional (secao 8.2 da spec SOBMEDIDA-CADASTRO-DE-PRODUTO).
     if(pedido.cliente_final) linha('Cliente final: '+pedido.cliente_final,{fonte:forte});
+    if(pedido.ml&&pedido.ml.venda) linha('Venda do Mercado Livre: '+pedido.ml.venda,{fonte:forte});
     linha('Vendedor: '+(pedido.revenda.vendedor_nome||'— sem vendedor —')+
           '   ·   Enviado em '+(pedido.enviado_em||'—')+
           '   ·   '+(pedido.entrega==='retira'?'Retira na fabrica':'Entrega'),{cor:cinza});

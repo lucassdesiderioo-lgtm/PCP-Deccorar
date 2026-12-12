@@ -76,6 +76,9 @@ console.error = log;
 ok('a porta que estoura não derruba a 201: "sem_consulta"', r && r.situacao === 'sem_consulta');
 SV.ligar(null);
 
+SV.ligar(() => ({ id:3, numero:5021, persianas:3, prontas:3 }));
+r = SV.pedidoDoVolume({ venda:'2000012345678901', packId:null }, db);
+ok('③ a volta diz quantas persianas a CAIXA tem, para a 201 comparar', r && r.persianas_caixa === 1 && r.persianas === 3, JSON.stringify(r));
 SV.ligar(() => ({ id:1 }));
 r = SV.pedidoDoVolume({ venda:null, packId:null });
 ok('③ a etiqueta só com "Envio:" (sem venda nem pack) diz "sem_numero", e não "sem_pedido"', r && r.situacao === 'sem_numero', JSON.stringify(r));
@@ -86,7 +89,7 @@ const server = fs.readFileSync('server.js', 'utf8');
 ok('o server.js liga a ida (vendasMl) no montar do sob medida', /vendasMl:\s*n\s*=>\s*require\('\.\/sobmedida_venda'\)\.consultar\(db,\s*n\)/.test(server));
 ok('o server.js liga a volta (pedidoDaVendaMl)', /require\('\.\/sobmedida_venda'\)\.ligar\(sm && sm\.pedidoDaVendaMl\)/.test(server));
 const etq = fs.readFileSync('etq_route.js', 'utf8');
-ok('a 201 manda pedido_sm só para sob medida', /pedido_sm:\(s\.sob_medida&&p\)\?require\('\.\/sobmedida_venda'\)\.pedidoDoVolume\(p\):null/.test(etq));
+ok('a 201 manda pedido_sm só para sob medida', /pedido_sm:\(s\.sob_medida&&p\)\?require\('\.\/sobmedida_venda'\)\.pedidoDoVolume\(p,db\):null/.test(etq));
 const tela = fs.readFileSync('public/embalagem.html', 'utf8');
 ok('a tela desenha o pedido ligado', /col \+= pedidoSmTxt\(r\.pedido_sm\)/.test(tela) && /function pedidoSmTxt\(/.test(tela));
 ok('⚠️ e não trava: a fase 1 não esconde nem desliga o botão de imprimir', !/pedido_sm[^\n]*(disabled|return;)/.test(tela));

@@ -155,7 +155,7 @@ module.exports=function(app,db){
               pedido:p||null,peca,sob_medida:!!s.sob_medida,adiantado,coleta,
               /* SOBMEDIDA-VENDA-ML fase 1: o pedido do sob medida ligado a esta
                  venda (ou o motivo de nao haver). So mostra; nao trava. */
-              pedido_sm:(s.sob_medida&&p)?require('./sobmedida_venda').pedidoDoVolume(p):null,
+              pedido_sm:(s.sob_medida&&p)?require('./sobmedida_venda').pedidoDoVolume(p,db):null,
               /* ⚠️ O CRITERIO E PERSIANA, NAO LINHA. Uma caixa com 2 unidades do
                  MESMO SKU tem UMA linha em `lote_item` — com `itens.length>1`
                  ela devolvia lista vazia, a tela seguia o fluxo normal, imprimia

@@ -56,13 +56,13 @@ function vendaMl(valor,revenda,proprio){
   const t=valor==null?'':String(valor).replace(/\s+/g,'');
   if(!t) return null;
   exigir(revenda&&revenda.canal==='mercado_livre','venda_ml_fora_do_canal',
-    'A "Venda do ML" so existe no pedido de uma revenda do canal Mercado Livre.');
+    'A "Venda do ML" só existe no pedido de uma revenda do canal Mercado Livre.');
   exigir(/^\d{6,20}$/.test(t),'venda_ml_invalida',
-    'A venda do ML e o numero da venda (ou do pack), so com numeros — veio "'+String(valor).trim()+'".');
+    'A venda do ML é o número da venda (ou do pack), só com números — veio "'+String(valor).trim()+'".');
   const outro=d.porVendaMl(t,proprio);
   exigir(!outro,'venda_ml_repetida',
-    'A venda '+t+' ja esta no pedido '+(outro&&(outro.numero||('rascunho #'+outro.id)))+
-    '. Uma venda do ML vai em um pedido so; cancele o outro antes.');
+    'A venda '+t+' já está no pedido '+(outro&&(outro.numero||('rascunho #'+outro.id)))+
+    '. Uma venda do ML vai em um pedido só; cancele o outro antes.');
   /* ⚠️ A VENDA E O PACK DA MESMA CAIXA SAO A MESMA CAIXA (③ REVISAO): com o PDF
      ja chegado, os outros numeros dela (a venda e o pack) tambem nao podem
      estar noutro pedido — senao a caixa ficaria ligada a meio pacote. */
@@ -71,8 +71,8 @@ function vendaMl(valor,revenda,proprio){
     if(!n||n===t) continue;
     const o=d.porVendaMl(n,proprio);
     exigir(!o,'venda_ml_repetida',
-      'A venda '+t+' e do mesmo pacote ('+n+') que ja esta no pedido '+(o&&(o.numero||('rascunho #'+o.id)))+
-      '. Lance o pacote num pedido so, com todas as persianas dele.');
+      'A venda '+t+' é do mesmo pacote ('+n+') que já está no pedido '+(o&&(o.numero||('rascunho #'+o.id)))+
+      '. Lance o pacote num pedido só, com todas as persianas dele.');
   }
   return t;
 }
@@ -352,7 +352,7 @@ function enviar(id,usuario,quando){
   const rev=dRevenda.porId(p.revenda_id);
   const ml=rev&&rev.canal==='mercado_livre';
   exigir(!ml||p.ml_venda,'venda_ml_obrigatoria',
-    'Diga o numero da venda do Mercado Livre (ou do pack) antes de enviar — e ele que liga a peca a etiqueta de venda.');
+    'Diga o número da venda do Mercado Livre (ou do pack) antes de enviar — é ele que liga a peça à etiqueta de venda.');
   const numero=p.numero||proximoNumero();
 
   // 1. calcula tudo ANTES de gravar qualquer coisa: recusa nao deixa meio
@@ -410,7 +410,7 @@ function enviar(id,usuario,quando){
       prazo_prometido:pr.entrega, prazo_atual:pr.entrega,
       sem_tecido:semTecido});
     d.criarMarco({pedido_id:p.id, marco:'enviado',
-      detalhe:'pedido '+numero+' · '+(ml?'sem preco (Mercado Livre)':u.emReais(total))+' · pronto '+pr.entrega_extenso,
+      detalhe:'pedido '+numero+' · '+(ml?'sem preço (Mercado Livre)':u.emReais(total))+' · pronto '+pr.entrega_extenso,
       usuario_nome:nome(usuario)});
     return porId(p.id);
   })();
@@ -732,7 +732,8 @@ function listar(filtro){
     prazo_prometido:p.prazo_prometido, prazo_atual:p.prazo_atual,
     prazo_extenso:p.prazo_atual?prazo.porExtenso(p.prazo_atual):null,
     dias_uteis_restantes:p.prazo_atual?prazo.diasUteis(dia.hoje(),p.prazo_atual):null,
-    sem_tecido:p.sem_tecido, criado_em:p.criado_em
+    sem_tecido:p.sem_tecido, criado_em:p.criado_em,
+    canal:p.revenda_canal||'revenda'
   }));
 }
 

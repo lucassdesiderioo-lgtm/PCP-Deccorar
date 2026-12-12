@@ -118,7 +118,7 @@ function camposComuns(dados){
   if(dados.canal!==undefined){
     const c=String(dados.canal==null?'':dados.canal).trim();
     exigir(CANAIS.includes(c),'canal_invalido',
-      'O canal e "revenda" ou "mercado_livre".');
+      'O canal é "revenda" ou "mercado_livre".');
     fora.canal=c;
   }
   return fora;
@@ -175,10 +175,10 @@ function editar(id,dados,usuario){
      numa revenda que cobra boleto (ou o contrario), sem nada dizendo. */
   if(campos.canal!==undefined&&campos.canal!==r.canal)
     exigir(!d.temPedido(id),'canal_com_pedido',
-      'O canal desta revenda nao se troca: ela ja tem pedido enviado. Cadastre outra revenda.');
+      'O canal desta revenda não se troca: ela já tem pedido enviado (ou um rascunho com a venda do ML). Cadastre outra revenda.');
   if(campos.canal==='mercado_livre'||(campos.canal===undefined&&ehMl(r)))
     exigir(r.valor_limite_credito_centavos==null,'canal_sem_credito',
-      'Tire o limite de credito antes: a revenda do Mercado Livre nao tem credito, a venda ja esta paga no ML.');
+      'Tire o limite de crédito antes: a revenda do Mercado Livre não tem crédito, a venda já está paga no ML.');
   return d.atualizar(id,campos);
 }
 
@@ -228,7 +228,7 @@ function definirLimite(id,valor,usuario){
   const r=d.porId(id);
   exigir(r,'revenda_inexistente','Revenda nao encontrada.');
   exigir(!ehMl(r)||valor===null||valor===undefined||String(valor).trim()==='','canal_sem_credito',
-    'A revenda do Mercado Livre nao tem limite de credito: a venda ja esta paga no ML.');
+    'A revenda do Mercado Livre não tem limite de crédito: a venda já está paga no ML.');
   let novo=null;
   if(!(valor===null||valor===undefined||String(valor).trim()==='')){
     const n=Number(String(valor).trim().replace(',','.'));

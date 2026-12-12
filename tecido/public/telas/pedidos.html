@@ -116,7 +116,7 @@ function tabela(linhas, aoClicar){
       if(d) prazo.appendChild(el('div',{},[d]));
     }else prazo.appendChild(el('span',{},['—']));
     tr.appendChild(prazo);
-    tr.appendChild(el('td',{class:'n'},[reais(p.valor_total)]));
+    tr.appendChild(el('td',{class:'n'},[p.canal==='mercado_livre'?'sem preço':reais(p.valor_total)]));
     if(p.sem_tecido) tr.appendChild(el('td',{},['sem tecido']));
     if(aoClicar) tr.onclick=()=>aoClicar(p.id);
     corpo.appendChild(tr);
@@ -297,6 +297,7 @@ function desenharAberto(){
   }
 }
 
+let vendaDigitada=null;
 const SITUACAO_ML={
   sem_venda:['falta','Diga o número da venda do Mercado Livre — sem ele o pedido não envia.'],
   sem_consulta:['nota','Não deu para conferir a venda no PDF agora.'],
@@ -309,13 +310,14 @@ function vendaMl(p){
   const box=el('div',{});
   const m=p.ml||{};
   if(!p.congelado&&p.marco!=='cancelado'&&posso('pedido.lancar')){
-    const i=el('input',{type:'text',value:m.venda||'',inputmode:'numeric',autocomplete:'off',
+    const i=el('input',{type:'text',value:(vendaDigitada&&vendaDigitada.id===p.id)?vendaDigitada.v:(m.venda||''),inputmode:'numeric',autocomplete:'off',
       'aria-label':'Venda do Mercado Livre',placeholder:'número da venda ou do pack'});
     const ok=el('button',{class:'bt',type:'button'},['Salvar']);
     ok.onclick=async()=>{
       try{ await api('/api/pedidos/'+p.id,{metodo:'PUT',silencioso:true,corpo:{ml_venda:i.value}});
-        erro=null; abrir(p.id); }
-      catch(x){ erro=x.message; desenharAberto(); }
+        erro=null; vendaDigitada=null; abrir(p.id); }
+      /* a recusa não apaga o digitado (§7-B, #33): ele fica no campo, corrigível */
+      catch(x){ erro=x.message; vendaDigitada={id:p.id, v:i.value}; desenharAberto(); }
     };
     box.appendChild(el('div',{class:'campos'},[
       el('div',{class:'campo cresce'},[el('label',{},['Venda do Mercado Livre']),i]),
@@ -570,7 +572,7 @@ function acoes(p){
         await carregar(); abrir(p.id);
       });
     else
-      bt('Enviar (congela preço e prazo)','primario',async()=>{
+      bt(p.sem_preco_canal?'Enviar (congela o prazo)':'Enviar (congela preço e prazo)','primario',async()=>{
         try{
           await api('/api/pedidos/'+p.id+'/enviar',{metodo:'POST',silencioso:true});
           erro=null; await carregar(); abrir(p.id);

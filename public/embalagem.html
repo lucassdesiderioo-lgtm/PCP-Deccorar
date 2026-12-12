@@ -494,9 +494,14 @@ function pedidoSmTxt(ps){
   var caixa=function(cor,borda,txt,sub){ return '<div style="background:'+cor+';border:2px solid '+borda+';border-radius:8px;padding:8px 10px;margin-bottom:8px;font-weight:700;color:#1c2b20">'+txt
     +(sub?'<div style="font-weight:400;font-size:13px;margin-top:2px">'+sub+'</div>':'')+'</div>'; };
   if(ps.situacao==='ligado'){
-    var n=ps.persianas||0, pr=ps.prontas||0;
-    return caixa('#e6f4ea','#9fd0ad','Pedido nº '+esc(ps.numero||('rascunho #'+ps.id))+' no sob medida · '+n+(n===1?' persiana':' persianas')+' · '+pr+(pr===1?' pronta':' prontas'),
-      pr<n?'Ainda há persiana deste pedido que não terminou a embalagem.':'');
+    var n=ps.persianas||0, pr=ps.prontas||0, cx=ps.persianas_caixa;
+    var difere=(cx!=null&&cx!==n), falta=pr<n;
+    var sub=[];
+    if(difere) sub.push('A caixa tem '+cx+(cx===1?' persiana':' persianas')+' sob medida, e o pedido '+n+'. Confira com o escritório.');
+    if(falta) sub.push('Ainda há persiana deste pedido que não terminou a embalagem.');
+    return caixa(difere||falta?'#fbf1db':'#e6f4ea', difere||falta?'#e7cb8c':'#9fd0ad',
+      (difere||falta?'⚠ ':'')+'Pedido nº '+esc(ps.numero)+' no sob medida · '+n+(n===1?' persiana':' persianas')+' · '+pr+(pr===1?' pronta':' prontas'),
+      sub.join(' '));
   }
   if(ps.situacao==='sem_pedido') return caixa('#fbf1db','#e7cb8c','⚠ Sem pedido no sob medida',
     'Esta venda não foi lançada como pedido no sob medida. Peça ao escritório para lançar, com o número da venda.');
