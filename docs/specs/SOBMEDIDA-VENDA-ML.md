@@ -1,4 +1,5 @@
-> **STATUS · 12/12/2026 — APROVADA PELO DONO · FASE 1 CONSTRUÍDA, FALTA SUBIR** ·
+> **STATUS · 12/12/2026 — FASE 1 NO AR** (PR #388; o dono fez o backup, o deploy e o teste de segurança, e a migração 43 rodou). Falta a prova com dado real: a revenda "Mercado Livre" criada na 610 com o canal, o primeiro pedido do ML com a venda e a 201 mostrando o pedido ligado ·
+> **STATUS · 12/12/2026 — APROVADA PELO DONO · FASE 1 CONSTRUÍDA** ·
 > o canal da revenda, a venda do ML no pedido (uma por pedido de pé), o envio sem
 > preço, a conferência com o PDF que só avisa, o comprador no cliente final, a
 > venda na etiqueta de produção, a 201 mostrando o pedido ligado e o quadro

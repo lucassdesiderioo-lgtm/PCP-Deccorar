@@ -22,3 +22,4 @@ parametros:
 ## Mudanças
 - 21/11/2026 — ficha criada em rascunho
 - 12/12/2026 — A soma da coluna não conta os pedidos do Mercado Livre, que não têm preço, e diz quantos ficaram de fora.
+- 12/12/2026 — no ar: a venda do Mercado Livre ligada ao pedido do sob medida (fase 1) passou a valer na fábrica
