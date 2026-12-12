@@ -1,5 +1,8 @@
 # HTTPS — `https://pcp.sistemadeccorar.com.br` (fase 5-B da spec `ACESSOS-UNIFICADOS`)
 
+> ✅ **ETAPA 1 NO AR DESDE 12/12/2026** (o comando que rodou é o do passo 2,
+> abaixo). Falta trocar os aparelhos e rodar a etapa 2.
+>
 > **26/10/2026.** Passo a passo do servidor. Rode **um comando por vez** e confira
 > o resultado antes do próximo. Nada aqui mexe no Traefik nem no n8n.
 
@@ -50,10 +53,11 @@ for s in $(docker service ls -q); do docker service inspect $s --format '{{.Spec
 docker service create --name pcp-https --network public \
   --label traefik.enable=true \
   --label traefik.swarm.network=public \
-  --label 'traefik.http.routers.pcp-deccorar.rule=Host(`pcp.sistemadeccorar.com.br`)' \
-  --label traefik.http.routers.pcp-deccorar.entrypoints=websecure \
-  --label traefik.http.routers.pcp-deccorar.tls.certresolver=letsencryptresolver \
-  --label traefik.http.services.pcp-deccorar.loadbalancer.server.port=3010 \
+  --label 'traefik.http.routers.pcp_deccorar.rule=Host(`pcp.sistemadeccorar.com.br`)' \
+  --label traefik.http.routers.pcp_deccorar.entrypoints=websecure \
+  --label traefik.http.routers.pcp_deccorar.service=pcp_deccorar \
+  --label traefik.http.routers.pcp_deccorar.tls.certresolver=letsencryptresolver \
+  --label traefik.http.services.pcp_deccorar.loadbalancer.server.port=3010 \
   alpine/socat tcp-listen:3010,fork,reuseaddr tcp:172.19.0.1:3010
 ```
 

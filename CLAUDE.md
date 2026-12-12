@@ -3968,6 +3968,21 @@ Fase 5-B da spec `ACESSOS-UNIFICADOS` (dívida 2). Endereço novo:
 > senão o próprio `pcp-https` deixa de chegar ao PCP. **HSTS fica para depois**:
 > uma vez mandado, o navegador guarda.
 
+> ✅ **A ETAPA 1 ESTÁ NO AR DESDE 12/12/2026**: o dono criou o serviço
+> `pcp-https` comando a comando. O certificado é do Let's Encrypt para
+> `pcp.sistemadeccorar.com.br` e o Traefik o renova sozinho. O teste de segurança
+> da §10 passou **pelo endereço novo**: telas 302, API 401, `/login` 200. O http
+> vira https (301), e um nome que não é o do PCP leva 404. O n8n, o Portainer, o
+> Postgres e o Traefik continuaram `1/1`.
+>
+> ⚠️ **AINDA NÃO FEITO, E NÃO PROVADO:**
+> - o login pelo navegador no endereço novo, com o cookie saindo `Secure`;
+> - os tablets e computadores trocados para o endereço novo;
+> - a **etapa 2**, que fecha a porta 3010 para a internet.
+>
+> Enquanto a etapa 2 não roda, o PIN ainda pode viajar aberto por quem usa o
+> endereço velho. Prova que não foi feita se escreve como não feita.
+
 ### ⚠️ ARMADILHA #28 — a tela de Acessos era o caminho mais curto para o acesso total
 
 Fechado em 17/09/2026 (era a dívida 17 do §14). Quatro portas, todas na tela
@@ -4824,7 +4839,7 @@ Ordenadas por risco. Não são bugs desconhecidos — são decisões adiadas.
 | 1b | ~~`fila` não tem `CREATE TABLE` em lugar nenhum~~ **RESOLVIDO em 14/08/2026** — criada em `db.js` | — |
 | 1d | ~~`revisao.modo` e `producao.origem`/`urgente` sem migração~~ **RESOLVIDO em 14/08/2026** — auditoria completa, ver §17 | — |
 | 1c | ~~**Embalagem em teste consome linha real da `fila`**~~ **RESOLVIDO em 17/09/2026** — a fila é filtrada pelo mesmo `teste` do momento: em modo teste consome linha de teste, fora dele consome linha real (§4, armadilha #26) | — |
-| 2 | **Sem HTTPS.** PINs trafegam em texto aberto. O PIN passou a ter 6 dígitos em 21/10/2026 (fase 5-A da `ACESSOS-UNIFICADOS`). **Em código desde 26/10/2026 (fase 5-B):** `https://pcp.sistemadeccorar.com.br` pelo Traefik que já existe, cookie `Secure` por https (§10, `docs/HTTPS.md`). **Só se risca quando a porta 3010 fechar** (etapa 2): enquanto ela estiver aberta, o PIN ainda pode viajar aberto por quem usa o endereço velho | Alto se exposto à internet |
+| 2 | **Sem HTTPS.** PINs trafegam em texto aberto. O PIN passou a ter 6 dígitos em 21/10/2026 (fase 5-A da `ACESSOS-UNIFICADOS`). **Em código desde 26/10/2026 (fase 5-B), e a etapa 1 no ar desde 12/12/2026:** `https://pcp.sistemadeccorar.com.br` pelo Traefik que já existe, com certificado do Let's Encrypt, e o cookie `Secure` por https (§10, `docs/HTTPS.md`). **Só se risca quando a porta 3010 fechar** (etapa 2): enquanto ela estiver aberta, o PIN ainda pode viajar aberto por quem usa o endereço velho | Alto se exposto à internet |
 | 3 | **Revisão perdida em falha de conexão** — sem fila local de reenvio | Médio — buraco silencioso no relatório |
 | 4 | ~~`POST /api/producao` (manual) não aceita `data`, `origem` nem `urgente`~~ **DEIXOU DE EXISTIR em 05/11/2026** — a rota saiu com a lista de lançar à mão (spec `PRODUCAO-SO-DO-PDF`) | — |
 | 5 | Upload não permite escolher a data das vendas | Médio — vendas de amanhã entram como hoje |
