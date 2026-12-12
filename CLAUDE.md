@@ -4861,7 +4861,7 @@ Ordenadas por risco. Não são bugs desconhecidos — são decisões adiadas.
 | 2 | ~~**Sem HTTPS.** PINs trafegam em texto aberto~~ **RESOLVIDO em 12/12/2026** — `https://pcp.sistemadeccorar.com.br` pelo Traefik que já existe, com certificado do Let's Encrypt e o cookie `Secure` por https (etapa 1), e a porta 3010 fechada para a internet, aberta só para o `pcp-https` (etapa 2) (§10, `docs/HTTPS.md`). **Fica para depois:** HSTS, depois de uma semana estável | — |
 | 3 | **Revisão perdida em falha de conexão** — sem fila local de reenvio | Médio — buraco silencioso no relatório |
 | 4 | ~~`POST /api/producao` (manual) não aceita `data`, `origem` nem `urgente`~~ **DEIXOU DE EXISTIR em 05/11/2026** — a rota saiu com a lista de lançar à mão (spec `PRODUCAO-SO-DO-PDF`) | — |
-| 5 | Upload não permite escolher a data das vendas | Médio — vendas de amanhã entram como hoje |
+| 5 | ~~Upload não permite escolher a data das vendas~~ **RESOLVIDO em 12/12/2026** (o dono riscou) — a fila lê o "Despachar" de cada etiqueta desde 25/08/2026 (§8, armadilha #7), e desde 12/12/2026 o upload obriga a escolher a saída: a coleta de hoje, a coleta nova ou "vendas do dia seguinte" (§8-B, R-SEQ-01). O que ainda conta pelo dia do PDF é a média do sistema (§3), onde a diferença é de horas | — |
 | 6 | `POST /api/revisao` retorna campos obsoletos (`estoque`, `pedido`, `feito`) | Baixo — confunde quem lê a API |
 | 7 | ~~SKU `BK110X240BEGE` fora do padrão~~ **RESOLVIDO em 23/08/2026** — não há mais padrão de SKU; etiqueta e seletor leem as colunas (§7) | — |
 | 8 | ~~`/devolucao` não está no menu do rodapé (`nav.js`)~~ **RESOLVIDO em 02/10/2026** — botão "Devoluções" no rodapé, ao lado de Inventário | — |

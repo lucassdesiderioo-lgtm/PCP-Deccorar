@@ -1,3 +1,17 @@
+> **STATUS · 12/12/2026 — O DONO RESPONDEU P1 A P10** · nenhuma regra mudou ainda:
+> cada rascunho que segue vira spec própria, que precisa de aprovação antes de
+> construir.
+>
+> | Rascunho | Resposta do dono (12/12/2026) | Situação |
+> |---|---|---|
+> | R1 · SKU novo com saldo zero | **P1: pedido de ajuste.** Botão "A peça está aqui" na recusa da Etiqueta de Venda, que abre um pedido de +N aprovado por outra pessoa (R-EST-20). **P2: só para o SKU que nunca teve movimento no livro**; o SKU antigo com saldo zero continua no Inventário. A opção de "embalar" perdeu sentido desde 21/11/2026: a persiana só embala se veio da Revisão (R-EMB-02) | vira spec `REGRA` 🔴 |
+> | R2 · clique duplo na revisão | **Já resolvido em 04/11/2026** (QUEM-FEZ-E-REVISAO): o bipe de fim abaixo de `rev_minimo_seg` é recusado (R-REV-07, ajustável na 906), e o "Desfazer última" só da própria, do dia, antes de embalar (R-REV-09). P3 e P4 não precisam mais de resposta | fechado |
+> | R3 · revisão perdida sem conexão | **P5: começar pela Revisão**, que não mexe em saldo, para provar o desenho antes de levar à Embalagem | vira spec `NOVIDADE` 🟡 |
+> | R4 · regra inerte | **P6: só o Admin Geral**, na aba Auditoria da 901, só leitura | vira spec `NOVIDADE` 🟢 |
+> | R5 · o balde `SOBMEDIDA` | **P8: mais de 20 vendas por semana**, então o bipe da etiqueta de produção na Etiqueta de Venda entra desde o começo (sem a fase "digitar o número"). **P7: o escritório lança a venda como pedido no módulo sob medida, ANTES do corte**, e a etiqueta de produção já nasce ligada ao cliente | vira spec `REGRA` 🔴 |
+> | D4 · lançar produção à mão com data | **Deixou de existir em 05/11/2026**: a lista de lançar à mão saiu (PRODUCAO-SO-DO-PDF). P9 não precisa de resposta | fechado |
+> | D5 · data das vendas no upload | **P10: pode riscar.** A fila lê o "Despachar" de cada etiqueta (armadilha #7) e, desde 12/12/2026, o upload obriga a escolher a saída (R-SEQ-01) | riscada na §14 |
+>
 > **STATUS · 26/10/2026 — RASCUNHO, AGUARDANDO O DONO** · cinco propostas que
 > nasceram da lista de pendências de 26/10/2026. **Nenhuma está aprovada e
 > nenhuma foi construída** (§0: `REGRA` ou `NOVIDADE` sem spec aprovada não se
