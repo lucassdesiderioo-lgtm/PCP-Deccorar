@@ -1,6 +1,8 @@
 > **STATUS · 12/12/2026 — RASCUNHO, AGUARDANDO O DONO** · nasceu do R5 dos
-> rascunhos de 26/10/2026 e das respostas do dono de 12/12/2026. Nada aprovado,
-> nada construído. `REGRA` 🔴 (etiqueta de venda e NF).
+> rascunhos de 26/10/2026 e das respostas do dono de 12/12/2026. **P-A e P-B
+> respondidas (12/12/2026):** a caixa sem pedido imprime só com liberação com
+> motivo, de Supervisor; o pedido do ML entra sem preço. Faltam P-C e P-D. Nada
+> aprovado, nada construído. `REGRA` 🔴 (etiqueta de venda e NF).
 
 # A venda sob medida do Mercado Livre ligada à peça
 
@@ -53,6 +55,12 @@ venda **ou** o pack).
 - **R1. Um canal "Mercado Livre" no cadastro de revendas (609).** O pedido do ML
   entra por ele. **Não gera boleto nem conta no limite de crédito**: a venda já
   está paga no ML.
+- **R1-B. O pedido do ML entra SEM PREÇO** (decisão do dono, P-B). O envio não
+  calcula nem congela preço para esse canal, e os campos de valor ficam
+  **vazios, nunca zero** (a regra 4 do custo: zero é um preço válido e
+  mentiroso). Os relatórios do sob medida contam a peça do ML em **quantidade**
+  e deixam o valor de fora, dizendo isso — não somam R$ 0,00. O custo de
+  material continua sendo calculado (a ficha não depende do preço).
 - **R2. O pedido ganha o campo "Venda do ML"** (nº da venda ou do pack). Ele é
   obrigatório no canal Mercado Livre e recusado nos outros canais.
   - **Uma venda só pode estar em um pedido de pé.** A segunda é recusada,
@@ -83,11 +91,16 @@ venda **ou** o pack).
     mesma etiqueta duas vezes não conta duas.
   - Pacote misto (sob medida + medida padrão): a peça de medida padrão continua
     pelo bipe do SKU.
-- **R6. Caixa sem pedido ligado não imprime pela 201.** A recusa diz: *"lance
+- **R6. Caixa sem pedido ligado não imprime pelo bipe.** A recusa diz: *"lance
   esta venda como pedido no sob medida"*.
-  - ⚠️ **Esta é a trava que pode virar desvio** (armadilha #6). Se o escritório
-    esquecer de lançar o pedido, a bancada vai imprimir pelo PDF do ML, por
-    fora. Ver a pergunta P-A.
+  - **Sai com uma liberação com motivo, só de Supervisor** (decisão do dono,
+    P-A). A liberação é por caixa, fica gravada com quem liberou e o motivo, e
+    vai para a auditoria. É a saída para o dia em que o escritório esqueceu:
+    sem ela, a bancada imprimiria pelo PDF do ML, por fora (armadilha #6).
+  - **A caixa liberada vira pendência na 204** ("caixa sob medida impressa sem
+    pedido") até alguém ligar a venda a um pedido no sob medida, ou fechar com
+    motivo. A conferência na 202 dessa caixa segue pelo bipe da etiqueta de
+    venda, como hoje.
 - **R7. Nada mexe em estoque.** O sob medida continua sem somar e sem baixar
   (R-EST-05).
 
@@ -117,20 +130,16 @@ venda **ou** o pack).
 
 - **Telas novas:** nenhuma.
 - **Ações novas:** lançar o pedido do ML usa a chave de criar pedido que o
-  escritório já tem. Se a P-A disser "liberação", nasce
-  `expedicao.sobmedida_sem_pedido` · nível Supervisor · tela 201 · **sensível**.
+  escritório já tem. Nasce `expedicao.sobmedida_sem_pedido` (liberar a caixa
+  sob medida sem pedido ligado) · nível Supervisor · tela 201 · **sensível**.
 - **Setores novos:** nenhum.
 - **Quem recebe:** só o Admin Geral, até o dono marcar.
 
 ## 8. Perguntas abertas ao dono
 
-- **P-A.** A caixa `SOBMEDIDA` sem pedido ligado (o escritório esqueceu) deve:
-  (a) não imprimir de jeito nenhum; (b) imprimir com uma **liberação com
-  motivo**, só para Supervisor, que fica registrada e aparece em Pendências; ou
-  (c) só avisar, na fase 2, e travar depois de umas semanas?
-- **P-B.** A venda do ML tem preço no módulo (a tabela da revenda), ou o pedido
-  do ML sai **sem preço**? O preço importa para o custo e o relatório de vendas
-  do sob medida.
+- ~~**P-A.** A caixa sem pedido ligado~~ → **liberação com motivo, só de
+  Supervisor** (12/12/2026, R6).
+- ~~**P-B.** Preço no pedido do ML~~ → **sem preço** (12/12/2026, R1-B).
 - **P-C.** O anúncio personalizado traz a medida no título? Se trouxer, o
   sistema pode conferir a medida do título contra a do pedido, como a
   conferência 3 já faz na medida padrão.
@@ -141,5 +150,5 @@ venda **ou** o pack).
 | Fase | O que entra | Risco |
 |---|---|---|
 | 1 | o canal ML, o campo "Venda do ML", a etiqueta com a venda, a 201 mostrando o pedido ligado | 🟡 |
-| 2 | a trava na 201 pelo bipe da etiqueta da embalagem | 🔴 |
+| 2 | a trava na 201 pelo bipe da etiqueta da embalagem, e a liberação de Supervisor com a pendência na 204 | 🔴 |
 | 3 | a conferência na 202 pela mesma etiqueta | 🔴 |
