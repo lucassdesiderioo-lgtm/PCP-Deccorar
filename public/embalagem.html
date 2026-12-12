@@ -740,9 +740,14 @@ function caixaNaColuna(v){
    bloco próprio, em cima; a de coleta sem horário marcado, depois das coletas.
    Os números de cada coleta vêm do servidor (`/api/etiqueta/coletas`). */
 var SEQ=null, ABERTOS={};
+/* o aviso "fora da vez" só sai quando a da vez ainda tem o que imprimir (o mesmo
+   critério do /api/proximo): sem isso, a frase prometia um aviso que não vem */
+function vezImprime(){ var v=SEQ&&(SEQ.coletas||[]).find(function(c){ return c.da_vez; }); return !!(v&&v.por_imprimir>0); }
 function selo(b){
   if(b.entregue) return '<span class="selo ok">entregue</span>';
-  if(b.da_vez) return b.estado==='passou'&&b.por_imprimir===0 ? '<span class="selo par">passou · falta entregar</span>' : '<span class="selo vez">trabalhando agora</span>';
+  /* a coleta que já passou não é "trabalhando agora" (③ REVISÃO, testador de tela) */
+  if(b.da_vez && b.estado==='passou') return b.por_imprimir>0 ? '<span class="selo par">passou · imprimir já</span>' : '<span class="selo par">passou · falta entregar</span>';
+  if(b.da_vez) return '<span class="selo vez">trabalhando agora</span>';
   if(b.estado==='passou') return '<span class="selo par">passou · falta entregar</span>';
   return '<span class="selo prox">depois da coleta da vez</span>';
 }
@@ -768,7 +773,7 @@ function blocoColeta(b, linhas, caixas, n){
     +'<div class="meta">corte '+esc(b.corte||'—')+(b.corte_vespera?' do dia anterior':'')+' · '+b.total+(b.total===1?' venda':' vendas')+'</div></div>'
     +'<div class="cont">'+pills(b)+'</div></div>'
     +(aberto ? '<div class="corpo">'+corpo+'</div>'
-      : '<div class="dobra">'+(b.entregue?'Toque para ver.':(n?n+' a imprimir. Recolhida até a coleta da vez terminar — toque para ver. Imprimir daqui antes avisa, mas deixa.':'Toque para ver.'))+'</div>')
+      : '<div class="dobra">'+(b.entregue?'Toque para ver.':(n?n+' a imprimir. Recolhida até a coleta da vez terminar — toque para ver.'+(vezImprime()?' Imprimir daqui antes avisa, mas deixa.':''):'Toque para ver.'))+'</div>')
     +'</div>';
 }
 function blocoSimples(cls, titulo, sub, linhas, caixas){
@@ -806,6 +811,7 @@ async function listaPend(){
     if(!Array.isArray(l)) l=[]; if(!Array.isArray(cx)) cx=[];
   }catch(e){}
   SEQ=seq; desenharTravaEntrega();
+  try{ renderFut(); }catch(e){}   // a linha "Travado" do Pra despachar depois na mesma hora (③ REVISÃO)
   var elAg=document.getElementById("pendAg"), elCo=document.getElementById("pendCol");
   if(!elAg||!elCo) return;
   var ag=l.filter(function(r){ return r.modalidade!=='coleta'; });

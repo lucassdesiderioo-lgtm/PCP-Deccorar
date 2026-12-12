@@ -102,7 +102,7 @@ function desenharPrep(){
     if(!res.ok){ m.className='msg err'; m.textContent=j.erro||'Não deu para salvar.'; return; }
     m.className='msg'; m.textContent='Salvo: '+fmtH(j.preparacao_horas)+' h. Os cortes de hoje em diante foram refeitos.';
     var dig2=document.getElementById('prepH'); if(dig2) dig2.blur();
-    await carregar(estado.ver); var m2=document.getElementById('prepMsg'); if(m2) m2.textContent='Salvo: '+fmtH(j.preparacao_horas)+' h. Os cortes de hoje em diante foram refeitos.';
+    await carregar(estado.ver,true); var m2=document.getElementById('prepMsg'); if(m2) m2.textContent='Salvo: '+fmtH(j.preparacao_horas)+' h. Os cortes de hoje em diante foram refeitos.';
     try{ window.dispatchEvent(new Event('saidas-mudou')); }catch(e){}
   };
 }
@@ -122,7 +122,7 @@ function desenhar(){
         +'<input type="time" data-k="fim" data-i="'+i+'" value="'+esc(c.fim)+'"'+dis+'>'
         +(pas?'':'<button class="x" type="button" title="tirar esta coleta" data-tira="'+i+'">✕</button>')+'</div>'
         /* o corte é calculado (R-SEQ-00): início menos o tempo de preparação */
-        +'<div class="sub"><span class="rot">corte (vendido até)</span> '+(c.inicio?'<b>'+esc(cortePrev(c.inicio,d))+'</b>':'—')
+        +'<div class="sub"><span class="rot">corte (vendido até)</span> <span data-corte="'+i+'">'+(c.inicio?'<b>'+esc(cortePrev(c.inicio,d))+'</b>':'—')+'</span>'
         +(c.inicio&&prepDe(d)!=null?' <span class="rot">('+fmtH(prepDe(d))+' h antes do início)</span>':'')+'</div>';
     });
     h+='<div class="col"><b>Agência</b><span class="rot">até</span><input type="time" data-k="agencia" value="'+esc(r.agencia)+'"'+dis+'>'
@@ -175,7 +175,10 @@ function barraSemana(){
 document.getElementById('grade').addEventListener('input',function(ev){
   var t=ev.target, card=t.closest('[data-dia]'); if(!card) return;
   var r=estado.edit[card.getAttribute('data-dia')], k=t.getAttribute('data-k');
-  if(k==='agencia') r.agencia=t.value; else if(k==='motivo'){ r.motivo=t.value; desenhar(); return; } else if(k==='motivo_texto') r.motivo_texto=t.value; else if(k){ r.coletas[+t.getAttribute('data-i')][k]=t.value; }
+  if(k==='agencia') r.agencia=t.value; else if(k==='motivo'){ r.motivo=t.value; desenhar(); return; } else if(k==='motivo_texto') r.motivo_texto=t.value; else if(k){ var ii=+t.getAttribute('data-i'); r.coletas[ii][k]=t.value;
+    /* o corte acompanha o início digitado, sem redesenhar o card (§12) */
+    if(k==='inicio'){ var sp=card.querySelector('[data-corte="'+ii+'"]'), dd=(estado.dias||[]).find(function(x){ return x.data===card.getAttribute('data-dia'); });
+      if(sp&&dd) sp.innerHTML=/^\d\d:\d\d$/.test(t.value)?'<b>'+esc(cortePrev(t.value,dd))+'</b>':'—'; } }
   if(t.hasAttribute('data-sem')){ r.sem=t.checked; desenhar(); }
 });
 document.getElementById('grade').addEventListener('click',async function(ev){
@@ -201,14 +204,17 @@ document.getElementById('grade').addEventListener('click',async function(ev){
     try{ window.dispatchEvent(new Event('saidas-mudou')); }catch(e){}
   }
 });
-async function carregar(de){
+async function carregar(de,manter){
   var rs=await fetch('/api/saidas/semana'+(de?'?de='+de:''));
   /* A rota das semanas recusou (quem não tem coleta.horario, quando a tela não
      soube o acesso): diz o motivo, em vez de "nada" (③ REVISÃO, §12). */
   if(rs.status===403){ document.querySelector('.abas').style.display='none'; document.getElementById('ajudaSemana').style.display='none';
     document.getElementById('grade').innerHTML='<div class="vazio">As semanas das coletas são de quem lança os horários de coleta. Aqui você vê o horário padrão.</div>'; return; }
   var j=await rs.json();
-  estado.hoje=j.hoje; estado.dias=j.dias||[]; estado.edit={}; estado.msg={}; estado.hist={}; estado.semana=j.semana||null; estado.ver=de||null;
+  /* manter: o salvar do tempo de preparação não apaga o que está digitado e
+     não salvo nos dias (③ REVISÃO, testador de tela) */
+  var guardado=manter?estado.edit:{};
+  estado.hoje=j.hoje; estado.dias=j.dias||[]; estado.edit=guardado; estado.msg={}; estado.hist={}; estado.semana=j.semana||null; estado.ver=de||null;
   if(!estado.de) estado.de=estado.dias.length?estado.dias[0].data:null;
   desenhar();
 }

@@ -281,6 +281,9 @@ module.exports=function(app,db){
          do mesmo jeito. Nada foi gravado até aqui. */
       if(diaSeguinte){
         const hj=require('./relogio').hoje();
+        /* ⚠️ SÓ A DE HOJE: a atrasada e a sem data passam (③ REVISÃO, rodada 2).
+           Recusar a atrasada travaria o PDF antigo subido de novo (é como entra a
+           venda que faltou, §5), num dia sem coleta lançada para escolher. */
         const deHoje=(orders||[]).filter(o=>o&&o.despacharEm===hj).length;
         if(deHoje) return res.status(400).json({motivo:'dia_seguinte_com_hoje', de_hoje:deHoje,
           erro:deHoje+(deHoje===1?' venda deste PDF é para hoje':' vendas deste PDF são para hoje')+

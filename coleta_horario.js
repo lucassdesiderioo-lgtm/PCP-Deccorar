@@ -527,6 +527,9 @@ function acrescentarColeta(db, corpo, pessoa){
   const ini = String(corpo.inicio || ''), fim = String(corpo.fim || '');
   if(!HM.test(ini) || !HM.test(fim)) throw erro('A coleta nova: a janela tem que ser HH:MM às HH:MM.');
   if(d.coletas.some(c => c.inicio === ini)) throw erro('Já existe uma coleta de hoje começando às ' + ini + ': escolha ela.');
+  if(min(fim) <= min(ini)) throw erro('A coleta nova: o fim da janela tem que ser depois do início.');
+  /* a janela que já passou não é a coleta que o ML mostra agora (③ REVISÃO) */
+  if(min(fim) <= min(R.hora())) throw erro('Essa janela (' + ini + ' às ' + fim + ') já passou: confira no Envios do ML o horário da coleta.');
   const coletas = d.coletas.map(c => ({ id:c.id, inicio:c.inicio, fim:c.fim }));
   coletas.push({ inicio:ini, fim });
   const depois = lancar(db, hoje, { coletas }, pessoa, 'upload');

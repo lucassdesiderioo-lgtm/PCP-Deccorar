@@ -91,14 +91,18 @@ const DEVIDA = "COALESCE(l.despachar_em, date(l.embalado_em))";
 const SOLTA_ONTEM = `EXISTS (SELECT 1 FROM fim_dia f, json_each(f.ids) j
   WHERE CAST(j.value AS INTEGER)=l.id AND COALESCE(f.teste,0)=0 AND f.dia >= ${DEVIDA}
     AND f.dia=(SELECT MAX(f2.dia) FROM fim_dia f2 WHERE f2.dia < ? AND COALESCE(f2.teste,0)=0))`;
+/* A caixa marcada "não encontrada" e depois achada e bipada volta às travas. */
+const NAO_PERDIDA = `(l.nao_encontrada_em IS NULL OR l.conferido_em > l.nao_encontrada_em)`;
 /* A marcação de HOJE da caixa (para a trava de entrega): a hora em que foi feita
    decide se vale para a coleta dela. */
 function marcadaHoje(db, hoje){
   const m = new Map();
   try{
-    db.prepare("SELECT ids, em FROM fim_dia WHERE dia=? AND COALESCE(teste,0)=0").all(hoje).forEach(f => {
-      let ids = []; try{ ids = JSON.parse(f.ids || '[]'); }catch(e){}
-      ids.forEach(i => m.set(Number(i), String(f.em || '').slice(11, 16)));
+    db.prepare("SELECT * FROM fim_dia WHERE dia=? AND COALESCE(teste,0)=0").all(hoje).forEach(f => {
+      let ids = [], em = {}; try{ ids = JSON.parse(f.ids || '[]'); }catch(e){}
+      try{ em = JSON.parse(f.ids_em || '{}') || {}; }catch(e){}
+      /* a hora em que ESTA caixa foi marcada; a linha de antes da coluna, a da linha */
+      ids.forEach(i => m.set(Number(i), String(em[i] || f.em || '').slice(11, 16)));
     });
   }catch(e){}
   return m;
@@ -112,13 +116,13 @@ function desde(db){
    sem "caixa não encontrada"). Trava a 201 inteira, como a não conferida de
    ontem. A conferida HOJE (a atrasada impressa hoje) não é esquecida: é da trava
    de entrega (③ REVISÃO). Só a devida a partir do deploy (`seq_desde`). */
-function esquecidas(db){
-  const hoje = R.hoje();
+function esquecidas(db, op){
+  const hoje = R.hoje(), todas = !!(op && op.todas);   // todas: sem o corte do deploy (o diagnóstico)
   return db.prepare(`SELECT l.id, l.codigo, l.buyer, l.nf, l.envio, l.carrinho, l.modalidade, l.despachar_em,
       l.embalado_em, l.conferido_em, ${DEVIDA} devida
-    FROM lote l WHERE ${CONF_NA_FABRICA} AND l.nao_encontrada_em IS NULL
+    FROM lote l WHERE ${CONF_NA_FABRICA} AND ${NAO_PERDIDA}
       AND date(l.conferido_em) < ? AND ${DEVIDA} < ? AND ${DEVIDA} >= ? AND NOT ${SOLTA_ONTEM}
-    ORDER BY ${DEVIDA}, l.id`).all(hoje, hoje, desde(db), hoje);
+    ORDER BY ${DEVIDA}, l.id`).all(hoje, hoje, todas ? '0000-00-00' : desde(db), hoje);
 }
 const ehEsquecida = (db, id) => esquecidas(db).some(c => c.id === Number(id));
 
@@ -147,8 +151,11 @@ function travaEntrega(db){
     ORDER BY l.id`).all(hoje, hoje);
   /* a conferida devida até hoje — a atrasada conferida hoje e a que ficou de
      ontem com "a coleta não passou" esperam o caminhão de HOJE (③ REVISÃO) */
+  /* ③ REVISÃO, rodada 2: a conferida de antes do deploy (`seq_desde`) só conta
+     se foi devida ou conferida HOJE — o passivo antigo não trava a entrega. */
   const conf = db.prepare(`SELECT l.id, l.codigo, l.buyer, l.nf, l.modalidade, l.horario_id, l.carrinho FROM lote l
-    WHERE ${CONF_NA_FABRICA} AND l.nao_encontrada_em IS NULL AND ${DEVIDA} <= ? ORDER BY l.id`).all(hoje);
+    WHERE ${CONF_NA_FABRICA} AND ${NAO_PERDIDA} AND ${DEVIDA} <= ?
+      AND (${DEVIDA} = ? OR date(l.conferido_em) = ? OR ${DEVIDA} >= ?) ORDER BY l.id`).all(hoje, hoje, hoje, desde(db));
   const marca = marcadaHoje(db, hoje);
   const parado = [];
   for(const c of conf){
@@ -230,10 +237,12 @@ function marcarNaoEncontrada(db, { id, motivo, quem }){
   if(!m) throw erro(400, 'escreva o motivo');
   const o = db.prepare('SELECT id, nao_encontrada_em FROM lote WHERE id=?').get(Number(id));
   if(!o) throw erro(404, 'caixa não encontrada no sistema');
-  if(o.nao_encontrada_em) throw erro(409, 'esta caixa já foi marcada como não encontrada');
+  const o2 = db.prepare('SELECT conferido_em FROM lote WHERE id=?').get(o.id) || {};
+  if(o.nao_encontrada_em && !(o2.conferido_em && o2.conferido_em > o.nao_encontrada_em))
+    throw erro(409, 'esta caixa já foi marcada como não encontrada');
   /* além da caixa de dia anterior sem bipe: a esquecida (conferida e não saiu)
      e a impressa hoje e não bipada da trava de entrega (③ REVISÃO) */
-  const travaHoje = () => { try{ return travaEntrega(db).nao_conferidas.some(c => c.id === o.id); }catch(e){ return false; } };
+  const travaHoje = () => { try{ const t = travaEntrega(db); return t.nao_conferidas.concat(t.paradas).some(c => c.id === o.id); }catch(e){ return false; } };
   if(!estaTravando(db, o.id) && !ehEsquecida(db, o.id) && !travaHoje()) throw erro(409, 'esta caixa não está travando a Etiqueta de Venda');
   db.prepare(`UPDATE lote SET nao_encontrada_em=datetime('now','localtime'), nao_encontrada_por=?,
       nao_encontrada_por_id=?, nao_encontrada_motivo=? WHERE id=?`)

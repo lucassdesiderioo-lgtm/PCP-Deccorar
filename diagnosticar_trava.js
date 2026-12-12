@@ -37,13 +37,22 @@ const caminhos = require('./caminhos');
   });
   /* COLETA-EM-SEQUENCIA (R-SEQ-04): a caixa CONFERIDA num dia anterior que não
      saiu da fábrica também trava. Só conta a devida a partir de `seq_desde` (o
-     dia seguinte ao deploy); aqui sai também a que ainda não conta, para quem
-     vai fechar o passivo antes. */
-  const esq = T.esquecidas(db);
+     dia seguinte ao deploy); aqui sai TODA, sem esse corte (`todas`), para quem
+     vai fechar o passivo antes — e cada uma diz se já conta. */
   const desde = (db.prepare("SELECT valor FROM config WHERE chave='seq_desde'").get() || {}).valor;
-  console.log('\nCAIXAS CONFERIDAS EM DIAS ANTERIORES QUE NÃO SAÍRAM (travam a 201): ' + esq.length + (desde ? '  · contam as devidas desde ' + desde : ''));
+  const esq = T.esquecidas(db, { todas:true });
+  const contam = esq.filter(c => !desde || c.devida >= desde);
+  console.log('\nCAIXAS CONFERIDAS EM DIAS ANTERIORES QUE NÃO SAÍRAM: ' + esq.length +
+    (desde ? '  · travam a 201 as devidas desde ' + desde + ': ' + contam.length : ''));
   esq.forEach(c => console.log('   #' + c.id + '  NF ' + (c.nf || '—') + '  ' + (c.codigo || '') + '  ' + (c.buyer || '') +
-    '  · devida ' + c.devida + ' · ' + (c.carrinho ? 'carrinho ' + c.carrinho : 'sem carrinho')));
-  if(!cx.length && !esq.length) console.log('Nenhuma: a 201 não amanhece travada.');
+    '  · devida ' + c.devida + ' · ' + (c.carrinho ? 'carrinho ' + c.carrinho : 'sem carrinho') +
+    (desde && c.devida < desde ? ' · ainda não conta' : '')));
+  /* R-SEQ-03: o que segura a venda do DIA SEGUINTE agora */
+  let te = null; try{ te = T.travaEntrega(db); }catch(e){ console.log('\n(não consegui conferir a trava de entrega: ' + e.message + ')'); }
+  if(te){
+    console.log('\nTRAVA DE ENTREGA (segura a venda do dia seguinte agora): ' + (te.travada ? te.n + ' caixa(s)' : 'nada'));
+    if(te.travada) console.log('   ' + T.fraseEntrega(te));
+  }
+  if(!cx.length && !contam.length) console.log('Nenhuma: a 201 não amanhece travada.');
   db.close(); fs.rmSync(tmp, { recursive:true, force:true });
 })().catch(e => { console.error(e); process.exit(1); });

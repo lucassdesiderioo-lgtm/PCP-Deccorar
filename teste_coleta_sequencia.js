@@ -118,6 +118,10 @@ const corteDe = (data, inicio) => (H.dia(db, data).coletas.find(c => c.inicio ==
      JSON.stringify(AC.permDaRota('/api/saidas/coleta-nova', 'POST')) === JSON.stringify(['pdf.subir','coleta.horario']));
   r = await chamar('POST /api/saidas/coleta-nova', { inicio:'14:00', fim:'15:00' }, ANA);
   ok('coleta nova começando no mesmo horário de uma que existe é recusada', r.__status === 400, JSON.stringify(r));
+  r = await chamar('POST /api/saidas/coleta-nova', { inicio:'10:00', fim:'11:00' }, ANA);
+  ok('a coleta nova com a janela já passada é recusada (③ REVISÃO)', r.__status === 400 && /passou/.test(r.erro||''), JSON.stringify(r));
+  r = await chamar('POST /api/saidas/coleta-nova', { inicio:'18:00', fim:'17:00' }, ANA);
+  ok('a coleta nova que termina antes de começar é recusada', r.__status === 400, JSON.stringify(r));
   r = await chamar('POST /api/saidas/coleta-nova', { inicio:'17:00', fim:'18:00' }, ANA);
   ok('a coleta nova entra, com o corte calculado', r.__status === 200 && r.coleta && r.coleta.inicio === '17:00' && r.coleta.corte === '12:00', JSON.stringify(r));
   ok('...e as duas que existiam continuam, com o mesmo id', H.dia(db, hojeSql).coletas.length === 3);
@@ -312,6 +316,45 @@ const corteDe = (data, inicio) => (H.dia(db, data).coletas.find(c => c.inicio ==
   ok('R8 a história da 206 escreve a troca do tempo de preparação', /acao==='preparacao'/.test(h206));
   /* 9. o corte da véspera aparece como passado na faixa */
   ok('R9 o relógio diz se o corte é do dia anterior', (H.status(db).coletas || []).every(x => 'corte_vespera' in x));
+  console.log('\n── ③ REVISÃO, rodada 2 ──');
+  limparLote(); db.prepare('DELETE FROM fim_dia').run();
+  db.prepare("UPDATE config SET valor=? WHERE chave='seq_desde'").run(hojeSql);   // o dia do deploy
+  RELOGIO.fixar(hojeSql+' 18:00');
+  /* 2-1. o passivo de conferidas de antes do deploy não trava a entrega */
+  const velha = db.prepare("SELECT date('now','localtime','-20 day') d").get().d;
+  const pas = ins({ estagio:'carregado', despacho:velha, impresso:velha+' 09:00:00', conferido:velha+' 10:00:00', carrinho:null });
+  ok('S1 a conferida de 20 dias atrás (antes do deploy) não trava a entrega', !T.travaEntrega(db).paradas.some(x => x.id === pas), JSON.stringify(T.travaEntrega(db)));
+  limparLote();
+  /* 2-1b. a conferida hoje, parada no carrinho com a coleta passada, pode ser "não encontrada" */
+  const par = ins({ estagio:'carregado', horario:C2.id, conferido:hojeSql+' 09:00:00', carrinho:'A' });
+  ok('S1b a conferida de hoje parada no carrinho trava a entrega', T.travaEntrega(db).paradas.some(x => x.id === par));
+  try{ mr = T.marcarNaoEncontrada(db, { id:par, motivo:'não está no carrinho', quem:ANA }); }catch(e){ mr = e; }
+  ok('S1b ...e o Supervisor pode marcá-la "caixa não encontrada"', mr && mr.ok === true, JSON.stringify(mr && (mr.message||mr)));
+  ok('S1b ...e ela sai da trava de entrega', !T.travaEntrega(db).paradas.some(x => x.id === par));
+  limparLote();
+  /* 2-2. marcada "não encontrada" e depois achada e bipada volta às travas */
+  db.prepare("UPDATE config SET valor=? WHERE chave='seq_desde'").run(velha);
+  const ante2 = db.prepare("SELECT date('now','localtime','-2 day') d").get().d;
+  const ach = ins({ estagio:'carregado', despacho:ante2, impresso:ante2+' 09:00:00', conferido:ontem+' 10:00:00', carrinho:'A' });
+  db.prepare("UPDATE lote SET nao_encontrada_em=?, nao_encontrada_motivo='x' WHERE id=?").run(ontem+' 08:00:00', ach);
+  ok('S2 a "não encontrada" achada e bipada depois volta a ser esquecida', T.esquecidas(db).some(x => x.id === ach), JSON.stringify(T.esquecidas(db)));
+  limparLote();
+  limparLote();
+  /* 2-4. marcar outra caixa depois não faz valer a marca de antes da janela */
+  db.prepare("UPDATE config SET valor=? WHERE chave='seq_desde'").run(hojeSql);
+  const cb = ins({ estagio:'carregado', horario:C2.id, conferido:hojeSql+' 09:00:00', carrinho:'B' });
+  const cc = ins({ estagio:'carregado', horario:C2.id, conferido:hojeSql+' 09:00:00', carrinho:'C' });
+  RELOGIO.fixar(hojeSql+' 10:00'); FIM.registrar(db, [cb], ANA);
+  RELOGIO.fixar(hojeSql+' 17:00'); FIM.registrar(db, [cc], ANA);
+  const te4 = T.travaEntrega(db);
+  ok('S4 a caixa marcada antes da janela continua travando depois de outra marcada à tarde', te4.paradas.some(x => x.id === cb) && !te4.paradas.some(x => x.id === cc), JSON.stringify(te4.paradas.map(x=>x.id)));
+  limparLote(); db.prepare('DELETE FROM fim_dia').run();
+  RELOGIO.fixar(hojeSql+' 12:00');
+  /* 2-5. o diagnóstico lista também a que ainda não conta, e a trava de entrega */
+  const diag = require('fs').readFileSync(require('path').join(__dirname, 'diagnosticar_trava.js'), 'utf8');
+  ok('S5 o diagnóstico lista as esquecidas sem o corte do deploy', /esquecidas\(db,\s*\{\s*todas:\s*true/.test(diag));
+  ok('S5 ...e a trava de entrega', /travaEntrega\(db/.test(diag));
+
   /* 2. o seq_desde nasce no dia seguinte ao do deploy */
   const db2 = new (require('better-sqlite3'))(':memory:');
   db2.exec("CREATE TABLE lote (id INTEGER PRIMARY KEY)");
