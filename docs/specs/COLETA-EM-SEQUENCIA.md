@@ -19,8 +19,9 @@
 >   passou" solta a trava; **D7** — sim, a caixa de dia anterior esquecida no
 >   carrinho também trava;
 > - **D8** — o corte é o **tempo de preparação** combinado com o ML: **5 horas
->   antes do início da janela** (coleta das 8h às 10h → corte 03:00). Não se
->   digita: é calculado.
+>   antes do início da janela** (coleta das 8h às 10h → corte 03:00). O corte é
+>   calculado; o tempo de preparação é **cadastrado** na 206 e pode mudar de um
+>   dia para o outro (*"amanhã podemos mudar para 4"*).
 
 ---
 
@@ -42,15 +43,24 @@
 
 ## 2. As regras (rascunho)
 
-### R-SEQ-00 — o corte é o início da janela menos a preparação (D8)
+### R-SEQ-00 — o corte é o início da janela menos o tempo de preparação (D8)
 
-- `config.preparacao_horas` = **5**, na 906 Parâmetros (nível Admin). O corte de
-  cada coleta é **início da janela − preparação**: 08:00 → 03:00; 07:45 →
-  02:45; 12:15 → 07:15. Ninguém digita o corte, nem na 206 nem no upload.
-- ⚠️ A vírgula para trás de meia-noite (coleta às 04:00 → corte 23:00 da
-  véspera) é mostrada como "23:00 do dia anterior".
-- O corte lançado à mão na 206 antes da mudança fica como história; a 206
-  passa a mostrar o calculado.
+- O **tempo de preparação** é um cadastro, e não um número no código (o dono,
+  12/11/2026: *"amanhã podemos mudar para 4"*). Ele mora na **206 Horários de
+  coleta**, junto dos horários (é o assunto dela, R-ORG-02), num campo próprio:
+  *"Tempo de preparação: [5] horas"*. Começa em **5**.
+- Muda quem já corrige os horários na 206 (`coleta.horario`, Supervisor e
+  Admin). Aceita horas inteiras ou meias (4, 4,5, 5), de 1 a 12; o que estiver
+  fora é recusado dizendo por quê, e nada grava. A troca vai para a história dos
+  horários (`saida_horario_evento`) com o antes, o depois e quem.
+- O corte de cada coleta é **início da janela − preparação**: com 5 h, 08:00 →
+  03:00, 07:45 → 02:45, 12:15 → 07:15. Ninguém digita o corte.
+- **A troca vale na hora, para hoje e os dias seguintes.** O dia que já passou
+  fica com o corte que tinha (é história, e o relatório não muda para trás).
+- Corte que cai antes da meia-noite (coleta às 04:00 com 5 h) aparece como
+  "23:00 do dia anterior".
+- O corte lançado à mão na 206 antes da mudança fica como história; a 206 passa
+  a mostrar o calculado.
 
 ### R-SEQ-01 — o upload sempre diz a saída (D3)
 
