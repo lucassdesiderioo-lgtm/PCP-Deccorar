@@ -50,7 +50,10 @@ function garantirSchema(db){
      ninguém deu saída travaria a 201 no primeiro dia. */
   try{ require('./fim_dia').garantir(db); }catch(e){}
   db.exec('CREATE TABLE IF NOT EXISTS config (chave TEXT PRIMARY KEY, valor TEXT);');
-  try{ db.prepare("INSERT INTO config (chave,valor) VALUES ('seq_desde',?) ON CONFLICT(chave) DO NOTHING").run(R.hoje()); }catch(e){}
+  /* ⚠️ O DIA SEGUINTE AO DEPLOY (③ REVISÃO): o deploy é à noite, e as caixas
+     devidas nesse dia, conferidas e sem a entrega fechada, travariam a 201 na
+     manhã seguinte — antes de alguém ter visto a regra. */
+  try{ db.prepare("INSERT INTO config (chave,valor) VALUES ('seq_desde',?) ON CONFLICT(chave) DO NOTHING").run(R.somarDias(R.hoje(), 1)); }catch(e){}
 }
 
 function erro(status, mensagem, extra){
@@ -81,23 +84,43 @@ const CONF_NA_FABRICA = `l.conferido_em IS NOT NULL AND l.saida_id IS NULL AND l
   AND COALESCE(l.teste,0)=0 AND COALESCE(l.cancelada_varias,0)=0`;
 /* O dia em que a caixa tinha de sair: a data de despacho, ou o dia da impressão. */
 const DEVIDA = "COALESCE(l.despachar_em, date(l.embalado_em))";
-/* D6: o "🚚 A coleta não passou" marcado na 202 no dia devido (ou depois) solta
-   a caixa — o caminhão não veio, e ela não tinha como sair. */
-const SOLTA_FIM_DIA = `EXISTS (SELECT 1 FROM fim_dia f, json_each(f.ids) j
-  WHERE CAST(j.value AS INTEGER)=l.id AND COALESCE(f.teste,0)=0 AND f.dia >= ${DEVIDA})`;
+/* D6: o "🚚 A coleta não passou" solta a caixa ESQUECIDA quando ela está na
+   marcação do ÚLTIMO dia marcado antes de hoje (o caminhão não veio; hoje ela
+   espera o de hoje e volta à trava de entrega se ninguém a entregar). Marca
+   antiga, com outro dia marcado depois sem ela, não solta (③ REVISÃO). */
+const SOLTA_ONTEM = `EXISTS (SELECT 1 FROM fim_dia f, json_each(f.ids) j
+  WHERE CAST(j.value AS INTEGER)=l.id AND COALESCE(f.teste,0)=0 AND f.dia >= ${DEVIDA}
+    AND f.dia=(SELECT MAX(f2.dia) FROM fim_dia f2 WHERE f2.dia < ? AND COALESCE(f2.teste,0)=0))`;
+/* A marcação de HOJE da caixa (para a trava de entrega): a hora em que foi feita
+   decide se vale para a coleta dela. */
+function marcadaHoje(db, hoje){
+  const m = new Map();
+  try{
+    db.prepare("SELECT ids, em FROM fim_dia WHERE dia=? AND COALESCE(teste,0)=0").all(hoje).forEach(f => {
+      let ids = []; try{ ids = JSON.parse(f.ids || '[]'); }catch(e){}
+      ids.forEach(i => m.set(Number(i), String(f.em || '').slice(11, 16)));
+    });
+  }catch(e){}
+  return m;
+}
 function desde(db){
   try{ const r = db.prepare("SELECT valor FROM config WHERE chave='seq_desde'").get(); return r ? r.valor : R.hoje(); }
   catch(e){ return R.hoje(); }
 }
-/* D7 — A CAIXA ESQUECIDA: conferida, devida num dia ANTERIOR e ainda na fábrica
-   (sem entrega e sem "a coleta não passou"). Trava a 201 inteira, como a não
-   conferida de ontem. Só a devida a partir do deploy (`seq_desde`). */
+/* D7 — A CAIXA ESQUECIDA: CONFERIDA num dia anterior, devida num dia anterior e
+   ainda na fábrica (sem entrega, sem "a coleta não passou" no último dia marcado,
+   sem "caixa não encontrada"). Trava a 201 inteira, como a não conferida de
+   ontem. A conferida HOJE (a atrasada impressa hoje) não é esquecida: é da trava
+   de entrega (③ REVISÃO). Só a devida a partir do deploy (`seq_desde`). */
 function esquecidas(db){
+  const hoje = R.hoje();
   return db.prepare(`SELECT l.id, l.codigo, l.buyer, l.nf, l.envio, l.carrinho, l.modalidade, l.despachar_em,
       l.embalado_em, l.conferido_em, ${DEVIDA} devida
-    FROM lote l WHERE ${CONF_NA_FABRICA} AND ${DEVIDA} < ? AND ${DEVIDA} >= ? AND NOT ${SOLTA_FIM_DIA}
-    ORDER BY ${DEVIDA}, l.id`).all(R.hoje(), desde(db));
+    FROM lote l WHERE ${CONF_NA_FABRICA} AND l.nao_encontrada_em IS NULL
+      AND date(l.conferido_em) < ? AND ${DEVIDA} < ? AND ${DEVIDA} >= ? AND NOT ${SOLTA_ONTEM}
+    ORDER BY ${DEVIDA}, l.id`).all(hoje, hoje, desde(db), hoje);
 }
+const ehEsquecida = (db, id) => esquecidas(db).some(c => c.id === Number(id));
 
 /* A TRAVA DE ENTREGA (R-SEQ-03, D2): a venda do DIA SEGUINTE só imprime com o
    dia de hoje entregue. Trava quando existe, de hoje:
@@ -122,15 +145,29 @@ function travaEntrega(db){
       AND l.saida_id IS NULL AND l.saiu_em IS NULL AND l.retirado_em IS NULL
       AND COALESCE(l.teste,0)=0 AND COALESCE(l.cancelada_varias,0)=0 AND l.nao_encontrada_em IS NULL
     ORDER BY l.id`).all(hoje, hoje);
+  /* a conferida devida até hoje — a atrasada conferida hoje e a que ficou de
+     ontem com "a coleta não passou" esperam o caminhão de HOJE (③ REVISÃO) */
   const conf = db.prepare(`SELECT l.id, l.codigo, l.buyer, l.nf, l.modalidade, l.horario_id, l.carrinho FROM lote l
-    WHERE ${CONF_NA_FABRICA} AND ${DEVIDA} = ? AND NOT ${SOLTA_FIM_DIA} ORDER BY l.id`).all(hoje);
+    WHERE ${CONF_NA_FABRICA} AND l.nao_encontrada_em IS NULL AND ${DEVIDA} <= ? ORDER BY l.id`).all(hoje);
+  const marca = marcadaHoje(db, hoje);
   const parado = [];
   for(const c of conf){
     if(c.modalidade === 'coleta'){
       if(d.sem_coleta) continue;
       const h = porId.get(c.horario_id) || ultima;   // sem coleta marcada: a última do dia
-      if(h && hm(h.fim) <= agora) parado.push(Object.assign(c, { coleta: h.inicio + '–' + h.fim }));
-    } else if(hm(despacho) <= agora) parado.push(Object.assign(c, { coleta: null, agencia: despacho }));
+      if(!h || hm(h.fim) > agora) continue;
+      /* D6: "a coleta não passou" de hoje solta, se marcado depois do fim da
+         janela da coleta dela (marcar cedo não desliga a tarde, ③ REVISÃO) */
+      if(marca.has(c.id) && hm(marca.get(c.id)) >= hm(h.fim)) continue;
+      parado.push(Object.assign(c, { coleta: h.inicio + '–' + h.fim }));
+    }
+    /* a agência: o "a coleta não passou" marcado depois do despacho também solta
+       (R-SEQ-03 lista o D6 entre o que solta as três; o verificador não
+       confirmou a mudança disso na ③ REVISÃO) */
+    else if(hm(despacho) <= agora){
+      if(marca.has(c.id) && hm(marca.get(c.id)) >= hm(despacho)) continue;
+      parado.push(Object.assign(c, { coleta: null, agencia: despacho }));
+    }
   }
   /* agrupa a conferida parada por destino, para a frase dizer "Carrinho B" */
   const destinos = {};
@@ -194,14 +231,22 @@ function marcarNaoEncontrada(db, { id, motivo, quem }){
   const o = db.prepare('SELECT id, nao_encontrada_em FROM lote WHERE id=?').get(Number(id));
   if(!o) throw erro(404, 'caixa não encontrada no sistema');
   if(o.nao_encontrada_em) throw erro(409, 'esta caixa já foi marcada como não encontrada');
-  if(!estaTravando(db, o.id)) throw erro(409, 'esta caixa não está travando a Etiqueta de Venda');
+  /* além da caixa de dia anterior sem bipe: a esquecida (conferida e não saiu)
+     e a impressa hoje e não bipada da trava de entrega (③ REVISÃO) */
+  const travaHoje = () => { try{ return travaEntrega(db).nao_conferidas.some(c => c.id === o.id); }catch(e){ return false; } };
+  if(!estaTravando(db, o.id) && !ehEsquecida(db, o.id) && !travaHoje()) throw erro(409, 'esta caixa não está travando a Etiqueta de Venda');
   db.prepare(`UPDATE lote SET nao_encontrada_em=datetime('now','localtime'), nao_encontrada_por=?,
       nao_encontrada_por_id=?, nao_encontrada_motivo=? WHERE id=?`)
     .run(quem.nome || '', quem.id != null ? quem.id : null, m, o.id);
   return { ok:true, id:o.id };
 }
+/* a pendência vale também para a caixa CONFERIDA que não saiu (a esquecida,
+   COLETA-EM-SEQUENCIA): ela some quando sai da fábrica. A marcada antes de
+   conferida continua saindo da pendência no bipe, como sempre. */
 const NAO_ENCONTRADA = `l.nao_encontrada_em IS NOT NULL AND l.nao_encontrada_resolvida_em IS NULL
-  AND l.conferido_em IS NULL AND l.estagio='embalado' AND l.saiu_em IS NULL AND COALESCE(l.teste,0)=0`;
+  AND ((l.conferido_em IS NULL AND l.estagio='embalado') OR (l.conferido_em IS NOT NULL AND l.conferido_em < l.nao_encontrada_em AND l.estagio IN ('carregado','embalado')
+       AND l.saida_id IS NULL AND l.retirado_em IS NULL))
+  AND l.saiu_em IS NULL AND COALESCE(l.teste,0)=0`;
 function naoEncontradas(db){
   try{
     return db.prepare(`SELECT l.id, l.codigo, l.buyer, l.nf, l.envio, l.nao_encontrada_em, l.nao_encontrada_por,

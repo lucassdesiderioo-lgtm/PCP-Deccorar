@@ -2,7 +2,7 @@
 
 > **STATUS — 12/12/2026: APROVADA PELO DONO** (protótipo da 201: *"ficou bom, pode
 > seguir com a construção"*) · **construída em 12/12/2026, falta subir** ·
-> `teste_coleta_sequencia.js` (60) · cartões **R-SEQ-00 a 04** em
+> `teste_coleta_sequencia.js` (83) · cartões **R-SEQ-00 a 04** em
 > `docs/regras/carregamento.md`; quatro linhas em `docs/DECISOES.md`.
 >
 > **O que mudou na construção** (vale o que está aqui):
@@ -26,6 +26,20 @@
 > - **a coleta nova pelo upload é uma rota própria** (`POST
 >   /api/saidas/coleta-nova`, `pdf.subir` ou `coleta.horario`), que só
 >   acrescenta.
+>
+> - **③ REVISÃO (12/12/2026, revisor + verificador)** consertou, cada um com
+>   teste antes: a atrasada conferida HOJE virava "esquecida" e travava a 201
+>   inteira (a esquecida passou a ser a conferida num dia anterior); o
+>   `seq_desde` passou ao dia seguinte ao deploy, e o `diagnosticar_trava.js`
+>   lista as esquecidas; o "a coleta não passou" marcado cedo soltava a caixa da
+>   coleta da tarde (vale só depois do fim da janela) e a marca antiga soltava
+>   para sempre (vale a do último dia marcado); a "caixa não encontrada" passou a
+>   aceitar a esquecida e a impressa hoje não bipada, e o quadro vermelho lista
+>   as esquecidas; a coleta vazia (ou a que passou com venda presa) não fica
+>   mais "da vez"; "vendas do dia seguinte" com venda de hoje no PDF é recusado;
+>   a história da 206 escreve a troca do tempo de preparação; a faixa diz
+>   "(passou)" no corte da véspera. **Não confirmado** (fica como está): a
+>   agência solta pelo "a coleta não passou" — o R-SEQ-03 já a lista.
 >
 > ~~RASCUNHO, esperando a aprovação do dono. Nada construído.~~
 > Tipo: `REGRA` + `NOVIDADE` · risco 🔴 (trava nova na impressão da etiqueta de

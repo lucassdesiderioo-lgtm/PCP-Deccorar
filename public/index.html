@@ -3100,7 +3100,7 @@ async function upMany(fl){
     try{
       /* a saída é obrigatória (COLETA-EM-SEQUENCIA): {saida} · {dia_seguinte} · {sem_saida} */
       var j=await (await fetch('/api/lote/upload',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(Object.assign({pdf:await b64(files[i])}, saida||{}))})).json();
-      if(j.erro){ if(j.motivo==='saida'||j.motivo==='saida_obrigatoria'){ document.getElementById('res').innerHTML='<b style="color:#ff6b6b">'+j.erro+'</b>'; return; } continue; }
+      if(j.erro){ if(j.motivo==='saida'||j.motivo==='saida_obrigatoria'||j.motivo==='dia_seguinte_com_hoje'){ document.getElementById('res').innerHTML='<b style="color:#ff6b6b">'+j.erro+'</b>'; return; } continue; }
       saidaUpload.somar(j);
       nov+=j.novos; rep+=j.repetidas; rel+=(j.religadas||0); bloq+=(j.bloqueados||0); totQtd+=j.quantidade_duvida||0; if(j.conta_pdf&&!j.conta_pdf.fecha) contas.push(Object.assign({nome:files[i].name},j.conta_pdf)); ok++;
     }catch(e){}

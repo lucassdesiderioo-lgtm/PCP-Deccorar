@@ -135,17 +135,21 @@ const corteDe = (data, inicio) => (H.dia(db, data).coletas.find(c => c.inicio ==
   const v2 = ins({ horario:C2.id, sku:'BK120160CINZA' });
   const v1 = ins({ horario:C1.id, sku:'BK120160CINZA' });
   const v3 = ins({ horario:C2.id });
+  RELOGIO.fixar(hojeSql + ' 08:00');   // a 1ª coleta com a janela aberta
   let B = H.blocos(db);
   ok('dois blocos, na ordem do horário', B.coletas.length === 2 && B.coletas[0].id === C1.id && B.coletas[1].id === C2.id);
   ok('a da vez é a 1ª (não entregue)', B.vez === C1.id && B.coletas[0].da_vez === true && B.coletas[1].da_vez === false);
   ok('a 1ª tem 1 a imprimir, a 2ª tem 2', B.coletas[0].por_imprimir === 1 && B.coletas[1].por_imprimir === 2, JSON.stringify(B.coletas));
-  ok('a 1ª já passou ao meio-dia, a 2ª ainda não começou', B.coletas[0].estado === 'passou' && B.coletas[1].estado === 'antes');
+  ok('às 08:00 a 1ª está com a janela aberta, a 2ª ainda não começou', B.coletas[0].estado === 'janela' && B.coletas[1].estado === 'antes');
   r = await chamar('GET /api/proximo/:sku', {}, ANA, { sku:'BK120160CINZA' });
   ok('o bipe pega a venda da coleta mais cedo, mesmo com id maior', r.pedido && r.pedido.id === v1, JSON.stringify(r.pedido));
   ok('...e diz de qual coleta é', r.coleta_da_venda && r.coleta_da_venda.inicio === '07:00');
   ok('...sem aviso de fora da vez', !r.fora_da_vez);
   r = await chamar('GET /api/proximo/:sku', {}, ANA, { sku:'BK140140BEGE' });
   ok('a venda da 2ª coleta com a 1ª aberta avisa "fora da vez" (e deixa imprimir)', r.pedido && r.pedido.id === v3 && r.fora_da_vez && r.fora_da_vez.faltam === 1, JSON.stringify(r.fora_da_vez));
+  RELOGIO.fixar(hojeSql + ' 12:00');
+  B = H.blocos(db);
+  ok('ao meio-dia, com a 1ª passada e uma venda ainda por imprimir, a da vez é a 2ª (③ REVISÃO)', B.vez === C2.id && B.coletas[0].estado === 'passou', JSON.stringify(B.coletas));
   const pend = await chamar('GET /api/pendentes', {}, ANA);
   const lin = (Array.isArray(pend) ? pend : Object.values(pend).filter(x => x && x.codigo));
   ok('a lista diz a coleta de cada linha (horario_id)', lin.some(x => x.codigo === 'BK120160CINZA' && x.horario_id === C1.id) && lin.some(x => x.codigo === 'BK120160CINZA' && x.horario_id === C2.id), JSON.stringify(lin));
@@ -236,6 +240,83 @@ const corteDe = (data, inicio) => (H.dia(db, data).coletas.find(c => c.inicio ==
   /* antes do deploy não conta */
   db.prepare("UPDATE config SET valor=? WHERE chave='seq_desde'").run(hojeSql);
   ok('a devida antes do deploy (seq_desde) não trava', T.travada(db).travada === false);
+
+  console.log('\n── ③ REVISÃO (12/12/2026) ──');
+  limparLote(); db.prepare('DELETE FROM fim_dia').run();
+  db.prepare("UPDATE config SET valor=? WHERE chave='seq_desde'").run(ontem);
+  /* 1. a atrasada impressa e conferida HOJE não é esquecida */
+  const atr = ins({ estagio:'carregado', despacho:ontem, horario:C2.id, impresso:hojeSql+' 08:00:00', conferido:hojeSql+' 08:05:00', carrinho:'B' });
+  ok('R1 a atrasada impressa e conferida hoje não trava a 201 inteira', T.travada(db).travada === false, JSON.stringify(T.travada(db).esquecidas));
+  ok('R1 ...e, com a coleta dela ainda por passar, também não trava a entrega', T.travaEntrega(db).travada === false);
+  db.prepare('UPDATE lote SET horario_id=? WHERE id=?').run(C1.id, atr);
+  ok('R1 ...mas se a coleta dela já passou e ela continua no carrinho, trava a entrega', T.travaEntrega(db).travada === true, JSON.stringify(T.travaEntrega(db)));
+  limparLote();
+  /* 3a. "a coleta não passou" de ontem: hoje a coleta passa e ninguém fecha */
+  const ont = ins({ estagio:'carregado', despacho:ontem, horario:null, impresso:ontem+' 09:00:00', conferido:ontem+' 10:00:00', carrinho:'B' });
+  db.prepare("INSERT INTO fim_dia (dia, por, ids, em) VALUES (?, 'Ana', ?, ?)").run(ontem, JSON.stringify([ont]), ontem+' 18:00:00');
+  ok('R3a marcada "a coleta não passou" ontem, hoje não é esquecida', T.travada(db).travada === false);
+  ok('R3a ...mas, passada a última coleta de hoje sem entrega, trava a entrega', (RELOGIO.fixar(hojeSql+' 17:00'), T.travaEntrega(db).travada === true), JSON.stringify(T.travaEntrega(db)));
+  RELOGIO.fixar(hojeSql+' 12:00');
+  /* a marca de três dias atrás, com outro dia marcado depois sem ela, não solta */
+  db.prepare('DELETE FROM fim_dia').run();
+  const ante = db.prepare("SELECT date('now','localtime','-3 day') d").get().d;
+  db.prepare("UPDATE config SET valor=? WHERE chave='seq_desde'").run(ante);
+  db.prepare('UPDATE lote SET despachar_em=? WHERE id=?').run(ante, ont);
+  db.prepare("INSERT INTO fim_dia (dia, por, ids, em) VALUES (?, 'Ana', ?, ?)").run(ante, JSON.stringify([ont]), ante+' 18:00:00');
+  db.prepare("INSERT INTO fim_dia (dia, por, ids, em) VALUES (?, 'Ana', '[]', ?)").run(ontem, ontem+' 18:00:00');
+  ok('R3a a marca antiga, com um dia marcado depois sem a caixa, não solta mais', T.travada(db).travada === true, JSON.stringify(T.travada(db).esquecidas));
+  limparLote(); db.prepare('DELETE FROM fim_dia').run();
+  /* 3b. marcar às 10h não solta a caixa da coleta das 14h */
+  const c14 = ins({ estagio:'carregado', horario:C2.id, conferido:hojeSql+' 09:00:00', carrinho:'B' });
+  db.prepare("INSERT INTO fim_dia (dia, por, ids, em) VALUES (?, 'Ana', ?, ?)").run(hojeSql, JSON.stringify([c14]), hojeSql+' 10:00:00');
+  RELOGIO.fixar(hojeSql+' 17:00');
+  ok('R3b "a coleta não passou" marcado antes do fim da janela não solta a caixa dela', T.travaEntrega(db).travada === true, JSON.stringify(T.travaEntrega(db)));
+  db.prepare("UPDATE fim_dia SET em=? WHERE dia=?").run(hojeSql+' 16:30:00', hojeSql);
+  ok('R3b ...marcado depois do fim da janela, solta', T.travaEntrega(db).travada === false);
+  /* 3c. a de agência não se solta pelo "a coleta não passou" */
+  db.prepare("INSERT INTO config (chave,valor) VALUES (?, '11:00') ON CONFLICT(chave) DO UPDATE SET valor='11:00'").run('despacho_' + ['dom','seg','ter','qua','qui','sex','sab'][RELOGIO.diaSemana(hojeSql)]);
+  const agc = ins({ estagio:'embalado', mod:'agencia', conferido:hojeSql+' 09:00:00', carrinho:'AG' });
+  db.prepare("UPDATE fim_dia SET ids=? WHERE dia=?").run(JSON.stringify([c14, agc]), hojeSql);
+  ok('R3c a caixa de agência marcada antes do despacho não se solta', (db.prepare("UPDATE fim_dia SET em=? WHERE dia=?").run(hojeSql+' 10:00:00', hojeSql), T.travaEntrega(db).paradas.some(x => x.id === agc)));
+  db.prepare("UPDATE fim_dia SET em=? WHERE dia=?").run(hojeSql+' 16:30:00', hojeSql);
+  ok('R3c ...marcada depois do despacho, solta (D6 vale para a agência, cartão R-SEQ-03)', !T.travaEntrega(db).paradas.some(x => x.id === agc));
+  RELOGIO.fixar(hojeSql+' 12:00');
+  limparLote(); db.prepare('DELETE FROM fim_dia').run();
+  /* 4. "caixa não encontrada" solta a esquecida e a impressa hoje não bipada */
+  db.prepare("UPDATE config SET valor=? WHERE chave='seq_desde'").run(ontem);
+  const es2 = ins({ estagio:'carregado', despacho:ontem, impresso:ontem+' 09:00:00', conferido:ontem+' 10:00:00', carrinho:null });
+  let mr; try{ mr = T.marcarNaoEncontrada(db, { id:es2, motivo:'sumiu do canto', quem:ANA }); }catch(e){ mr = e; }
+  ok('R4 a esquecida pode ser marcada "caixa não encontrada"', mr && mr.ok === true, JSON.stringify(mr));
+  ok('R4 ...e sai da trava', T.travada(db).travada === false);
+  ok('R4 ...e vira pendência (lista das não encontradas)', T.naoEncontradas(db).some(x => x.id === es2));
+  const nb = ins({ estagio:'embalado' });
+  try{ mr = T.marcarNaoEncontrada(db, { id:nb, motivo:'não acho', quem:ANA }); }catch(e){ mr = e; }
+  ok('R4 a impressa hoje e não bipada (trava de entrega) também pode ser marcada', mr && mr.ok === true, JSON.stringify(mr));
+  ok('R4 ...e sai da trava de entrega', T.travaEntrega(db).travada === false);
+  limparLote();
+  /* 5. a coleta vazia não fica "da vez" */
+  ins({ horario:C2.id }); ins({ horario:C2.id });
+  B = H.blocos(db);
+  ok('R5 a coleta sem nenhuma venda não fica "da vez"', B.coletas[0].da_vez === false && B.vez === C2.id, JSON.stringify(B.coletas));
+  ok('R5 ...e diz que está vazia', B.coletas[0].vazia === true);
+  /* a 1ª coleta passou com venda que não imprime: a da vez é a 2ª */
+  ins({ horario:C1.id, estagio:'bloqueado' });
+  B = H.blocos(db);
+  ok('R5 a coleta que passou com venda presa não segura a da vez', B.vez === C2.id, JSON.stringify(B.coletas));
+  limparLote();
+  /* 6. "vendas do dia seguinte" com venda de hoje no PDF é recusado */
+  const htmlUp = require('fs').readFileSync(require('path').join(__dirname, 'exp_route.js'), 'utf8');
+  ok('R6 o upload confere: "vendas do dia seguinte" com venda de hoje no PDF é recusado', /dia_seguinte_com_hoje/.test(htmlUp));
+  /* 8. a história da 206 escreve a troca do tempo de preparação */
+  const h206 = require('fs').readFileSync(require('path').join(__dirname, 'public', 'coleta-horarios.html'), 'utf8');
+  ok('R8 a história da 206 escreve a troca do tempo de preparação', /acao==='preparacao'/.test(h206));
+  /* 9. o corte da véspera aparece como passado na faixa */
+  ok('R9 o relógio diz se o corte é do dia anterior', (H.status(db).coletas || []).every(x => 'corte_vespera' in x));
+  /* 2. o seq_desde nasce no dia seguinte ao do deploy */
+  const db2 = new (require('better-sqlite3'))(':memory:');
+  db2.exec("CREATE TABLE lote (id INTEGER PRIMARY KEY)");
+  T.garantirSchema(db2);
+  ok('R2 a caixa esquecida só conta a partir do dia SEGUINTE ao deploy', db2.prepare("SELECT valor FROM config WHERE chave='seq_desde'").get().valor === amanha);
 
   console.log('\n' + (falhas ? 'FALHARAM ' + falhas + ' de ' + casos : 'todos os ' + casos + ' casos passaram'));
   process.exit(falhas ? 1 : 0);

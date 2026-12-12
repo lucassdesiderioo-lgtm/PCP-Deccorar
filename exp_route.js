@@ -274,6 +274,18 @@ module.exports=function(app,db){
          do fim da leitura até a resposta tudo é síncrono, e o que outra pessoa
          fez enquanto o PDF era lido não entra na conta deste upload */
       if(req.recontarPendencias) req.recontarPendencias();
+      /* "VENDAS DO DIA SEGUINTE" COM VENDA DE HOJE NO PDF É RECUSADO (③ REVISÃO):
+         a opção que nunca falha viraria o jeito de não escolher a coleta, e a
+         venda de hoje entraria sem bloco na 201. Escolher a coleta é sempre
+         seguro: ela só marca a venda de hoje, e a do dia seguinte fica sem marca
+         do mesmo jeito. Nada foi gravado até aqui. */
+      if(diaSeguinte){
+        const hj=require('./relogio').hoje();
+        const deHoje=(orders||[]).filter(o=>o&&o.despacharEm===hj).length;
+        if(deHoje) return res.status(400).json({motivo:'dia_seguinte_com_hoje', de_hoje:deHoje,
+          erro:deHoje+(deHoje===1?' venda deste PDF é para hoje':' vendas deste PDF são para hoje')+
+            ': escolha a coleta. A coleta só marca as de hoje; as do dia seguinte ficam sem marca do mesmo jeito.'});
+      }
       const fname=require('path').join(LOTES,Date.now()+'.pdf'); fs.writeFileSync(fname,buf);
       /* A DEDUPLICACAO OLHA O HISTORICO INTEIRO, NAO SO O DIA.
          Pack ID e Venda sao numeros do Mercado Livre: cada volume tem o seu, e

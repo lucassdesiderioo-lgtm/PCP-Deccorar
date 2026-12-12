@@ -23,3 +23,4 @@ parametros:
 - 21/11/2026 — ficha criada em rascunho
 - 26/11/2026 — A urgência que nasce do PDF passou a contar todas as vendas até a próxima saída (o próximo dia de coleta), qualquer que seja o dia em que o PDF subiu: a venda de amanhã do PDF de hoje à noite continua urgente amanhã de manhã.
 - 12/12/2026 — Dizer para qual saída são as vendas passou a ser obrigatório: a coleta de hoje, a coleta nova que o Mercado Livre mostra (quem sobe o PDF pode acrescentar), ou "Vendas do dia seguinte", quando elas ainda não têm horário. O corte não se digita mais: é calculado pelo tempo de preparação. A escolha do PDF anterior do dia já vem marcada.
+- 12/12/2026 — "Vendas do dia seguinte" é recusado quando o PDF tem venda para hoje: escolha a coleta, que só marca as de hoje.

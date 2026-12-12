@@ -143,6 +143,7 @@ function desenhar(){
       if(e.acao==='copia') return '<div>'+quando+' · copiado da semana passada: '+esc(t(e.depois))+'</div>';
       if(e.acao==='confirmou_semana') return '<div>'+quando+' · <b>'+esc(e.usuario_nome||'?')+'</b> confirmou a semana</div>';
       if(e.acao==='conferiu') return '<div>'+quando+' · <b>'+esc(e.usuario_nome||'?')+'</b> conferiu no upload do PDF: está certo</div>';
+      if(e.acao==='preparacao') return '<div>'+quando+' · <b>'+esc(e.usuario_nome||'?')+'</b> mudou o tempo de preparação: '+esc(fmtH((e.antes||{}).preparacao_horas))+' h → '+esc(fmtH((e.depois||{}).preparacao_horas))+' h</div>';
       if(e.acao==='mudou') return '<div>'+quando+' · <b>'+esc(e.usuario_nome||'?')+'</b> avisou no upload do PDF: mudou no ML</div>';
       return '<div>'+quando+' · <b>'+esc(e.usuario_nome||'?')+'</b> ('+(e.origem==='upload'?'no upload do PDF':'nesta tela')+'): '+esc(t(e.antes))+' → '+esc(t(e.depois))+'</div>';
     }).join(''):'<div>Nenhuma mudança.</div>')+'</div>';

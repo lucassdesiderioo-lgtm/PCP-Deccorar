@@ -193,7 +193,10 @@ async function main(){
     eq('subir sem escolher é recusado (R-SEQ-01)', r.status, 400);
     eq('e diz o motivo', r.body.motivo, 'saida_obrigatoria');
     eq('e nada foi gravado', volume('V-NADA'), undefined);
-    r = await subir([vol({ venda:'V-SEM' })], { dia_seguinte:true });
+    r = await subir([vol({ venda:'V-HJ' })], { dia_seguinte:true });
+    eq('"vendas do dia seguinte" com venda de HOJE no PDF é recusado (③ REVISÃO)', r.status, 400);
+    eq('e diz quantas são de hoje', r.body.motivo === 'dia_seguinte_com_hoje' && r.body.de_hoje, 1);
+    r = await subir([vol({ venda:'V-SEM', despacharEm:null })], { dia_seguinte:true });   // sem data lida: não é "de hoje" para a recusa
     eq('"vendas do dia seguinte" passa sem saída', r.status, 200);
     eq('e a venda fica sem coleta marcada', volume('V-SEM').horario_id, null);
     ok('e a resposta avisa', r.body.saida && r.body.saida.sem_saida === true && r.body.saida.dia_seguinte === true);
@@ -464,7 +467,7 @@ async function main(){
     RELOGIO.fixar('2026-11-23 09:00');
     podeHorario = false; usuario = { id:3, nome:'Beto' };   // quem sobe o PDF é Operação, sem producao.lancar
     db.prepare("INSERT INTO producao (codigo,qtd,origem) VALUES ('BK100100CINZA',5,NULL)").run();   // ordem manual antiga
-    const pdfU = [vol({ venda:'V-URG-1', sku:'BK100100CINZA', despacharEm:'2026-11-23' }), vol({ venda:'V-URG-2', sku:'BK100100CINZA', despacharEm:'2026-11-23' })];
+    const pdfU = [vol({ venda:'V-URG-1', sku:'BK100100CINZA', despacharEm:null }), vol({ venda:'V-URG-2', sku:'BK100100CINZA', despacharEm:null })];   // sem data: entra como "dia seguinte" sem a recusa de venda de hoje
     r = await subir(pdfU, { dia_seguinte:true });
     eq('o upload de quem é Operação responde 200', r.status, 200);
     const urgN = () => db.prepare("SELECT COALESCE(SUM(qtd),0) t FROM producao WHERE origem='ml' AND urgente=1 AND codigo='BK100100CINZA' AND data=date('now','localtime')").get().t;

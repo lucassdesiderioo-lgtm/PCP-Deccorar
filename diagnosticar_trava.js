@@ -35,6 +35,15 @@ const caminhos = require('./caminhos');
       '  · ' + (c.modalidade || 'agencia') + (c.adiantada ? ' · adiantada, despacho ' + c.despachar_em : '') +
       (c.impresso_por ? ' · imprimiu ' + c.impresso_por : '')));
   });
-  if(!cx.length) console.log('Nenhuma: a 201 não amanhece travada.');
+  /* COLETA-EM-SEQUENCIA (R-SEQ-04): a caixa CONFERIDA num dia anterior que não
+     saiu da fábrica também trava. Só conta a devida a partir de `seq_desde` (o
+     dia seguinte ao deploy); aqui sai também a que ainda não conta, para quem
+     vai fechar o passivo antes. */
+  const esq = T.esquecidas(db);
+  const desde = (db.prepare("SELECT valor FROM config WHERE chave='seq_desde'").get() || {}).valor;
+  console.log('\nCAIXAS CONFERIDAS EM DIAS ANTERIORES QUE NÃO SAÍRAM (travam a 201): ' + esq.length + (desde ? '  · contam as devidas desde ' + desde : ''));
+  esq.forEach(c => console.log('   #' + c.id + '  NF ' + (c.nf || '—') + '  ' + (c.codigo || '') + '  ' + (c.buyer || '') +
+    '  · devida ' + c.devida + ' · ' + (c.carrinho ? 'carrinho ' + c.carrinho : 'sem carrinho')));
+  if(!cx.length && !esq.length) console.log('Nenhuma: a 201 não amanhece travada.');
   db.close(); fs.rmSync(tmp, { recursive:true, force:true });
 })().catch(e => { console.error(e); process.exit(1); });

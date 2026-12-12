@@ -449,7 +449,7 @@ function status(db){
     const ini = min(c.inicio), fim = min(c.fim);
     const estado = agora < ini ? 'antes' : agora < fim ? 'janela' : 'passou';
     return Object.assign({ id:c.id, ordem:c.ordem, inicio:c.inicio, fim:c.fim, corte:c.corte,
-      corte_conferir:!!c.corte_conferir, estado, minutos: ini - agora }, contar(db, 'horario_id=?', c.id));
+      corte_conferir:!!c.corte_conferir, corte_vespera:!!c.corte_vespera, estado, minutos: ini - agora }, contar(db, 'horario_id=?', c.id));
   });
   const proxima = coletas.find(c => c.estado !== 'passou') || null;
   const sem_marca = contar(db, `COALESCE(modalidade,'agencia')='coleta'
@@ -557,10 +557,17 @@ function blocos(db){
     const b = { id:c.id, ordem:c.ordem, inicio:c.inicio, fim:c.fim, corte:c.corte, corte_vespera:!!c.corte_vespera,
       estado: agora < min(c.inicio) ? 'antes' : agora < min(c.fim) ? 'janela' : 'passou',
       por_imprimir:k(n.por_imprimir), por_conferir:k(n.por_conferir), no_destino:k(n.no_destino), saiu:k(n.saiu), total:k(n.total) };
+    b.vazia = b.total === 0;
     b.entregue = b.total > 0 && b.por_imprimir === 0 && b.por_conferir === 0 && b.no_destino === 0;
-    if(!vez && !b.entregue) vez = b;
     return b;
   });
+  /* A DA VEZ (③ REVISÃO): a primeira com o que imprimir e cuja janela ainda não
+     passou; senão, a primeira com o que imprimir; senão, a primeira com caixa
+     ainda na fábrica. A coleta vazia nunca é a da vez, e a que passou com uma
+     venda presa (sem estoque, bloqueada) não esconde a seguinte (D1: é ordem). */
+  vez = out.find(b => b.por_imprimir > 0 && b.estado !== 'passou')
+     || out.find(b => b.por_imprimir > 0)
+     || out.find(b => !b.vazia && !b.entregue) || null;
   out.forEach(b => { b.da_vez = vez === b; });
   return { data:hoje, agora:R.hora(), preparacao_horas:preparacao(db), lancado:d.lancado && !d.rascunho,
     rascunho:d.rascunho, sem_coleta:d.sem_coleta, coletas:out, vez: vez ? vez.id : null };

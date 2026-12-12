@@ -755,7 +755,11 @@ function pills(b){
   return h;
 }
 function blocoColeta(b, linhas, caixas, n){
-  var aberto = b.da_vez || ABERTOS[b.id];
+  /* a coleta lançada sem nenhuma venda marcada não é a da vez (③ REVISÃO) */
+  if(b.vazia) return '<div class="blc depois"><div class="cab"><div class="num">'+b.ordem+'</div><div><div class="nome">Coleta '+esc(b.inicio)+' – '+esc(b.fim)+'</div>'
+    +'<div class="meta">nenhuma venda marcada para esta coleta</div></div></div></div>';
+  /* aberta: a da vez, a que já passou com o que imprimir, ou a que a pessoa abriu */
+  var aberto = b.da_vez || ABERTOS[b.id] || (b.estado==='passou' && !b.entregue && b.por_imprimir>0);
   var cls = b.entregue ? 'feita' : (b.estado==='passou' && !b.da_vez ? 'parada' : (b.da_vez ? 'vez' : 'depois'));
   if(b.da_vez && b.estado==='passou' && b.por_imprimir===0) cls='parada';
   var corpo = linhas.length||caixas.length ? linhasPend(linhas)+caixas.map(caixaNaColuna).join('') : '<div class="vazio" style="color:var(--green);padding:8px 0">✓ Nada faltando imprimir desta coleta</div>';
@@ -1204,6 +1208,22 @@ function desenharTrava(){
         +' · impressa em '+travaData(c.embalado_em)+(c.impresso_por?' por '+esc(c.impresso_por):'')
         +(c.adiantada?' <span class="tag">adiantada — despacho '+travaData(c.despachar_em)+'</span>':'')
         +(c.reimpressa?' <span class="tag" style="background:#fbf1db;color:#7a5200">reimpressa</span>':'')
+        +'</div>';
+      if(t.pode_resolver){
+        if(travaAbre[c.id]) h+='<div><input class="mot" id="tvMot'+c.id+'" placeholder="por que não foi encontrada?" autocomplete="off">'
+          +' <button class="primary" onclick="naoEncontrada('+c.id+')">Confirmar</button>'
+          +' <button class="ghost" onclick="travaAbre['+c.id+']=0;desenharTrava();voltaBipe()">Voltar</button></div>';
+        else h+='<button class="ghost" onclick="travaAbre['+c.id+']=1;desenharTrava();var i=$(\'#tvMot'+c.id+'\');if(i)i.focus()">Caixa não encontrada</button>';
+      }
+      h+='</div>';
+    });
+    /* A ESQUECIDA (COLETA-EM-SEQUENCIA, R-SEQ-04): conferida num dia anterior e
+       ainda na fábrica. Solta fechando a entrega na Conferência, marcando "a
+       coleta não passou", ou "caixa não encontrada" (③ REVISÃO). */
+    (t.esquecidas||[]).forEach(function(c){
+      h+='<div class="cx"><div class="q"><b style="font-size:17px">'+esc(c.buyer||'—')+'</b> · NF <b>'+esc(c.nf||'—')+'</b>'
+        +'<br><span class="sku">'+esc(c.codigo||'')+'</span> · conferida em '+travaData(c.conferido_em)
+        +' · <b>'+(c.carrinho==='AG'?'no Carro da agência':(c.carrinho?'no Carrinho '+esc(c.carrinho):'sem carrinho'))+'</b>, entrega não fechada'
         +'</div>';
       if(t.pode_resolver){
         if(travaAbre[c.id]) h+='<div><input class="mot" id="tvMot'+c.id+'" placeholder="por que não foi encontrada?" autocomplete="off">'

@@ -212,10 +212,10 @@
   "R-SEG-02": "17d4fcbc6e8a3f64",
   "R-SEG-03": "14a2394e05e3a602",
   "R-SEQ-00": "6312cb91a7f22499",
-  "R-SEQ-01": "3fb6b23c24e552ca",
-  "R-SEQ-02": "c21bf8545be03c4f",
-  "R-SEQ-03": "9f3f010d64563543",
-  "R-SEQ-04": "7fd77040e9c5b540",
+  "R-SEQ-01": "bedf1dfce06536e0",
+  "R-SEQ-02": "d85c117d8a385ce9",
+  "R-SEQ-03": "9aa66da488826659",
+  "R-SEQ-04": "25c37803f8917199",
   "R-SMA-01": "7dde84f5e0feab88",
   "R-SMA-02": "586462077e1730c1",
   "R-SMA-03": "a11f6b74aa1c4d1d",
@@ -429,7 +429,8 @@
    "linhas": [
     "21/11/2026 — ficha criada em rascunho",
     "26/11/2026 — A urgência que nasce do PDF passou a contar todas as vendas até a próxima saída (o próximo dia de coleta), qualquer que seja o dia em que o PDF subiu: a venda de amanhã do PDF de hoje à noite continua urgente amanhã de manhã.",
-    "12/12/2026 — Dizer para qual saída são as vendas passou a ser obrigatório: a coleta de hoje, a coleta nova que o Mercado Livre mostra (quem sobe o PDF pode acrescentar), ou \"Vendas do dia seguinte\", quando elas ainda não têm horário. O corte não se digita mais: é calculado pelo tempo de preparação. A escolha do PDF anterior do dia já vem marcada."
+    "12/12/2026 — Dizer para qual saída são as vendas passou a ser obrigatório: a coleta de hoje, a coleta nova que o Mercado Livre mostra (quem sobe o PDF pode acrescentar), ou \"Vendas do dia seguinte\", quando elas ainda não têm horário. O corte não se digita mais: é calculado pelo tempo de preparação. A escolha do PDF anterior do dia já vem marcada.",
+    "12/12/2026 — \"Vendas do dia seguinte\" é recusado quando o PDF tem venda para hoje: escolha a coleta, que só marca as de hoje."
    ],
    "situacao": "rascunho"
   },
@@ -514,7 +515,8 @@
     "25/11/2026 — a caixa de várias persianas com um item cancelado pelo Mercado Livre depois da etiqueta não trava mais a tela; ela continua esperando decisão no card das canceladas",
     "25/11/2026 — no ar: a conferência nos carrinhos, a entrega por carrinho e a trava do dia seguinte passaram a valer na fábrica",
     "26/11/2026 — O aviso \"sem estoque\" passou a contar também as vendas da próxima saída (o próximo dia de coleta) cujo PDF já subiu: \"só 2 livres para 3 de hoje e 4 de amanhã — faltam 5\". A lista \"Faltam imprimir\" continua só com as de hoje.",
-    "12/12/2026 — A lista do que falta imprimir da coleta virou um bloco por coleta, na ordem do horário: a da vez em cima e em destaque, as seguintes recolhidas, a entregue em verde. O bipe pega primeiro a venda da coleta mais cedo e avisa quando a venda é de uma coleta que não é a da vez (imprime igual). A venda do dia seguinte só imprime com o dia de hoje entregue: com caixa de hoje sem bipe, ou bipada de uma coleta que já passou e ainda no carrinho, a tela diz o que falta e não imprime. A caixa bipada num dia anterior que não saiu da fábrica também trava a tela."
+    "12/12/2026 — A lista do que falta imprimir da coleta virou um bloco por coleta, na ordem do horário: a da vez em cima e em destaque, as seguintes recolhidas, a entregue em verde. O bipe pega primeiro a venda da coleta mais cedo e avisa quando a venda é de uma coleta que não é a da vez (imprime igual). A venda do dia seguinte só imprime com o dia de hoje entregue: com caixa de hoje sem bipe, ou bipada de uma coleta que já passou e ainda no carrinho, a tela diz o que falta e não imprime. A caixa bipada num dia anterior que não saiu da fábrica também trava a tela.",
+    "12/12/2026 — A coleta sem nenhuma venda marcada não fica mais como a da vez, e a que já passou com uma venda presa não esconde a seguinte. A caixa bipada hoje (mesmo de venda atrasada) não trava a tela inteira; a de dia anterior que não saiu aparece listada no quadro vermelho, e quem tem a permissão \"Caixa não encontrada\" pode soltá-la. O \"a coleta não passou\" só libera as vendas do dia seguinte se for marcado depois do horário da coleta."
    ],
    "situacao": "rascunho"
   },

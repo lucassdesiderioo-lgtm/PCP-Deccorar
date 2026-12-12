@@ -161,6 +161,9 @@
     erro('');
     var sel = el.querySelector('input[name=saidaEsc]:checked');
     var esc_ = sel ? sel.value : null;
+    /* "dia seguinte" com a correção do horário em andamento descartaria o que foi
+       digitado: pede para terminar a correção antes (③ REVISÃO) */
+    if(esc_ === 'ds' && dia.pode_editar && (corrigindo || dia.mudou)){ var mc = 'Termine a correção do horário de hoje antes: escolha a coleta e suba, ou recarregue a tela.'; erro(mc); throw new Error(mc); }
     if(esc_ === 'ds'){ lembrar('ds'); return { dia_seguinte:true }; }
     /* o dia sem saída para escolher: sobe sem saída (o servidor confere) */
     if(dia.mudou && !dia.pode_editar) return { sem_saida:true };
