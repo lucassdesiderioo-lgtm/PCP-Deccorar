@@ -2985,7 +2985,8 @@ foi desenhada num protótipo antes da regra. O que parece bug e não é:
 `/api/proximo`, na ordem do `fila_dia.js`, no quadro do upload ou nos blocos da
 201** — e `node teste_horario_coleta.js`, `node teste_trava_dia.js` e `node
 teste_etiqueta.js`. **Depois do deploy, recarregue os tablets da Etiqueta de
-Venda e o computador que sobe o PDF.** ⚠️ Construído, falta subir. Ainda não
+Venda e o computador que sobe o PDF.** ✅ **No ar desde 12/12/2026** (subiu no
+deploy do PR #388, com o backup e o teste de segurança). ⚠️ Ainda não
 provado com dado real: o primeiro dia com duas coletas nos blocos, a primeira
 adiantada recusada com o carrinho esquecido, e o tempo de preparação trocado na 206.
 
@@ -3910,7 +3911,8 @@ Fase 6 da spec `QUEM-FEZ-E-REVISAO` (linha em `docs/DECISOES.md`). O `auth.js`
 
 ### ⚠️ CADA UM TROCA O PRÓPRIO PIN, E A TROCA DERRUBA OS OUTROS APARELHOS (26/11/2026)
 
-Spec `docs/specs/LOGIN-PESSOAL.md`, fase 1 (construída, falta subir); duas linhas em
+Spec `docs/specs/LOGIN-PESSOAL.md`, fase 1 (no ar desde 12/12/2026, no deploy do PR #388; ainda não
+provado com dado real: a primeira troca de PIN derrubando os outros aparelhos); duas linhas em
 `docs/DECISOES.md`. O caso: uma pessoa imprimia as etiquetas com o próprio login e
 conferia na 202 com o login de outra, e a R-SEG-01 virava uma pessoa só.
 

@@ -4,8 +4,8 @@
 STATUS
 Situação: APROVADA pelo dono em 26/11/2026 ("pode ser o painel, eu caio às 5h, pode seguir")
 Criada em: 26/11/2026
-Última atualização: 26/11/2026
-Fase atual: 1 construída, falta subir · próxima: fase 2
+Última atualização: 12/12/2026
+Fase atual: 1 no ar desde 12/12/2026 (deploy do PR #388; falta a prova com dado real) · próxima: fase 2
 Fases: 1 ☑  2 ☐  3 ☐  4 ☐
 Respostas do dono (26/11/2026): P1 sim, o login "Painel da fábrica" isento do corte e da
   inatividade · P2 o Lucas cai às 5h (a inatividade dele fica para a fase 2) · P3 15 minutos
