@@ -270,7 +270,7 @@ module.exports=[
   const b=cena();
   const p=pedido.criar({revenda_id:b.ml.id, tipo:'pedido', ml_venda:'2000034500000001'},DIRETOR);
   item(p);
-  igual(pedido.daVendaMl(['2000034500000001']),null,'o rascunho ainda nao e o pedido da caixa');
+  igual(pedido.daVendaMl(['2000034500000001']).marco,'rascunho','o rascunho aparece COMO rascunho (a 201 o mostra em ambar, e nao "sem pedido")');
   pedido.enviar(p.id,DIRETOR);
   igual(!!pedido.daVendaMl(['2000034500000001']),true,'enviado, sim');
   // o canal nao troca com pedido de venda do ML de pe, nem em rascunho
@@ -287,6 +287,39 @@ module.exports=[
   const d=require('../dados/boleto');
   const r=d.aprovadosSemBoleto(b.ml.id);
   igual(r.quantos,0,'o pedido do ML nao espera boleto');
+}},
+
+/* ── ③ REVISAO, rodada 3 ── */
+{nome:'③ trocar a venda nao apaga o cliente final digitado a mao; troca so o que veio do PDF',
+ executar({igual}){
+  const b=cena();
+  const pdf={'2000012400000001':{venda:'2000012400000001', sob_medida:true, persianas:1, comprador:'Ana Errada'},
+             '2000012400000002':{venda:'2000012400000002', sob_medida:true, persianas:1, comprador:'Apelido ML'}};
+  vendas.ligar(n=>pdf[n]||null);
+  // a ordem da spec: o escritorio digita o comprador, depois a venda
+  const p=pedido.criar({revenda_id:b.ml.id},DIRETOR);
+  pedido.editar(p.id,{cliente_final:'Maria Digitada'},DIRETOR);
+  pedido.editar(p.id,{ml_venda:'2000012400000099'},DIRETOR);
+  igual(pedido.porId(p.id).cliente_final,'Maria Digitada','venda que nao chegou: o digitado fica');
+  pedido.editar(p.id,{ml_venda:'2000012400000002'},DIRETOR);
+  igual(pedido.porId(p.id).cliente_final,'Maria Digitada','venda que chegou: o digitado fica (a tela avisa a diferenca)');
+  // o comprador que VEIO DO PDF acompanha a venda
+  const q=pedido.criar({revenda_id:b.ml.id, ml_venda:'2000012400000001'},DIRETOR);
+  igual(pedido.porId(q.id).cliente_final,'Ana Errada','veio do PDF');
+  pedido.editar(q.id,{ml_venda:'2000012400000099'},DIRETOR);
+  igual(pedido.porId(q.id).cliente_final,null,'o comprador da venda errada sai, e a venda nova ainda nao chegou');
+  vendas.ligar(null);
+}},
+
+{nome:'③ o pedido enviado e depois cancelado continua segurando o canal da revenda',
+ executar({recusa}){
+  const b=cena();
+  const t=revendas.tabelas()[0];
+  const r=revendas.criar({razao_social:'R3', nome_fantasia:'R3', tabela_id:t.id},DIRETOR);
+  revendas.definirVendedor(r.id,1,DIRETOR);
+  const p=pedido.criar({revenda_id:r.id, tipo:'pedido'},DIRETOR);
+  item(p); pedido.enviar(p.id,DIRETOR); pedido.cancelar(p.id,'x',DIRETOR);
+  recusa(()=>revendas.editar(r.id,{canal:'mercado_livre'},DIRETOR),'canal_com_pedido','cancelado depois de enviado segura');
 }}
 
 ];

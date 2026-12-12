@@ -162,6 +162,7 @@ async function novoPedido(){
 
 // ── Um pedido aberto ──────────────────────────────────────────────────────
 async function abrir(id){
+  vendaDigitada=null;   // abrir de novo mostra a venda gravada: o recusado so fica enquanto a recusa esta na tela
   aberto=await api('/api/pedidos/'+id);
   erro=null; novaPeca=null;
   if(aberto.itens.length===0&&!modelo) await carregarCatalogo();

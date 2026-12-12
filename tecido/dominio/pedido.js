@@ -140,14 +140,18 @@ function compradorDoPdf(campos,p){
   if(campos.cliente_final!==undefined) return;
   const trocou=campos.ml_venda!==undefined&&(!p||campos.ml_venda!==p.ml_venda);
   if(!trocou) return;
-  /* ⚠️ TROCAR A VENDA TROCA O COMPRADOR (③ REVISAO): a venda digitada errada e
-     corrigida deixava o comprador da errada no pedido, e ele saia na etiqueta de
-     producao — a troca entre clientes que a spec existe para evitar. A venda
-     nova que ainda nao chegou deixa o cliente final vazio. */
-  const c=campos.ml_venda?vendasMl.consultar(campos.ml_venda):{ok:false};
-  const novo=(c.ok&&c.venda&&c.venda.comprador)?String(c.venda.comprador).trim()||null:null;
+  /* ⚠️ O COMPRADOR QUE VEIO DO PDF ACOMPANHA A VENDA; O DIGITADO A MAO FICA
+     (③ REVISAO, rodadas 1 e 3). A venda digitada errada e corrigida deixava o
+     comprador da errada no pedido, e ele saia na etiqueta de producao. Mas o
+     escritorio tambem digita o comprador antes da venda (a spec: "sem o PDF, o
+     escritorio digita"), e esse nome nao se apaga. A regua: o cliente final so
+     e trocado quando esta vazio ou e o comprador da venda de antes. */
+  const comprador=n=>{ if(!n) return null; const c=vendasMl.consultar(n);
+    return (c.ok&&c.venda&&c.venda.comprador)?String(c.venda.comprador).trim()||null:null; };
+  const novo=comprador(campos.ml_venda);
   if(!p){ if(novo) campos.cliente_final=novo; return; }
-  campos.cliente_final=novo;
+  const atual=p.cliente_final||null;
+  if(!atual||atual===comprador(p.ml_venda)) campos.cliente_final=novo;
 }
 
 function criar(dados,usuario){

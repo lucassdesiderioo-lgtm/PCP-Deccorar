@@ -92,6 +92,7 @@ const etq = fs.readFileSync('etq_route.js', 'utf8');
 ok('a 201 manda pedido_sm só para sob medida', /pedido_sm:\(s\.sob_medida&&p\)\?require\('\.\/sobmedida_venda'\)\.pedidoDoVolume\(p,db\):null/.test(etq));
 const tela = fs.readFileSync('public/embalagem.html', 'utf8');
 ok('a tela desenha o pedido ligado', /col \+= pedidoSmTxt\(r\.pedido_sm\)/.test(tela) && /function pedidoSmTxt\(/.test(tela));
+ok('③ o pedido em rascunho (ou reaberto) aparece em âmbar como rascunho, e não como "sem pedido"', /ps\.situacao==='ligado'&&ps\.marco==='rascunho'/.test(tela));
 ok('⚠️ e não trava: a fase 1 não esconde nem desliga o botão de imprimir', !/pedido_sm[^\n]*(disabled|return;)/.test(tela));
 
 console.log('\n' + (casos - falhas) + ' ok, ' + falhas + ' falha(s)');

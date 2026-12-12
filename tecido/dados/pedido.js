@@ -43,8 +43,11 @@ const COLUNAS=['revenda_id','tipo','marco','numero','enviado_em','enviado_por',
 /* A VENDA DO ML EM PEDIDO DE PE (SOBMEDIDA-VENDA-ML): o cancelado solta a venda. */
 const porVendaMl=(venda,fora)=>db.prepare("SELECT id, numero, marco FROM sm_pedido "+
   "WHERE ml_venda=? AND marco<>'cancelado' AND id<>? ORDER BY id DESC LIMIT 1").get(venda,fora||0);
+/* a 201: o pedido de pe, de revenda do canal ML. O rascunho vem COM o marco, e
+   a tela o mostra em ambar (③ REVISAO: some-lo dizia "sem pedido" a um pedido
+   reaberto, que nao se lanca de novo). */
 const daVendasMl=vendas=>vendas.length?db.prepare("SELECT "+CAMPOS+" "+DE+
-  " WHERE p.ml_venda IN ("+vendas.map(()=>'?').join(',')+") AND p.marco IN ('enviado','aprovado') "+
+  " WHERE p.ml_venda IN ("+vendas.map(()=>'?').join(',')+") AND p.marco<>'cancelado' "+
   " AND r.canal='mercado_livre' ORDER BY p.id DESC LIMIT 1")
   .get(...vendas):null;
 /* As persianas de pe do pedido, e quantas ja terminaram a EMBALAGEM. A regua e

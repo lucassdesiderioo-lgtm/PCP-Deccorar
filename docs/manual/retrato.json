@@ -252,11 +252,11 @@
   "R-SMI-05": "e9d7a250951d9c9d",
   "R-SMI-06": "4b21a9aeac517261",
   "R-SMI-07": "4c4e0ebf8f9a4219",
-  "R-SMJ-01": "cb7ca0ea03253950",
+  "R-SMJ-01": "758ad44360e4b9c9",
   "R-SMJ-02": "ecf815243cf9eb75",
   "R-SMJ-03": "bae88aee455dbe04",
-  "R-SMJ-04": "50b5a53eb46972e3",
-  "R-SMJ-05": "34e9f03c7e09a80f",
+  "R-SMJ-04": "404b0eef7aad656e",
+  "R-SMJ-05": "d48000a4886fe3e2",
   "R-SMK-01": "842597dc246d579f",
   "R-SMK-02": "d755789fedf32f81",
   "R-SMK-03": "720dc2da67227e58",
@@ -526,7 +526,8 @@
     "12/12/2026 — A caixa marcada \"Caixa não encontrada\" sai do carrinho, para não ir na entrega como se tivesse ido; marcar de novo uma caixa já decidida volta a abrir a pendência.",
     "12/12/2026 — O filtro Todas / Agência / Coleta continua; a coleta aparece em blocos dentro dele, e o bipe pega primeiro a coleta mais cedo.",
     "12/12/2026 — Ao bipar um SKU sob medida, a tela mostra o pedido do sob medida ligado à venda (\"Pedido nº … · 2 persianas · 1 pronta\"), ou \"Sem pedido no sob medida\" em âmbar. Só mostra: imprime como antes.",
-    "12/12/2026 — O quadro do pedido do sob medida fica âmbar quando ainda falta persiana pronta, ou quando a caixa tem outro número de persianas que o pedido; só aparece pedido já enviado."
+    "12/12/2026 — O quadro do pedido do sob medida fica âmbar quando ainda falta persiana pronta, ou quando a caixa tem outro número de persianas que o pedido; só aparece pedido já enviado.",
+    "12/12/2026 — O pedido do sob medida que ainda está em rascunho (ou foi reaberto) aparece em âmbar como rascunho, para pedir ao escritório que o envie."
    ],
    "situacao": "rascunho"
   },
@@ -873,7 +874,8 @@
    "linhas": [
     "21/11/2026 — ficha criada em rascunho",
     "12/12/2026 — A revenda ganhou o campo Canal: \"Revenda\" ou \"Mercado Livre\". A do Mercado Livre não tem limite de crédito nem boleto, e o canal não se troca depois de um pedido enviado.",
-    "12/12/2026 — A revenda do Mercado Livre não mostra crédito nem o campo de limite, e o canal também não se troca quando um rascunho já tem a venda do ML."
+    "12/12/2026 — A revenda do Mercado Livre não mostra crédito nem o campo de limite, e o canal também não se troca quando um rascunho já tem a venda do ML.",
+    "12/12/2026 — O canal também não se troca quando a revenda já teve um pedido enviado, mesmo que ele tenha sido cancelado depois."
    ],
    "situacao": "rascunho"
   },
@@ -890,7 +892,8 @@
    "linhas": [
     "21/11/2026 — ficha criada em rascunho",
     "12/12/2026 — O pedido de uma revenda do canal Mercado Livre tem o campo \"Venda do Mercado Livre\" (obrigatório para enviar, uma venda por pedido), entra sem preço e diz se a venda já chegou no PDF. O comprador do PDF vem para o cliente final, e a etiqueta de produção leva o final da venda.",
-    "12/12/2026 — Trocar a venda do Mercado Livre troca também o cliente final pelo comprador da venda nova; a tela mostra o comprador do PDF e avisa quando o cliente final é outro. A venda e o pack da mesma caixa não podem estar em dois pedidos."
+    "12/12/2026 — Trocar a venda do Mercado Livre troca também o cliente final pelo comprador da venda nova; a tela mostra o comprador do PDF e avisa quando o cliente final é outro. A venda e o pack da mesma caixa não podem estar em dois pedidos.",
+    "12/12/2026 — Corrigido no mesmo dia: trocar a venda só troca o cliente final quando ele estava vazio ou era o comprador da venda de antes; o nome digitado à mão fica."
    ],
    "situacao": "rascunho"
   },

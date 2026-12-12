@@ -932,7 +932,7 @@
 - **Status:** em código (28/10/2026).
 
 ### R-SMJ-01 · A revenda tem um canal; a do Mercado Livre não tem limite nem boleto
-- **Regra:** `sm_revenda.canal` é `revenda` (padrão) ou `mercado_livre`, escolhido na 610. A revenda do canal ML recusa limite de crédito (`canal_sem_credito`) e boleto (`canal_sem_boleto`), a 610 não oferece limite nem mostra crédito para ela, e o pedido dela fica fora de "aprovados sem boleto". O canal não se troca com pedido enviado, nem com rascunho que já tem a venda do ML (`canal_com_pedido`).
+- **Regra:** `sm_revenda.canal` é `revenda` (padrão) ou `mercado_livre`, escolhido na 610. A revenda do canal ML recusa limite de crédito (`canal_sem_credito`) e boleto (`canal_sem_boleto`), a 610 não oferece limite nem mostra crédito para ela, e o pedido dela fica fora de "aprovados sem boleto". O canal não se troca com pedido que já foi enviado alguma vez (mesmo cancelado depois), nem com rascunho que já tem a venda do ML (`canal_com_pedido`).
 - **Por quê:** a venda do ML já está paga no ML (spec `SOBMEDIDA-VENDA-ML`, R1).
 - **Teste que trava:** `venda_ml.test.js`.
 - **Status:** em código (12/12/2026), falta subir.
@@ -950,13 +950,13 @@
 - **Status:** em código (12/12/2026), falta subir.
 
 ### R-SMJ-04 · A conferência com o PDF só avisa, e o comprador vem para o cliente final
-- **Regra:** o pedido pergunta ao PCP pela venda (a porta `vendas_pcp.js` ↔ `sobmedida_venda.consultar`): `nao_chegou`, `nao_sob_medida`, `persianas_diferentes` ou `ok`; sem porta ou com a porta falhando, `sem_consulta`. Nada trava. **O comprador acompanha a venda:** ao lançar ou ao TROCAR a venda, o cliente final passa a ser o comprador da venda nova (vazio se ela ainda não chegou), porque o comprador da venda errada sairia na etiqueta de produção. O cliente final mandado no mesmo envio — inclusive vazio, de propósito — é o que vale. A 611 mostra o comprador do PDF e avisa quando o cliente final é outro. A etiqueta de produção imprime "venda ML final" com os 6 últimos dígitos.
+- **Regra:** o pedido pergunta ao PCP pela venda (a porta `vendas_pcp.js` ↔ `sobmedida_venda.consultar`): `nao_chegou`, `nao_sob_medida`, `persianas_diferentes` ou `ok`; sem porta ou com a porta falhando, `sem_consulta`. Nada trava. **O comprador que veio do PDF acompanha a venda, e o digitado à mão fica:** ao lançar a venda, o comprador do PDF entra no cliente final vazio; ao TROCAR a venda, o cliente final só é trocado quando está vazio ou é o comprador da venda de antes (vira o da venda nova, ou vazio se ela ainda não chegou) — o comprador da venda errada sairia na etiqueta de produção. O nome digitado à mão nunca é apagado, e o cliente final mandado no mesmo envio — inclusive vazio, de propósito — é o que vale. A 611 mostra o comprador do PDF e avisa quando o cliente final é outro. A etiqueta de produção imprime "venda ML final" com os 6 últimos dígitos.
 - **Por quê:** o PDF pode chegar antes ou depois da peça (o dono, 12/12/2026); travar seria a armadilha #6.
 - **Teste que trava:** `venda_ml.test.js` e `teste_venda_ml_sobmedida.js`.
 - **Status:** em código (12/12/2026), falta subir.
 
 ### R-SMJ-05 · A 201 mostra o pedido ligado, sem travar (fase 1)
-- **Regra:** no bipe de um SKU sob medida, a 201 pergunta ao sob medida (`sobmedida_venda.pedidoDoVolume`, pela venda ou pelo pack) e mostra *"Pedido nº N no sob medida · X persianas · Y prontas"*. Só conta pedido **enviado ou aprovado** de revenda do canal ML (o rascunho ainda não é o pedido da caixa). Pronta = toda linha da embalagem **que gera etiqueta** terminada (a régua do `faltamEmbalar`: o kit não conta). O quadro fica âmbar quando falta persiana pronta ou quando a caixa tem outro número de persianas sob medida que o pedido; *"Sem pedido no sob medida"* em âmbar; e a etiqueta só com "Envio:" diz que não tem número para procurar. Imprime como sempre: a trava é a fase 2.
+- **Regra:** no bipe de um SKU sob medida, a 201 pergunta ao sob medida (`sobmedida_venda.pedidoDoVolume`, pela venda ou pelo pack) e mostra *"Pedido nº N no sob medida · X persianas · Y prontas"*. Só conta pedido de pé de revenda do canal ML; o pedido em **rascunho** (ainda não enviado, ou reaberto) aparece em âmbar *"Pedido … em rascunho no sob medida"*, e não como "sem pedido" (lançar de novo seria recusado). Pronta = toda linha da embalagem **que gera etiqueta** terminada (a régua do `faltamEmbalar`: o kit não conta). O quadro fica âmbar quando falta persiana pronta ou quando a caixa tem outro número de persianas sob medida que o pedido; *"Sem pedido no sob medida"* em âmbar; e a etiqueta só com "Envio:" diz que não tem número para procurar. Imprime como sempre: a trava é a fase 2.
 - **Teste que trava:** `teste_venda_ml_sobmedida.js` e `venda_ml.test.js`.
 - **Status:** em código (12/12/2026), falta subir.
 
