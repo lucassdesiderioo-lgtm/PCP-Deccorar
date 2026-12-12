@@ -22,3 +22,4 @@ parametros: corte_seg = Horário de corte padrão da segunda-feira, despacho_seg
 ## Mudanças
 - 21/11/2026 — ficha criada em rascunho
 - 12/12/2026 — O corte de cada coleta deixou de ser digitado: é o início da janela menos o tempo de preparação, que se cadastra nesta tela (começa em 5 horas). Trocar o tempo vale na hora para hoje e os dias seguintes; os dias que passaram ficam com o corte que tinham.
+- 12/12/2026 — Subir o PDF sem dizer a saída deixou de ser possível, menos no dia em que não há saída para escolher (avisaram que o horário mudou, ou "sem coleta").

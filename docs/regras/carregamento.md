@@ -69,7 +69,7 @@ Etiqueta de Venda ────┤
 ## A coleta na Etiqueta de Venda e no Carregamento
 
 ### R-COL-01 · "Faltam imprimir" são duas listas, e o filtro decide o que o bipe pega
-- **Regra:** `GET /api/pendentes` devolve **uma linha por SKU e por modalidade**, e a tela mostra Agência e Coleta lado a lado. O filtro **Todas / Agência / Coleta** fica salvo por aparelho (`localStorage.etq_modo`). Em "Todas" o bipe pega a venda mais urgente do SKU; num filtro ele **só** pega vendas daquela lista (`/api/proximo/:sku?modo=`), e quando o SKU só tem venda na outra lista a resposta traz `na_outra_lista` e a tela diz isso. O bipe da coleta mostra a tarja violeta **antes** de imprimir.
+- **Regra:** `GET /api/pendentes` devolve **uma linha por SKU e por modalidade**, e a tela mostra Agência e Coleta lado a lado. O filtro **Todas / Agência / Coleta** fica salvo por aparelho (`localStorage.etq_modo`). Em "Todas" o bipe pega a venda mais urgente do SKU; num filtro ele **só** pega vendas daquela lista (`/api/proximo/:sku?modo=`), e quando o SKU só tem venda na outra lista a resposta traz `na_outra_lista` e a tela diz isso. O bipe da coleta mostra a tarja violeta **antes** de imprimir. **Desde 12/12/2026 a coleta aparece em blocos, um por coleta, e o bipe segue a ordem da coleta mais cedo** (`fila_dia.ORDEM_BIPE`, R-SEQ-02); o filtro e o `na_outra_lista` continuam.
 - **Por quê:** é quem cola a etiqueta que decide onde a caixa para. "SKU não está no lote" para uma venda que está na outra lista seria mentira.
 - **Exceções:** nenhuma. A etiqueta sai igual e o estoque baixa igual (−1).
 - **Teste que trava:** `teste_etiqueta.js`.
@@ -109,7 +109,7 @@ disse. Tela **206 Horários de coleta** (`/coleta-horarios`) e o quadro
 - **Status:** no ar desde 05/11/2026 (PRs #292 e #293); falta a prova com dado real.
 
 ### R-HCO-05 · Nada trava
-- **Regra:** o PDF sobe sem saída escolhida (D1), e a tela avisa em âmbar que as vendas ficam "sem coleta marcada". Só se recusa a saída que não existe ou não é de hoje — antes de ler o PDF, nada gravado.
+- **Regra:** ~~o PDF sobe sem saída escolhida (D1), e a tela avisa em âmbar que as vendas ficam "sem coleta marcada".~~ **Desde 12/12/2026 a saída é obrigatória** (R-SEQ-01): sem saída, só no dia em que não há saída para escolher. Só se recusa a saída que não existe ou não é de hoje — antes de ler o PDF, nada gravado.
 - **Status:** no ar desde 05/11/2026 (PRs #292 e #293); falta a prova com dado real.
 
 ### R-HCO-06 · O relógio conta até o INÍCIO da janela
@@ -471,7 +471,7 @@ disse. Tela **206 Horários de coleta** (`/coleta-horarios`) e o quadro
 - **Status:** no ar desde 25/11/2026 (PRs #375 e #377).
 
 ### R-TRV-03 · O que solta a trava
-- **Regra:** o bipe na 202; separar como venda cancelada; ou, sem persiana para repor, quem tem `expedicao.caixa_nao_encontrada` (Supervisor, sensível) marca **"caixa não encontrada"** com motivo — a caixa não muda de estágio nem de saldo, e vira a pendência "Etiqueta de Venda — caixa não encontrada" na 204 até alguém resolver com o que foi decidido com o ML (ou até a caixa aparecer e ser bipada).
+- **Regra:** o bipe na 202; separar como venda cancelada; ou, sem persiana para repor, quem tem `expedicao.caixa_nao_encontrada` (Supervisor, sensível) marca **"caixa não encontrada"** com motivo — a caixa não muda de estágio nem de saldo (desde 12/12/2026 sai do carrinho, R-SEQ-03), e vira a pendência "Etiqueta de Venda — caixa não encontrada" na 204 até alguém resolver com o que foi decidido com o ML (ou até a caixa aparecer e ser bipada).
 - **Por quê:** a venda está parada; decidir com o Mercado Livre (spec §6).
 - **Teste que trava:** `teste_trava_dia.js`.
 - **Status:** no ar desde 25/11/2026 (PRs #375 e #377).
