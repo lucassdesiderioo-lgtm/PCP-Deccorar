@@ -5566,8 +5566,9 @@ A fábrica tem **duas operações**: a medida padrão (tudo até a §18, banco
 >
 > **Rode `cd tecido && npm test` (o `venda_ml.test.js`) e `node
 > teste_venda_ml_sobmedida.js` ao mexer no canal, no `ml_venda`, no envio do
-> pedido, nas duas portas ou no quadro da 201.** ⚠️ Construído, falta subir.
-> Ainda não provado com dado real: o primeiro pedido do ML lançado com a venda e a
+> pedido, nas duas portas ou no quadro da 201.** ✅ **No ar desde 12/12/2026**
+> (PR #388): o dono fez o backup, o deploy (a migração 43 rodou) e o teste de
+> segurança. ⚠️ Ainda não provado com dado real: o primeiro pedido do ML lançado com a venda e a
 > 201 mostrando o pedido ligado.
 
 > ⚠️ **CANCELAR O BOLETO FECHA A BAIXA PEDIDA DELE** (CONSERTO de 12/11/2026,

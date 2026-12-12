@@ -24,3 +24,4 @@ parametros:
 - 12/12/2026 — O pedido de uma revenda do canal Mercado Livre tem o campo "Venda do Mercado Livre" (obrigatório para enviar, uma venda por pedido), entra sem preço e diz se a venda já chegou no PDF. O comprador do PDF vem para o cliente final, e a etiqueta de produção leva o final da venda.
 - 12/12/2026 — Trocar a venda do Mercado Livre troca também o cliente final pelo comprador da venda nova; a tela mostra o comprador do PDF e avisa quando o cliente final é outro. A venda e o pack da mesma caixa não podem estar em dois pedidos.
 - 12/12/2026 — Corrigido no mesmo dia: trocar a venda só troca o cliente final quando ele estava vazio ou era o comprador da venda de antes; o nome digitado à mão fica.
+- 12/12/2026 — no ar: a venda do Mercado Livre ligada ao pedido do sob medida (fase 1) passou a valer na fábrica
