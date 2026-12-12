@@ -2,7 +2,7 @@
 
 > **STATUS — 12/12/2026: APROVADA PELO DONO** (protótipo da 201: *"ficou bom, pode
 > seguir com a construção"*) · **construída em 12/12/2026, falta subir** ·
-> `teste_coleta_sequencia.js` (93) · cartões **R-SEQ-00 a 04** em
+> `teste_coleta_sequencia.js` (96) · cartões **R-SEQ-00 a 04** em
 > `docs/regras/carregamento.md`; quatro linhas em `docs/DECISOES.md`.
 >
 > **O que mudou na construção** (vale o que está aqui):
@@ -56,6 +56,15 @@
 >   (é de propósito). **Em dúvida, para o dono:** "vendas do dia seguinte"
 >   deixa entrar sem marca a venda atrasada — recusar travaria o PDF antigo
 >   subido de novo num dia sem coleta lançada.
+>
+> - **Rodada 3 (a última, 12/12/2026)** consertou, com teste antes: a caixa
+>   marcada "não encontrada" ficava no carrinho e saía na entrega como se tivesse
+>   ido (agora sai do carrinho); marcar de novo não reabria a pendência
+>   resolvida; o diagnóstico dizia "não amanhece travada" com a trava de entrega
+>   ativa. **Fica aberto** (sem nova rodada, R5): a "não encontrada" achada e
+>   bipada de novo continua fora das travas, porque o re-bipe da caixa já
+>   conferida não muda a hora da conferência — ela fica na pendência da 204 até
+>   alguém decidir ou até ir numa entrega.
 >
 > ~~RASCUNHO, esperando a aprovação do dono. Nada construído.~~
 > Tipo: `REGRA` + `NOVIDADE` · risco 🔴 (trava nova na impressão da etiqueta de

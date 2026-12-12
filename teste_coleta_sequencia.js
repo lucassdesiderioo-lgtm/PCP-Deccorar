@@ -331,6 +331,11 @@ const corteDe = (data, inicio) => (H.dia(db, data).coletas.find(c => c.inicio ==
   try{ mr = T.marcarNaoEncontrada(db, { id:par, motivo:'não está no carrinho', quem:ANA }); }catch(e){ mr = e; }
   ok('S1b ...e o Supervisor pode marcá-la "caixa não encontrada"', mr && mr.ok === true, JSON.stringify(mr && (mr.message||mr)));
   ok('S1b ...e ela sai da trava de entrega', !T.travaEntrega(db).paradas.some(x => x.id === par));
+  ok('R3-2 ...e sai do carrinho (não vai na entrega como se tivesse ido)', db.prepare('SELECT carrinho FROM lote WHERE id=?').get(par).carrinho == null);
+  /* R3-3. marcar de novo a caixa cuja pendência já foi resolvida reabre a pendência */
+  db.prepare("UPDATE lote SET nao_encontrada_em=?, nao_encontrada_resolvida_em=?, nao_encontrada_resposta='x', conferido_em=?, carrinho='A' WHERE id=?").run(hojeSql+' 00:00:00', hojeSql+' 00:00:30', hojeSql+' 00:01:00', par);
+  try{ mr = T.marcarNaoEncontrada(db, { id:par, motivo:'sumiu de novo', quem:ANA }); }catch(e){ mr = e; }
+  ok('R3-3 marcada de novo depois de resolvida, a pendência volta', mr && mr.ok === true && T.naoEncontradas(db).some(x => x.id === par), JSON.stringify(mr && (mr.message||mr)));
   limparLote();
   /* 2-2. marcada "não encontrada" e depois achada e bipada volta às travas */
   db.prepare("UPDATE config SET valor=? WHERE chave='seq_desde'").run(velha);
@@ -354,6 +359,7 @@ const corteDe = (data, inicio) => (H.dia(db, data).coletas.find(c => c.inicio ==
   const diag = require('fs').readFileSync(require('path').join(__dirname, 'diagnosticar_trava.js'), 'utf8');
   ok('S5 o diagnóstico lista as esquecidas sem o corte do deploy', /esquecidas\(db,\s*\{\s*todas:\s*true/.test(diag));
   ok('S5 ...e a trava de entrega', /travaEntrega\(db/.test(diag));
+  ok('R3-4 o diagnóstico não diz "não amanhece travada" com a trava de entrega ativa', /te\s*&&\s*te\.travada/.test(diag));
 
   /* 2. o seq_desde nasce no dia seguinte ao do deploy */
   const db2 = new (require('better-sqlite3'))(':memory:');

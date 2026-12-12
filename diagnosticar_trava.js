@@ -53,6 +53,6 @@ const caminhos = require('./caminhos');
     console.log('\nTRAVA DE ENTREGA (segura a venda do dia seguinte agora): ' + (te.travada ? te.n + ' caixa(s)' : 'nada'));
     if(te.travada) console.log('   ' + T.fraseEntrega(te));
   }
-  if(!cx.length && !contam.length) console.log('Nenhuma: a 201 não amanhece travada.');
+  if(!cx.length && !contam.length && !(te && te.travada)) console.log('Nenhuma: a 201 não amanhece travada.');
   db.close(); fs.rmSync(tmp, { recursive:true, force:true });
 })().catch(e => { console.error(e); process.exit(1); });

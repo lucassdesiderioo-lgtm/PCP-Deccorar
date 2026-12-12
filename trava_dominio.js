@@ -244,8 +244,14 @@ function marcarNaoEncontrada(db, { id, motivo, quem }){
      e a impressa hoje e não bipada da trava de entrega (③ REVISÃO) */
   const travaHoje = () => { try{ const t = travaEntrega(db); return t.nao_conferidas.concat(t.paradas).some(c => c.id === o.id); }catch(e){ return false; } };
   if(!estaTravando(db, o.id) && !ehEsquecida(db, o.id) && !travaHoje()) throw erro(409, 'esta caixa não está travando a Etiqueta de Venda');
+  /* ③ REVISÃO, rodada 3: a caixa que não se acha SAI do carrinho (como o "não
+     achei" da recontagem, R-CRR-04) — senão a entrega do carrinho a levava como
+     se tivesse ido, e a pendência sumia calada; e marcar de novo REABRE a
+     pendência que já tinha sido resolvida. */
   db.prepare(`UPDATE lote SET nao_encontrada_em=datetime('now','localtime'), nao_encontrada_por=?,
-      nao_encontrada_por_id=?, nao_encontrada_motivo=? WHERE id=?`)
+      nao_encontrada_por_id=?, nao_encontrada_motivo=?, carrinho=NULL,
+      nao_encontrada_resolvida_em=NULL, nao_encontrada_resolvida_por=NULL,
+      nao_encontrada_resolvida_por_id=NULL, nao_encontrada_resposta=NULL WHERE id=?`)
     .run(quem.nome || '', quem.id != null ? quem.id : null, m, o.id);
   return { ok:true, id:o.id };
 }
