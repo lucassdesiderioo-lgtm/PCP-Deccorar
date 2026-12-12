@@ -48,7 +48,7 @@ const porVendaMl=(venda,fora)=>db.prepare("SELECT id, numero, marco FROM sm_pedi
    reaberto, que nao se lanca de novo). */
 const daVendasMl=vendas=>vendas.length?db.prepare("SELECT "+CAMPOS+" "+DE+
   " WHERE p.ml_venda IN ("+vendas.map(()=>'?').join(',')+") AND p.marco<>'cancelado' "+
-  " AND r.canal='mercado_livre' ORDER BY p.id DESC LIMIT 1")
+  " AND r.canal='mercado_livre' ORDER BY (p.marco='rascunho'), p.id DESC LIMIT 1")
   .get(...vendas):null;
 /* As persianas de pe do pedido, e quantas ja terminaram a EMBALAGEM. A regua e
    a do `faltamEmbalar` (dados/producao.js): so a linha de embalagem que GERA

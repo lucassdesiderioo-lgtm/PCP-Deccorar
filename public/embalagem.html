@@ -496,7 +496,7 @@ function pedidoSmTxt(ps){
   /* o pedido reaberto (ou ainda não enviado) aparece COMO rascunho, e não como
      "sem pedido": lançar de novo seria recusado (③ REVISÃO) */
   if(ps.situacao==='ligado'&&ps.marco==='rascunho') return caixa('#fbf1db','#e7cb8c',
-    '⚠ Pedido '+(ps.numero?'nº '+esc(ps.numero):'')+' em rascunho no sob medida',
+    '⚠ Pedido '+(ps.numero?'nº '+esc(ps.numero)+' ':'')+'em rascunho no sob medida',
     'A venda está num pedido que ainda não foi enviado (ou foi reaberto). Peça ao escritório para enviar.');
   if(ps.situacao==='ligado'){
     var n=ps.persianas||0, pr=ps.prontas||0, cx=ps.persianas_caixa;

@@ -175,7 +175,7 @@ function editar(id,dados,usuario){
      numa revenda que cobra boleto (ou o contrario), sem nada dizendo. */
   if(campos.canal!==undefined&&campos.canal!==r.canal)
     exigir(!d.temPedido(id),'canal_com_pedido',
-      'O canal desta revenda não se troca: ela já tem pedido enviado (ou um rascunho com a venda do ML). Cadastre outra revenda.');
+      'O canal desta revenda não se troca: ela já teve pedido enviado (mesmo que cancelado ou reaberto depois), ou tem um rascunho com a venda do ML. Cadastre outra revenda.');
   if(campos.canal==='mercado_livre'||(campos.canal===undefined&&ehMl(r)))
     exigir(r.valor_limite_credito_centavos==null,'canal_sem_credito',
       'Tire o limite de crédito antes: a revenda do Mercado Livre não tem crédito, a venda já está paga no ML.');

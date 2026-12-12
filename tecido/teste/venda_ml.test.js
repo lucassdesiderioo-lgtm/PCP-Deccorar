@@ -265,7 +265,7 @@ module.exports=[
   vendas.ligar(null);
 }},
 
-{nome:'③ a 201 nao mostra rascunho como ligado, nem pedido de revenda que nao e do ML',
+{nome:'③ a 201 mostra o rascunho COMO rascunho, e o canal nao troca com rascunho que tem a venda',
  executar({igual,recusa}){
   const b=cena();
   const p=pedido.criar({revenda_id:b.ml.id, tipo:'pedido', ml_venda:'2000034500000001'},DIRETOR);
