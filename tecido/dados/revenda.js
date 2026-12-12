@@ -136,7 +136,7 @@ const registrarPreco=p=>db.prepare(
 const historico=(alvo,alvo_id)=>db.prepare(
   'SELECT * FROM sm_preco_historico WHERE alvo=? AND alvo_id=? ORDER BY id DESC').all(alvo,alvo_id);
 
-const temPedido=id=>!!db.prepare("SELECT 1 FROM sm_pedido WHERE revenda_id=? AND marco<>'rascunho' LIMIT 1").get(id);
+const temPedido=id=>!!db.prepare("SELECT 1 FROM sm_pedido WHERE revenda_id=? AND (marco NOT IN ('rascunho','cancelado') OR (ml_venda IS NOT NULL AND marco<>'cancelado')) LIMIT 1").get(id);
 
 module.exports={temPedido,listar,porId,porNome,criar,atualizar,vencidos,
   enderecos,endereco,enderecoPorApelido,criarEndereco,atualizarEndereco,apagarEndereco,tirarPadrao,

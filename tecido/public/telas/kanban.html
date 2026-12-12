@@ -156,7 +156,7 @@ function desenhar(q){
     if(col.valor_total_centavos!==undefined&&col.valor_total_centavos!==null)
       c.appendChild(el('div',{class:'soma'},[(col.valor_piso?'≥ ':'')+dinheiro(col.valor_total_centavos/100)
         +(col.sem_preco_canal?' · +'+col.sem_preco_canal+' do Mercado Livre, sem preço':'')]));
-    else c.appendChild(el('div',{class:'soma'},[' ']));
+    else c.appendChild(el('div',{class:'soma'},[col.sem_preco_canal?col.sem_preco_canal+' do Mercado Livre, sem preço':' ']));
     if(!col.cartoes.length)
       /* ⚠️ COLUNA VAZIA DIZ O QUE O VAZIO SIGNIFICA. "Nada aqui" se parece
          com tela quebrada — a lição da 4-C, onde a primeira leitura deu

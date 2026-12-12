@@ -500,6 +500,8 @@ function pedidoSmTxt(ps){
   }
   if(ps.situacao==='sem_pedido') return caixa('#fbf1db','#e7cb8c','⚠ Sem pedido no sob medida',
     'Esta venda não foi lançada como pedido no sob medida. Peça ao escritório para lançar, com o número da venda.');
+  if(ps.situacao==='sem_numero') return caixa('#fbf1db','#e7cb8c','⚠ Esta etiqueta não traz número de venda nem de pack',
+    'Não dá para achar o pedido no sob medida. Confira a peça pelo cliente.');
   return caixa('#fbf1db','#e7cb8c','⚠ Não deu para conferir o pedido no sob medida','Pode imprimir; confira a peça pelo cliente.');
 }
 function esc(s){ return String(s==null?'':s).replace(/[&<>"']/g,function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; }); }

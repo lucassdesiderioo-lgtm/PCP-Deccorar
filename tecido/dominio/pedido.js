@@ -63,6 +63,17 @@ function vendaMl(valor,revenda,proprio){
   exigir(!outro,'venda_ml_repetida',
     'A venda '+t+' ja esta no pedido '+(outro&&(outro.numero||('rascunho #'+outro.id)))+
     '. Uma venda do ML vai em um pedido so; cancele o outro antes.');
+  /* ⚠️ A VENDA E O PACK DA MESMA CAIXA SAO A MESMA CAIXA (③ REVISAO): com o PDF
+     ja chegado, os outros numeros dela (a venda e o pack) tambem nao podem
+     estar noutro pedido — senao a caixa ficaria ligada a meio pacote. */
+  const c=vendasMl.consultar(t);
+  if(c.ok&&c.venda) for(const n of [c.venda.venda,c.venda.pack].map(x=>String(x||'').replace(/\D/g,''))){
+    if(!n||n===t) continue;
+    const o=d.porVendaMl(n,proprio);
+    exigir(!o,'venda_ml_repetida',
+      'A venda '+t+' e do mesmo pacote ('+n+') que ja esta no pedido '+(o&&(o.numero||('rascunho #'+o.id)))+
+      '. Lance o pacote num pedido so, com todas as persianas dele.');
+  }
   return t;
 }
 const ativo=i=>!i.cancelado_em;
@@ -124,12 +135,19 @@ function camposCabecalho(dados,revenda,proprio){
 /* O COMPRADOR VEM DO PDF para o cliente final, quando ele esta vazio e a
    pessoa nao digitou nada: nunca escreve por cima do digitado. */
 function compradorDoPdf(campos,p){
-  const venda=campos.ml_venda!==undefined?campos.ml_venda:(p&&p.ml_venda);
-  if(!venda) return;
-  if(campos.cliente_final!==undefined&&campos.cliente_final) return;
-  if(campos.cliente_final===undefined&&p&&p.cliente_final) return;
-  const c=vendasMl.consultar(venda);
-  if(c.ok&&c.venda&&c.venda.comprador) campos.cliente_final=String(c.venda.comprador).trim()||null;
+  /* ⚠️ VAZIO DE PROPOSITO APAGA: quem mandou o cliente final (mesmo vazio)
+     decidiu, e o PDF nao escreve por cima (③ REVISAO). */
+  if(campos.cliente_final!==undefined) return;
+  const trocou=campos.ml_venda!==undefined&&(!p||campos.ml_venda!==p.ml_venda);
+  if(!trocou) return;
+  /* ⚠️ TROCAR A VENDA TROCA O COMPRADOR (③ REVISAO): a venda digitada errada e
+     corrigida deixava o comprador da errada no pedido, e ele saia na etiqueta de
+     producao — a troca entre clientes que a spec existe para evitar. A venda
+     nova que ainda nao chegou deixa o cliente final vazio. */
+  const c=campos.ml_venda?vendasMl.consultar(campos.ml_venda):{ok:false};
+  const novo=(c.ok&&c.venda&&c.venda.comprador)?String(c.venda.comprador).trim()||null:null;
+  if(!p){ if(novo) campos.cliente_final=novo; return; }
+  campos.cliente_final=novo;
 }
 
 function criar(dados,usuario){

@@ -329,6 +329,12 @@ function vendaMl(p){
         ', e este pedido tem '+m.persianas_pedido+'. Confira (pode estar sendo lançado aos poucos).';
     if(m.situacao==='ok'&&m.nf) txt+=' NF '+m.nf+'.';
     box.appendChild(el('p',{class:s[0]==='falta'?'falta':'nota'},[txt]));
+    /* o comprador do PDF, para conferir contra o cliente final (③ REVISAO) */
+    if(m.comprador){
+      box.appendChild(el('p',{class:'nota'},['Comprador no PDF: ',el('b',{},[m.comprador])]));
+      if(p.cliente_final&&p.cliente_final!==m.comprador)
+        box.appendChild(el('p',{class:'falta'},['⚠ O cliente final ("'+p.cliente_final+'") não é o comprador desta venda. Confira antes de enviar.']));
+    }
   }
   return box;
 }

@@ -218,6 +218,75 @@ module.exports=[
   igual(!!col,true,'o pedido do ML esta no quadro');
   igual(col.sem_preco_canal>=1,true,'a coluna conta o do ML');
   igual(col.valor_piso,false,'e a soma nao vira piso por causa dele');
+}},
+
+/* ── ③ REVISAO (12/12/2026): os achados confirmados, cada um com o teste que
+   reprova o defeito antes do conserto ── */
+
+{nome:'③ a persiana pronta conta como pronta: o kit da ficha (sem etiqueta) nao segura a conta',
+ executar({igual,db}){
+  cena();
+  const p=pedidoMl('2000088880000001');
+  pedido.enviar(p.id,DIRETOR); pedido.aprovar(p.id,DIRETOR);
+  db.prepare("UPDATE sm_pedido_componente SET terminado_em=datetime('now') WHERE gera_etiqueta=1 "+
+    "AND item_id IN (SELECT id FROM sm_pedido_item WHERE pedido_id=?)").run(p.id);
+  const r=pedido.daVendaMl(['2000088880000001']);
+  igual(r.persianas,1,'uma persiana');
+  igual(r.prontas,1,'e ela esta pronta (a mesma regua do faltamEmbalar)');
+}},
+
+{nome:'③ trocar a venda troca o comprador; apagar o cliente final de proposito nao volta',
+ executar({igual}){
+  const b=cena();
+  const pdf={'2000012300000001':{venda:'2000012300000001', sob_medida:true, persianas:1, comprador:'Ana Errada'},
+             '2000012300000002':{venda:'2000012300000002', sob_medida:true, persianas:1, comprador:'Bruno Certo'}};
+  vendas.ligar(n=>pdf[n]||null);
+  const p=pedido.criar({revenda_id:b.ml.id, ml_venda:'2000012300000001'},DIRETOR);
+  igual(pedido.porId(p.id).cliente_final,'Ana Errada','veio da venda digitada');
+  pedido.editar(p.id,{ml_venda:'2000012300000002'},DIRETOR);
+  igual(pedido.porId(p.id).cliente_final,'Bruno Certo','a venda corrigida traz o comprador dela');
+  pedido.editar(p.id,{cliente_final:''},DIRETOR);
+  igual(pedido.porId(p.id).cliente_final,null,'vazio de proposito apaga, e o PDF nao escreve de novo');
+  pedido.editar(p.id,{ml_venda:'2000012300000099'},DIRETOR);
+  igual(pedido.porId(p.id).cliente_final,null,'venda que nao chegou: o cliente final fica vazio, nao com o comprador antigo');
+  vendas.ligar(null);
+}},
+
+{nome:'③ a venda e o pack da mesma caixa nao ficam em dois pedidos',
+ executar({igual,recusa}){
+  cena();
+  const caixa={venda:'2000045600000001', pack:'2000015600000009', sob_medida:true, persianas:2, comprador:'Carla'};
+  vendas.ligar(n=>(n===caixa.venda||n===caixa.pack)?caixa:null);
+  const a=pedidoMl(caixa.pack,2);
+  const e=recusa(()=>pedidoMl(caixa.venda),'venda_ml_repetida','a venda do mesmo pacote');
+  igual(/pacote|pack/i.test(e.message||e.mensagem||''),true,'a recusa explica que e o mesmo pacote');
+  pedido.cancelar(a.id,'x',DIRETOR);
+  igual(!!pedidoMl(caixa.venda).id,true,'cancelado o primeiro, entra');
+  vendas.ligar(null);
+}},
+
+{nome:'③ a 201 nao mostra rascunho como ligado, nem pedido de revenda que nao e do ML',
+ executar({igual,recusa}){
+  const b=cena();
+  const p=pedido.criar({revenda_id:b.ml.id, tipo:'pedido', ml_venda:'2000034500000001'},DIRETOR);
+  item(p);
+  igual(pedido.daVendaMl(['2000034500000001']),null,'o rascunho ainda nao e o pedido da caixa');
+  pedido.enviar(p.id,DIRETOR);
+  igual(!!pedido.daVendaMl(['2000034500000001']),true,'enviado, sim');
+  // o canal nao troca com pedido de venda do ML de pe, nem em rascunho
+  const r2=revendas.criar({razao_social:'ML 2', nome_fantasia:'ML 2', canal:'mercado_livre'},DIRETOR);
+  pedido.criar({revenda_id:r2.id, ml_venda:'2000034500000002'},DIRETOR);
+  recusa(()=>revendas.editar(r2.id,{canal:'revenda'},DIRETOR),'canal_com_pedido','rascunho com venda segura o canal');
+}},
+
+{nome:'③ a revenda do ML nao entra em "aprovados sem boleto"',
+ executar({igual}){
+  const b=cena();
+  const p=pedidoMl('2000023400000001');
+  pedido.enviar(p.id,DIRETOR); pedido.aprovar(p.id,DIRETOR);
+  const d=require('../dados/boleto');
+  const r=d.aprovadosSemBoleto(b.ml.id);
+  igual(r.quantos,0,'o pedido do ML nao espera boleto');
 }}
 
 ];

@@ -76,6 +76,11 @@ console.error = log;
 ok('a porta que estoura não derruba a 201: "sem_consulta"', r && r.situacao === 'sem_consulta');
 SV.ligar(null);
 
+SV.ligar(() => ({ id:1 }));
+r = SV.pedidoDoVolume({ venda:null, packId:null });
+ok('③ a etiqueta só com "Envio:" (sem venda nem pack) diz "sem_numero", e não "sem_pedido"', r && r.situacao === 'sem_numero', JSON.stringify(r));
+SV.ligar(null);
+
 console.log('\n3. o lugar');
 const server = fs.readFileSync('server.js', 'utf8');
 ok('o server.js liga a ida (vendasMl) no montar do sob medida', /vendasMl:\s*n\s*=>\s*require\('\.\/sobmedida_venda'\)\.consultar\(db,\s*n\)/.test(server));

@@ -28,7 +28,7 @@ function consultar(db, numero){
   const n = digitos(numero);
   if(n.length < 6) return null;
   const vols = db.prepare(`SELECT id, codigo, buyer, nf, venda, packId FROM lote
-    WHERE (REPLACE(COALESCE(venda,''),' ','')=? OR REPLACE(COALESCE(packId,''),' ','')=?)
+    WHERE (venda=? OR packId=?)
       AND COALESCE(teste,0)=0 AND estagio<>'cancelado'`).all(n, n);
   if(!vols.length) return null;
   const sobMedida = db.prepare(`SELECT COALESCE(m.sob_medida,0) sm FROM skus s
@@ -54,8 +54,12 @@ const ligada = () => !!porta;
 function pedidoDoVolume(lote){
   if(!lote) return null;
   if(!porta) return { situacao:'sem_consulta' };
+  /* A etiqueta so com "Envio:" (R-PDF-11) nao tem venda nem pack: nao ha o que
+     procurar, e a frase nao pode mandar "lancar com o numero da venda". */
+  const ns = [digitos(lote.venda), digitos(lote.packId)].filter(x => x.length >= 6);
+  if(!ns.length) return { situacao:'sem_numero' };
   try{
-    const p = porta([digitos(lote.venda), digitos(lote.packId)].filter(x => x.length >= 6));
+    const p = porta(ns);
     return p ? Object.assign({ situacao:'ligado' }, p) : { situacao:'sem_pedido' };
   }catch(e){
     console.error('[sobmedida] a porta do pedido da venda do ML falhou:', e && e.message);

@@ -44,14 +44,17 @@ const COLUNAS=['revenda_id','tipo','marco','numero','enviado_em','enviado_por',
 const porVendaMl=(venda,fora)=>db.prepare("SELECT id, numero, marco FROM sm_pedido "+
   "WHERE ml_venda=? AND marco<>'cancelado' AND id<>? ORDER BY id DESC LIMIT 1").get(venda,fora||0);
 const daVendasMl=vendas=>vendas.length?db.prepare("SELECT "+CAMPOS+" "+DE+
-  " WHERE p.ml_venda IN ("+vendas.map(()=>'?').join(',')+") AND p.marco<>'cancelado' ORDER BY p.id DESC LIMIT 1")
+  " WHERE p.ml_venda IN ("+vendas.map(()=>'?').join(',')+") AND p.marco IN ('enviado','aprovado') "+
+  " AND r.canal='mercado_livre' ORDER BY p.id DESC LIMIT 1")
   .get(...vendas):null;
-/* As persianas de pe do pedido, e quantas ja terminaram a EMBALAGEM: a peca so
-   esta pronta quando todo componente do setor embalagem dela terminou. */
+/* As persianas de pe do pedido, e quantas ja terminaram a EMBALAGEM. A regua e
+   a do `faltamEmbalar` (dados/producao.js): so a linha de embalagem que GERA
+   etiqueta — o kit que vai dentro e outra linha do setor embalagem, nunca e
+   bipado e nunca termina (③ REVISAO: contado, nenhuma persiana ficava pronta). */
 const prontasDoPedido=pedido_id=>db.prepare(
   "SELECT COUNT(*) AS persianas, "+
-  "  SUM(CASE WHEN EXISTS(SELECT 1 FROM sm_pedido_componente c WHERE c.item_id=i.id AND c.setor='embalagem') "+
-  "       AND NOT EXISTS(SELECT 1 FROM sm_pedido_componente c WHERE c.item_id=i.id AND c.setor='embalagem' AND c.terminado_em IS NULL) "+
+  "  SUM(CASE WHEN EXISTS(SELECT 1 FROM sm_pedido_componente c WHERE c.item_id=i.id AND c.setor='embalagem' AND c.gera_etiqueta=1) "+
+  "       AND NOT EXISTS(SELECT 1 FROM sm_pedido_componente c WHERE c.item_id=i.id AND c.setor='embalagem' AND c.gera_etiqueta=1 AND c.terminado_em IS NULL) "+
   "      THEN 1 ELSE 0 END) AS prontas "+
   "FROM sm_pedido_item i WHERE i.pedido_id=? AND i.cancelado_em IS NULL").get(pedido_id);
 
