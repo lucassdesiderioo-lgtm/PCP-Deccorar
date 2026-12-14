@@ -2,7 +2,7 @@
 tela: 104
 titulo: Problemas
 situacao: rascunho
-atualizada_em: 2026-11-23
+atualizada_em: 2026-12-14
 cartoes: R-REV-06, R-EMB-11
 parametros: 
 ---
@@ -27,3 +27,4 @@ parametros:
 - 23/11/2026 — Na Revisão, se o registro da peça com problema não tiver resposta em 20 segundos, a tela avisa: confira nesta lista se ela entrou antes de registrar de novo.
 - 23/11/2026 — A peça achada na Embalagem é a que estava reservada para quem embalava; sem reserva, a mais antiga daquele SKU.
 - 23/11/2026 — Na Revisão, o código bipado por engano na observação da peça com problema não vai mais junto para esta lista, nem com o leitor mais lento.
+- 14/12/2026 — A persiana com defeito devolvida pela Embalagem aparece aqui como achada na embalagem; já estava no ar, nada muda no uso.

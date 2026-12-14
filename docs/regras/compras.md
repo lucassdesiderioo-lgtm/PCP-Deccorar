@@ -19,7 +19,7 @@
 - Por quê:          um cadastro só para comprar, receber, contar e saber o preço médio de tudo.
 - Exceções:         nenhuma.
 - Teste que trava:  `teste_material.js`
-- Status:           em código desde 07/11/2026, falta subir.
+- Status:           no ar desde 07/11/2026 (PR #305).
 - História:         `historia/compras.md`, fase 1.
 
 ### R-CMP-02 · "Vai para a ficha técnica" é marca explícita
@@ -83,7 +83,7 @@
 - Por quê:          o dono quer o saldo andando pela persiana produzida, e a contagem continua corrigindo — a diferença é a perda.
 - Exceções:         material por volume (o rolo) e sem saldo nunca saem pela ficha; o material que sai pela ficha não muda para "por volume" pelo cadastro.
 - Teste que trava:  `teste_material.js`, `teste_fichas_material.js`
-- Status:           em código desde 11/11/2026, falta subir.
+- Status:           no ar — a fase 1 da COMPRAS-E-RECEBIMENTO desde 07/11/2026 (PR #305), a saída pela ficha desde 12/11/2026 (PR #337).
 - História:         fase 1 da COMPRAS-E-RECEBIMENTO; fase 4 da FICHAS-NO-CADASTRO-UNICO.
 
 ### R-CMP-10 · Cadastro rápido, e a #33 inteira nas colunas novas

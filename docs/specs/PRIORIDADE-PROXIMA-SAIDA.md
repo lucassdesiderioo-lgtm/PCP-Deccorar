@@ -1,7 +1,7 @@
 # PRIORIDADE-PROXIMA-SAIDA — a venda da próxima saída vira prioridade assim que o PDF sobe
 
 > **STATUS — 26/11/2026: APROVADA PELO DONO** (*"a, sem coleta no sábado, pode
-> seguir"*) · **as duas fases construídas juntas em 26/11/2026, falta subir** ·
+> seguir"*) · **as duas fases construídas juntas em 26/11/2026; no ar desde 12/12/2026, no mais tardar (subiu com o `main` no deploy do PR #388)** ·
 > `teste_prioridade_dia.js` (47) · cartões R-PRI-01 a 03 em
 > `docs/regras/expedicao.md`; linha em `docs/DECISOES.md`.
 >

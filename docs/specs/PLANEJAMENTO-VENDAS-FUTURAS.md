@@ -22,7 +22,7 @@
 >   **livre** (CLAUDE.md §3, R-PLN-06); a 401 mostra "Livre" e se atualiza a cada
 >   minuto. **E, no mesmo dia (CONSERTO, opção (a) do dono)**, o "Pronto para
 >   coleta" com *"entregue o pacote na próxima coleta"* vai para a próxima coleta
->   lançada na 206, e não mais para amanhã "a confirmar" — construído, falta subir.
+>   lançada na 206, e não mais para amanhã "a confirmar" — no ar desde 12/12/2026, no mais tardar (subiu com o `main` no deploy do PR #388).
 > - A chave da fase 4 só é ligada pelo **Admin Geral** (o setor; o §7 não cria
 >   ação nova, a rota confere). As rotas novas de leitura (`/futuras`, `/janelas`)
 >   caem em `@admin`, como a 401. A fase 3 vale a partir do deploy.

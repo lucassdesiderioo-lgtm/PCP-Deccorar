@@ -1,6 +1,6 @@
 # EMBALAGEM-DEFEITO-VOLTA — a peça com defeito volta da embalagem para a revisão
 
-> **STATUS — 21/11/2026: APROVADA E CONSTRUÍDA, falta subir.** O dono respondeu as
+> **STATUS — 21/11/2026: APROVADA E CONSTRUÍDA.** No ar desde 12/12/2026, no mais tardar (subiu com o `main` no deploy do PR #388); ainda não provado com dado real. O dono respondeu as
 > três perguntas do pedido (conta na 104 como "achado na embalagem"; só persiana;
 > motivo obrigatório) e aprovou as seis sugestões da §7 (*"pode seguir"*). Uma fase.
 > `REGRA` 🔴. Cartão **R-EMB-11** em `docs/regras/estoque.md`; linha em

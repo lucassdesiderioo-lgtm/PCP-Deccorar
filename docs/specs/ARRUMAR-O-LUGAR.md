@@ -5,7 +5,7 @@ STATUS
 Situação: EM CONSTRUÇÃO · aprovada pelo dono em 11/11/2026
 Criada em: 11/11/2026
 Última atualização: 11/11/2026
-Fase atual: 3 no ar desde 11/11/2026 (PR #340; o dono fez o deploy e disse "deu tudo certo no deploy"), e o AJUSTE D12 (os horários na 206) construído, falta subir · a 2 no ar desde 11/11/2026 (PR #336) · a 1 no ar desde 11/11/2026 (PR #334) · ⚠️ ainda não provado com dado real: a 1201 e a 1301 abertas por alguém sem chave da 501, a aprovação de material feita na 504, e a 906 usada por alguém do setor "Sob medida / Cadastros" · próxima: fase 4
+Fase atual: 3 no ar desde 11/11/2026 (PR #340; o dono fez o deploy e disse "deu tudo certo no deploy"), e o AJUSTE D12 (os horários na 206) no ar desde 12/12/2026, no mais tardar (subiu com o `main` no deploy do PR #388) · a 2 no ar desde 11/11/2026 (PR #336) · a 1 no ar desde 11/11/2026 (PR #334) · ⚠️ ainda não provado com dado real: a 1201 e a 1301 abertas por alguém sem chave da 501, a aprovação de material feita na 504, e a 906 usada por alguém do setor "Sob medida / Cadastros" · próxima: fase 4
 Fases: 1 ☑  2 ☑  3 ☑  4 ☐  5 ☐
 Risco: 🔴 (cria tela, mexe em permissão e na tela de Acessos; a fase 4 muda regra do sob medida)
 Depende de: ORGANIZACAO-DO-SISTEMA (os 18 módulos, o mapa com módulo e bloco, o menu único)
