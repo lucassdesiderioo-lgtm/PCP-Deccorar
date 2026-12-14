@@ -1024,7 +1024,7 @@ encerra, consome a `fila`, soma **+1** e abate a ordem do dia.
 >   pessoa. Fica assim até cada persiana ter identificação própria — não
 >   "conserte" escolhendo outra.
 > `defeito_dominio.js` é o dono único da volta (tabela `embalagem_defeito`, no modo
-> teste). Construído, falta subir.
+> teste). No ar desde 12/12/2026, no mais tardar (subiu com o `main` no deploy do PR #388).
 
 > ⚠️ **A 102 EMBALA PRIMEIRO O QUE DESTRAVA A VENDA DE HOJE, E A PEÇA FICA
 > RESERVADA PARA QUEM EMBALA (23/11/2026)** — spec `EMBALAGEM-PRIORIDADE`, cartões
@@ -1043,7 +1043,7 @@ encerra, consome a `fila`, soma **+1** e abate a ordem do dia.
 >   embalar N peças do dia"*. ⚠️ O SKU do dia com **todas** as peças com outra
 >   pessoa não aparece, mas vem em `so_reservadas`, e a tela o conta na trava da
 >   Revisão: o bipe dele diz quem está com a peça (409 `reservada`), e não "não
->   passou pela Revisão" (③ REVISÃO). Construído, falta subir;
+>   passou pela Revisão" (③ REVISÃO). No ar desde 12/12/2026, no mais tardar (subiu com o `main` no deploy do PR #388);
 > - **o bipe fora da prioridade nunca trava**: o aviso pergunta uma vez, e o
 >   próximo bipe decide (o kit segue e fica `fora_prioridade` em `montagem_evento`;
 >   o SKU do dia troca). A pessoa pode embalar outra coisa para não ficar parada;
@@ -1242,7 +1242,7 @@ em saldo. **As vendas que não entraram** entram subindo o mesmo PDF de novo pel
 > seleção e o número não se copiava. O toque também agenda a volta: vindo da
 > busca, o campo do bipe nunca perde o foco, e o bipe seguinte se perdia calado. `node teste_divergencia.js`, `node
 > teste_impressos.js` e `node teste_etiqueta.js`.
-> ⚠️ **Construído, falta subir.** Ainda não provado com dado real: o card de
+> ✅ **No ar desde 12/12/2026, no mais tardar (subiu com o `main` no deploy do PR #388).** Ainda não provado com dado real: o card de
 > uma etiqueta só com "Envio:" mostrando o número, e a cópia na 201 num iPad.
 
 **Rode `node teste_casos_reais.js` e `node teste_parse.js`** ao mexer na leitura
@@ -1563,7 +1563,7 @@ urgência, no `ordem_dia.js`, na ligação do `revisao_lista.js`, no
 `tarja_estoque.js` ou no vermelho da 102** — e `node teste_cruzamento.js`,
 `node teste_tarja_estoque.js`, `node teste_embalagem_prioridade.js` e `node
 teste_revisao_tela_unica.js`. **Depois do deploy, recarregue os tablets da
-Embalagem e da Etiqueta de Venda.** ⚠️ Construído, falta subir. Ainda não
+Embalagem e da Etiqueta de Venda.** ✅ No ar desde 12/12/2026, no mais tardar (subiu com o `main` no deploy do PR #388). ⚠️ Ainda não
 provado com dado real: o PDF de amanhã subido às 18h pondo as peças sem estoque
 no vermelho da 102, e a manhã seguinte sem PDF novo com a urgência de pé.
 
@@ -2543,7 +2543,7 @@ ao meio-dia em vez de 10:30. **Editam-se na 206 Horários de coleta**, no bloco
 eles tinham ido para a 906 Parâmetros, ARRUMAR-O-LUGAR fase 3 — até ali a rota
 existia sem tela), com `horarios.editar`. É o padrão: vale quando o dia não
 tem horário lançado na própria 206. O horário impossível é recusado sem gravar
-nada. **(AJUSTE D12 construído, falta subir.)**
+nada. **(AJUSTE D12 no ar desde 12/12/2026, no mais tardar (subiu com o `main` no deploy do PR #388).)**
 
 > ⚠️ **A 206 ABRE TAMBÉM COM `horarios.editar` E PARA TODO NÍVEL ADMIN, E QUEM
 > NÃO TEM `coleta.horario` NÃO VÊ AS SEMANAS** (as rotas delas continuam pedindo
@@ -6145,7 +6145,7 @@ assunto mora** — a 501 Compras ganhou dez abas, seis que não são compra.
 > juntou quatro partes, cada uma pela rota de sempre e só para quem tem a chave
 > dela:
 > - ~~**horários de corte e despacho**, por dia da semana~~ — **no mesmo dia
->   foram para a 206 Horários de coleta** (AJUSTE D12, construído, falta subir) (AJUSTE, decisão do dono: é o assunto
+>   foram para a 206 Horários de coleta** (AJUSTE D12, no ar desde 12/12/2026, no mais tardar (subiu com o `main` no deploy do PR #388)) (AJUSTE, decisão do dono: é o assunto
 >   dela; §8), e a 906 só aponta o caminho. A regra existia **sem tela nenhuma**
 >   (a dívida 18): a parte "horários" da 902 era só a chave;
 > - **o segundo bipe na Conferência** (era um card da 902; muda quem é nível
@@ -6554,7 +6554,7 @@ não é:
 fórmula ou no roteiro da 404** — e `node teste_ficha.js` e `node
 teste_corte_separacao.js`.
 
-⚠️ A fase 1 está **construída, falta subir** (12/11/2026).
+✅ A fase 1 está **no ar desde 12/12/2026, no mais tardar (subiu com o `main` no deploy do PR #388)** (construída em 12/11/2026).
 
 ### As fases 2 e 3 — as etiquetas, o corte, a montagem e a revisão em série (v7, 25/11/2026)
 
@@ -6654,7 +6654,7 @@ O que parece bug e não é:
 telas 107, 108, 110, na aba da 401 ou nas rotas que o tradutor cobre.** E abra as
 telas: a lista e os bipes são texto montado.
 
-⚠️ **Construído, falta subir.** Depois do deploy, **recarregue os tablets** da
+✅ **No ar desde 12/12/2026, no mais tardar (subiu com o `main` no deploy do PR #388).** Depois do deploy, **recarregue os tablets** da
 Revisão, da Embalagem e da Etiqueta de Venda. A virada (§14.10 da spec) pede antes
 a ficha técnica de todo SKU produzido e as chaves dadas na tela de Acessos (todas
 nascem só para o Admin Geral). ⚠️ **Ainda não provado com dado real:** o primeiro

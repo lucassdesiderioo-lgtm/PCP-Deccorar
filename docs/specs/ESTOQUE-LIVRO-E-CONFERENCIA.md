@@ -1,4 +1,4 @@
-> **STATUS · 04/11/2026 — EM CÓDIGO (versão 2), falta subir** · `FASE` 🔴
+> **STATUS · 04/11/2026 — EM CÓDIGO (versão 2)** · no ar desde 12/12/2026, no mais tardar (subiu com o `main` no deploy do PR #388) · · `FASE` 🔴
 > **Versão 2.** Substitui a versão 1 (21/09/2026), que foi para
 > `docs/arquivo/ESTOQUE-LIVRO-E-CONFERENCIA-v1.md` com a história da construção.
 >
