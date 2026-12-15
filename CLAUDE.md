@@ -3029,9 +3029,9 @@ foi desenhada num protótipo antes da regra. O que parece bug e não é:
     **último** PDF de hoje que a trouxe (o solto antes na caixa errada não
     conta nela); com venda fora, o botão "trazer N para cá" é o "mover para…"
     do PDF. ⚠️ **A CONTA É O ARQUIVO INTEIRO, MAS O DONO DA VENDA É O PDF QUE A
-    DEIXOU NA SAÍDA DELE** (③ REVISÃO, `saida_upload.donas`): o registro guarda
-    `vendas` (tudo que o arquivo trazia) e `donas` (as que, depois do upload e
-    da troca, estão marcadas na saída dele); o "mover para…" muda as `donas` do
+    DEIXOU NA SAÍDA DELE** (③ REVISÃO, `saida_upload.proprias`): o registro guarda
+    `vendas` (tudo que o arquivo trazia) e `proprias` (as que, depois do upload e
+    da troca, estão marcadas na saída dele); o "mover para…" muda as `proprias` do
     PDF movido. O "trazer" e o "mover para…" de um PDF não levam a venda de
     outro PDF, nem a sem dono marcada noutra coleta de hoje (essa só anda
     subindo o PDF de novo na caixa certa, que pergunta) — o PDF antigo sem

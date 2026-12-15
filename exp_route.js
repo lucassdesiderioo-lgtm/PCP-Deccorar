@@ -529,7 +529,7 @@ module.exports=function(app,db){
       /* desde 15/12/2026 TODO PDF fica registrado, também o que não trouxe venda
          nova (o mesmo PDF subido de novo), com as vendas que ele trazia: é a
          conta do arquivo que a 103 mostra ("N vendas nesta coleta"). De quem é
-         cada venda (as `donas`) o registro decide pelo que ficou na saída
+         cada venda (as `proprias`) o registro decide pelo que ficou na saída
          dele (③ REVISÃO). */
       try{
         SAIDAS.registrarUpload(db, fname, saida, QUEM.pessoa(req), { vendas:[...novosIds, ...repIds], novas:novos, no_arquivo:orders.length,
