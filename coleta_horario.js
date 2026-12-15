@@ -60,6 +60,9 @@ function garantirSchema(db){
       id INTEGER PRIMARY KEY AUTOINCREMENT, data TEXT NOT NULL, antes TEXT, depois TEXT,
       origem TEXT, usuario_id INTEGER, usuario_nome TEXT,
       em TEXT DEFAULT (datetime('now','localtime')), acao TEXT);
+    CREATE TABLE IF NOT EXISTS saida_upload (
+      arquivo TEXT PRIMARY KEY, horario_id INTEGER, usuario_id INTEGER, usuario_nome TEXT,
+      em TEXT DEFAULT (datetime('now','localtime')));
     CREATE TABLE IF NOT EXISTS saida_semana (
       segunda TEXT PRIMARY KEY, copiada_em TEXT,
       confirmada_em TEXT, confirmada_por_id INTEGER, confirmada_por TEXT);`);
@@ -576,5 +579,97 @@ function blocos(db){
     rascunho:d.rascunho, sem_coleta:d.sem_coleta, coletas:out, vez: vez ? vez.id : null };
 }
 
-module.exports = { garantirSchema, preparacao, corteDe, mudarPreparacao, acrescentarColeta, blocos, dia, lancar, semana, infoSemana, historia, saidaDeHoje, motivoSemMarca, rotulo,
+/* ── TROCAR A COLETA DE UM PDF (15/12/2026) ─────────────────────────────
+   A coleta escolhida no upload grava `lote.horario_id` em cada caixa, e subir
+   o mesmo PDF de novo é recusado como venda repetida: sem isto, o PDF marcado
+   na coleta errada não tinha volta. O PDF se reconhece pelo arquivo gravado
+   (`lote.srcfile`), e por isso as caixas dele andam juntas.
+   - só caixa de HOJE, de coleta, com marca de uma coleta de hoje;
+   - só a ainda NÃO IMPRESSA anda (a impressa já está na mão de alguém, e
+     fica onde está — a resposta conta quantas);
+   - o destino é uma coleta de hoje que vale no upload (`saidaDeHoje`);
+   - quem troca: quem subiu aquele PDF, ou quem corrige horário (`qualquer`);
+   - não mexe em estoque nem em estágio: só na marca da coleta.
+   `saida_upload` guarda quem subiu cada PDF com saída; o PDF de antes desta
+   tabela só se troca por quem corrige horário (ou pelo script). */
+const ARQ = /^\d{10,16}\.pdf$/;
+function registrarUpload(db, caminho, saida, pessoa){
+  const arq = require('path').basename(String(caminho || ''));
+  if(!ARQ.test(arq) || !saida) return;
+  db.prepare('INSERT OR REPLACE INTO saida_upload (arquivo,horario_id,usuario_id,usuario_nome) VALUES (?,?,?,?)')
+    .run(arq, saida.id, (pessoa && pessoa.id) || null, (pessoa && pessoa.nome) || null);
+}
+const DO_PDF = "(srcfile = ? OR srcfile LIKE ?)";
+const doPdf = arq => [arq, '%/' + arq];
+function coletasDeHoje(db){
+  return db.prepare("SELECT * FROM saida_horario WHERE data=? AND tipo='coleta' AND removido_em IS NULL ORDER BY inicio").all(R.hoje());
+}
+/* Os PDFs de hoje com caixa marcada numa coleta. `pessoa` + `qualquer`
+   decidem quais entram: quem só sobe PDF vê os que ele mesmo subiu. */
+function pdfsDeHoje(db, pessoa, qualquer){
+  const cols = coletasDeHoje(db), porId = new Map(cols.map(c => [c.id, c]));
+  if(!cols.length) return { coletas:[], pdfs:[] };
+  const ids = cols.map(c => c.id);
+  const linhas = db.prepare(`SELECT srcfile, horario_id,
+      SUM(CASE WHEN estagio IN ('pendente','bloqueado') THEN 1 ELSE 0 END) nao_impressas,
+      SUM(CASE WHEN estagio IN ('pendente','bloqueado') THEN 0 ELSE 1 END) impressas
+    FROM lote WHERE date(criado_em)=? AND modalidade='coleta' AND horario_id IN (${ids.map(() => '?').join(',')})
+      AND srcfile IS NOT NULL GROUP BY srcfile, horario_id`).all(R.hoje(), ...ids);
+  const quem = db.prepare('SELECT usuario_id,usuario_nome FROM saida_upload WHERE arquivo=?');
+  const mapa = new Map();
+  for(const l of linhas){
+    const arq = require('path').basename(l.srcfile);
+    if(!ARQ.test(arq)) continue;
+    if(!mapa.has(arq)){
+      const u = quem.get(arq) || null;
+      const ts = Number(arq.replace('.pdf', ''));
+      const d = new Date(ts);
+      const hora = isNaN(d) ? '' : String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0');
+      mapa.set(arq, { arquivo:arq, hora, subiu:u ? u.usuario_nome : null,
+        meu: !!(u && pessoa && pessoa.id && u.usuario_id === pessoa.id), coletas:[] });
+    }
+    const c = porId.get(l.horario_id);
+    mapa.get(arq).coletas.push({ id:l.horario_id, rotulo:rotulo(c), nao_impressas:l.nao_impressas, impressas:l.impressas });
+  }
+  const pdfs = [...mapa.values()].filter(p => qualquer || p.meu)
+    .sort((a, b) => b.arquivo.localeCompare(a.arquivo));
+  return { coletas: cols.map(c => ({ id:c.id, rotulo:rotulo(c) })), pdfs };
+}
+function moverPdf(db, arquivo, paraId, pessoa, qualquer){
+  const arq = String(arquivo || '');
+  if(!ARQ.test(arq)) throw erro('Não achei esse PDF. Escolha de novo na lista dos PDFs de hoje.');
+  const para = saidaDeHoje(db, paraId);
+  if(para.tipo !== 'coleta') throw erro('Escolha uma coleta de hoje. A agência tem saída única e não precisa de troca.');
+  if(!qualquer){
+    const u = db.prepare('SELECT usuario_id FROM saida_upload WHERE arquivo=?').get(arq);
+    if(!u || !pessoa || !pessoa.id || u.usuario_id !== pessoa.id){
+      const e = new Error('Só quem subiu este PDF, ou quem corrige horário (nível Supervisor), troca a coleta dele.');
+      e.status = 403; throw e;
+    }
+  }
+  const ids = coletasDeHoje(db).map(c => c.id);
+  const caixas = db.prepare(`SELECT id, horario_id, estagio FROM lote WHERE ${DO_PDF}
+      AND date(criado_em)=? AND modalidade='coleta' AND horario_id IN (${ids.map(() => '?').join(',')})`)
+    .all(...doPdf(arq), R.hoje(), ...ids);
+  const andam = caixas.filter(c => (c.estagio === 'pendente' || c.estagio === 'bloqueado') && c.horario_id !== para.id);
+  const impressas = caixas.filter(c => !(c.estagio === 'pendente' || c.estagio === 'bloqueado') && c.horario_id !== para.id).length;
+  if(!andam.length){
+    if(impressas) throw erro('As caixas deste PDF já foram impressas: elas ficam na coleta em que estão.');
+    throw erro('Este PDF já está todo na ' + rotulo(para) + '.');
+  }
+  const porId = new Map(coletasDeHoje(db).map(c => [c.id, c]));
+  const de = {};
+  andam.forEach(c => { const r = rotulo(porId.get(c.horario_id)); de[r] = (de[r] || 0) + 1; });
+  db.transaction(() => {
+    const up = db.prepare('UPDATE lote SET horario_id=? WHERE id=?');
+    andam.forEach(c => up.run(para.id, c.id));
+    db.prepare('UPDATE saida_upload SET horario_id=? WHERE arquivo=?').run(para.id, arq);
+    db.prepare("INSERT INTO saida_horario_evento (data,antes,depois,origem,usuario_id,usuario_nome,acao) VALUES (?,?,?,?,?,?,'mover_pdf')")
+      .run(R.hoje(), JSON.stringify({ arquivo:arq, de }), JSON.stringify({ arquivo:arq, para:rotulo(para), caixas:andam.length, impressas_ficaram:impressas }),
+        (pessoa && pessoa.origem) || 'upload', (pessoa && pessoa.id) || null, (pessoa && pessoa.nome) || null);
+  })();
+  return { movidas:andam.length, impressas_ficaram:impressas, de, para:rotulo(para) };
+}
+
+module.exports = { registrarUpload, pdfsDeHoje, moverPdf, garantirSchema, preparacao, corteDe, mudarPreparacao, acrescentarColeta, blocos, dia, lancar, semana, infoSemana, historia, saidaDeHoje, motivoSemMarca, rotulo,
   status, agenciaDeHoje, garantirSemana, confirmarSemana, conferir, tarefas, proximaColeta, MAX_COLETAS };
