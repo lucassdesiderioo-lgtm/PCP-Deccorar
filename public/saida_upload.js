@@ -71,7 +71,7 @@
     return '<div class="drop" tabindex="0" role="button" data-zona="' + alvo + '">⬇ ' + texto + '<div class="nota" style="margin-top:4px">ou toque para escolher o arquivo</div></div>';
   }
   /* a conta do arquivo, ao vivo: onde está agora cada venda que ele trazia
-     (15/12/2026). A soma fecha com o "N vendas no arquivo". */
+     (15/12/2026), contada por caixa do sistema. */
   function ondeEstao(k, nesta){
     if(!k) return '';
     var a = [];

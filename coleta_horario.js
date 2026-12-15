@@ -628,6 +628,22 @@ function registrarUpload(db, caminho, saida, pessoa, conta){
   })();
 }
 function idsDoUpload(u){ try{ const v = JSON.parse(u && u.vendas || 'null'); return Array.isArray(v) ? v : null; }catch(e){ return null; } }
+/* De que PDF é cada venda: do ÚLTIMO PDF que a trouxe (③ REVISÃO, 15/12/2026).
+   O "trazer" e o "mover para…" de um PDF não puxam de volta a venda que um PDF
+   mais novo levou para outra coleta. */
+function donos(db){
+  const m = new Map();
+  db.prepare('SELECT arquivo, vendas FROM saida_upload WHERE vendas IS NOT NULL ORDER BY em, arquivo').all()
+    .forEach(u => (idsDoUpload(u) || []).forEach(i => m.set(i, u.arquivo)));
+  return m;
+}
+const deOutroPdf = (dn, id, arq) => dn.has(id) && dn.get(id) !== arq;
+/* a venda sem coleta que o PDF traz: só dos últimos 7 dias, o tempo de vida do
+   PDF e a mesma régua da linha "Sem coleta, de dias anteriores" da 103 */
+function limiteAnteriores(hoje){
+  const d = new Date(hoje + 'T12:00:00'); d.setDate(d.getDate() - 7);
+  return d.toISOString().slice(0, 10);
+}
 const DO_PDF = "(srcfile = ? OR srcfile LIKE ?)";
 const doPdf = arq => [arq, '%/' + arq];
 const NA_FABRICA = "estagio<>'cancelado' AND saida_id IS NULL AND saiu_em IS NULL AND retirado_em IS NULL";
@@ -655,7 +671,8 @@ function podeAndar(c, hoje, deHoje, ativos, pdf){
      aqui como se fosse venda do dia (③ REVISÃO). */
   if(!daHoje){
     if(c.horario_id != null && ativos.has(c.horario_id)) return false;   // coleta de outro dia
-    if(!pdf && c.despachar_em !== hoje && String(c.criado_em || '').slice(0, 10) !== hoje) return false;
+    const criado = String(c.criado_em || '').slice(0, 10);
+    if(c.despachar_em !== hoje && criado !== hoje && !(pdf && criado >= limiteAnteriores(hoje))) return false;
   }
   /* A CONFERIDA NÃO SAI DE UMA COLETA QUE JÁ PASSOU (③ REVISÃO): é a caixa
      que a trava de entrega (R-SEQ-03) segura, e trocá-la de coleta soltaria a
@@ -719,8 +736,10 @@ function moverPdf(db, arquivo, paraId, pessoa, qualquer){
   /* as caixas do PDF: as que entraram por ele e, desde 15/12/2026, as que ele
      trazia repetidas (o PDF subido de novo) */
   const ids = idsDoUpload(db.prepare('SELECT vendas FROM saida_upload WHERE arquivo=?').get(arq)) || [];
+  const dn = donos(db);
   const cands = db.prepare(`SELECT ${LINHA} FROM lote WHERE ${DO_PDF}
-      ${ids.length ? 'OR id IN (' + ids.map(() => '?').join(',') + ')' : ''}`).all(...doPdf(arq), ...ids);
+      ${ids.length ? 'OR id IN (' + ids.map(() => '?').join(',') + ')' : ''}`).all(...doPdf(arq), ...ids)
+    .filter(c => !deOutroPdf(dn, c.id, arq));
   const r = mover(db, cands, para, pessoa, { arquivo:arq });
   if(!r.movidas){
     if(r.ja_estavam) throw erro('Este PDF já está todo na ' + rotulo(para) + '.');
@@ -803,7 +822,8 @@ function painelUpload(db, pessoa, qualquer){
   const porId = new Map(db.prepare('SELECT * FROM saida_horario').all().map(x => [x.id, x]));
   const ctx = { hoje, deHoje, ativos, porId };
   /* os dias anteriores olham até 7 dias para trás: o tempo de vida do PDF */
-  const limite = db.prepare("SELECT date(?,'-7 day') d").get(hoje).d;
+  const limite = limiteAnteriores(hoje);
+  const dn = donos(db);
   const nova = () => ({ vendas:0, impressas:0, entregues:0, na_fabrica:0, pdfs:new Map() });
   const caixas = new Map(saidas.map(s => [s.id, nova()]));
   const semMarca = nova(), diaSeg = nova(), anteriores = nova();
@@ -855,7 +875,7 @@ function painelUpload(db, pessoa, qualquer){
           p.conta = contaDoPdf(db, p.ids, saidaId, ctx);
           p.podem_andar = db.prepare(`SELECT ${LINHA} FROM lote WHERE ${DO_PDF}
               ${p.ids.length ? 'OR id IN (' + p.ids.map(() => '?').join(',') + ')' : ''}`).all(...doPdf(p.arquivo), ...p.ids)
-            .filter(l => podeAndar(l, hoje, deHoje, ativos, true)).length;
+            .filter(l => !deOutroPdf(dn, l.id, p.arquivo) && podeAndar(l, hoje, deHoje, ativos, true)).length;
         }
         delete p.ids;
         return Object.assign(p, { pode_mover: !!mover && p.podem_andar > 0 && (qualquer || p.meu) });
@@ -865,9 +885,10 @@ function painelUpload(db, pessoa, qualquer){
      nela que guardaram a conta, juntas (a mesma venda em dois PDFs conta uma
      vez). Cada venda é da coleta do ÚLTIMO PDF de hoje que a trouxe: o PDF
      solto na caixa errada e depois na certa conta só na certa. */
-  const dono = new Map(), upPor = new Map();
-  db.prepare("SELECT * FROM saida_upload WHERE horario_id IS NOT NULL AND vendas IS NOT NULL AND date(em)=? ORDER BY em, arquivo").all(hoje)
-    .forEach(u => { upPor.set(u.arquivo, u); (idsDoUpload(u) || []).forEach(i => dono.set(i, u.arquivo)); });
+  const upPor = new Map();
+  db.prepare("SELECT * FROM saida_upload WHERE horario_id IS NOT NULL AND vendas IS NOT NULL AND date(em)=?").all(hoje)
+    .forEach(u => upPor.set(u.arquivo, u));
+  const dono = new Map([...dn].filter(([i, arq]) => upPor.has(arq)));
   const mlDa = id => {
     const porArq = new Map();
     dono.forEach((arq, i) => { if(upPor.get(arq).horario_id === id){ if(!porArq.has(arq)) porArq.set(arq, []); porArq.get(arq).push(i); } });
