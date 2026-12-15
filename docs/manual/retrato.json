@@ -212,7 +212,7 @@
   "R-SEG-02": "17d4fcbc6e8a3f64",
   "R-SEG-03": "14a2394e05e3a602",
   "R-SEQ-00": "392a321e3121785a",
-  "R-SEQ-01": "6416316f7f1624b7",
+  "R-SEQ-01": "79d1e9a6a3082a63",
   "R-SEQ-02": "41c8018c87ae1f58",
   "R-SEQ-03": "c3f6aa4ae19f7914",
   "R-SEQ-04": "c1548ed9ef3b5421",
@@ -436,7 +436,8 @@
     "26/11/2026 — A urgência que nasce do PDF passou a contar todas as vendas até a próxima saída (o próximo dia de coleta), qualquer que seja o dia em que o PDF subiu: a venda de amanhã do PDF de hoje à noite continua urgente amanhã de manhã.",
     "12/12/2026 — Dizer para qual saída são as vendas passou a ser obrigatório: a coleta de hoje, a coleta nova que o Mercado Livre mostra (quem sobe o PDF pode acrescentar), ou \"Vendas do dia seguinte\", quando elas ainda não têm horário. O corte não se digita mais: é calculado pelo tempo de preparação. A escolha do PDF anterior do dia já vem marcada.",
     "12/12/2026 — \"Vendas do dia seguinte\" é recusado quando o PDF tem venda para hoje: escolha a coleta, que só marca as de hoje.",
-    "12/12/2026 — no ar: a coleta em sequência (os blocos por coleta, a saída obrigatória no upload, o corte calculado pelo tempo de preparação e a trava do dia seguinte) passou a valer na fábrica"
+    "12/12/2026 — no ar: a coleta em sequência (os blocos por coleta, a saída obrigatória no upload, o corte calculado pelo tempo de preparação e a trava do dia seguinte) passou a valer na fábrica",
+    "15/12/2026 — PDF subido na coleta errada se troca aqui: \"Marquei a coleta errada\" lista os PDFs de hoje, e as caixas ainda não impressas vão para a coleta certa. Quem subiu troca o dele; quem corrige horário, qualquer um."
    ],
    "situacao": "rascunho"
   },
@@ -588,7 +589,8 @@
     "21/11/2026 — ficha criada em rascunho",
     "12/12/2026 — O corte de cada coleta deixou de ser digitado: é o início da janela menos o tempo de preparação, que se cadastra nesta tela (começa em 5 horas). Trocar o tempo vale na hora para hoje e os dias seguintes; os dias que passaram ficam com o corte que tinham.",
     "12/12/2026 — Subir o PDF sem dizer a saída deixou de ser possível, menos no dia em que não há saída para escolher (avisaram que o horário mudou, ou \"sem coleta\").",
-    "12/12/2026 — no ar: a coleta em sequência (os blocos por coleta, a saída obrigatória no upload, o corte calculado pelo tempo de preparação e a trava do dia seguinte) passou a valer na fábrica"
+    "12/12/2026 — no ar: a coleta em sequência (os blocos por coleta, a saída obrigatória no upload, o corte calculado pelo tempo de preparação e a trava do dia seguinte) passou a valer na fábrica",
+    "15/12/2026 — A história do dia mostra também a troca de coleta de um PDF, com quem trocou e quantas caixas."
    ],
    "situacao": "rascunho"
   },

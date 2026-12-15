@@ -3,8 +3,14 @@
 > **STATUS — 12/12/2026: APROVADA PELO DONO** (protótipo da 201: *"ficou bom, pode
 > seguir com a construção"*) · **construída e NO AR em 12/12/2026** (subiu no deploy
 > do PR #388: backup, teste de segurança; falta a prova com dado real) ·
-> `teste_coleta_sequencia.js` (96) · cartões **R-SEQ-00 a 04** em
+> `teste_coleta_sequencia.js` (113) · cartões **R-SEQ-00 a 04** em
 > `docs/regras/carregamento.md`; quatro linhas em `docs/DECISOES.md`.
+>
+> **15/12/2026 — trocar a coleta de um PDF** (o dono marcou um PDF na coleta
+> errada, e não havia volta): o "Marquei a coleta errada" na 103 e o
+> `trocar_coleta_pdf.js` movem as caixas ainda não impressas de um PDF de hoje
+> para outra coleta de hoje. Quem subiu troca o dele; quem corrige horário,
+> qualquer um. Construído, falta subir.
 >
 > **O que mudou na construção** (vale o que está aqui):
 > - **a adiantada impressa hoje e não bipada não trava a próxima adiantada**:
