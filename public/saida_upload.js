@@ -234,11 +234,68 @@
     if(!s || !dia) return '';
     var h = '';
     if(s.marcadas) h += '<div style="margin-top:8px;font-weight:600">🚚 ' + s.marcadas + ' venda(s) marcada(s) para <b>' + esc(s.rotulo) + '</b>'
-      + (s.outro_dia ? ' · ' + s.outro_dia + ' de outro dia (vão em outra saída)' : '') + '</div>';
+      + (s.outro_dia ? ' · ' + s.outro_dia + ' de outro dia (vão em outra saída)' : '') + '</div>'
+      + (tr ? '<button type="button" data-troca-abrir="1" style="font:inherit;font-size:13px;margin-top:6px;padding:6px 12px;border-radius:8px;border:1px solid #c98a00;background:transparent;color:inherit;cursor:pointer">Marquei a coleta errada → trocar</button>' : '');
     if(s.outra_modalidade) h += '<div style="' + AMBAR + '">⚠ ' + s.outra_modalidade + ' etiqueta(s) de outra modalidade (agência num PDF de coleta, ou o contrário) ficaram sem a saída. Confira o PDF.</div>';
     if(s.ds) h += '<div style="margin-top:8px;font-weight:600">📅 ' + s.ds + ' venda(s) nova(s) do dia seguinte: ficam em "Pra despachar depois".</div>';
     if(s.sem) h += '<div style="' + AMBAR + '">⚠ Sem saída marcada: ' + s.sem + ' venda(s) nova(s) ficam como "sem coleta marcada".</div>';
     return h;
   }
-  window.saidaUpload = { montar:function(e){ el = e; if(el){ el.style.display = 'none'; carregar(); } }, escolha:escolha, somar:somar, texto:texto, recarregar:carregar };
+  /* ── TROCAR A COLETA DE UM PDF DE HOJE (15/12/2026) ────────────────────
+     O PDF marcado na coleta errada volta por aqui: quem subiu troca o dele,
+     quem corrige horário troca qualquer um (o servidor decide quais vêm na
+     lista e recusa os outros). Só as caixas ainda não impressas andam. */
+  var tr = null, trAberto = false, trMsg = '';
+  function trDesenhar(lista){
+    if(!tr) return;
+    var h = '<button type="button" data-troca-abrir="1" style="font:inherit;font-size:13px;padding:6px 12px;border-radius:8px;border:1px solid rgba(128,128,128,.5);background:transparent;color:inherit;cursor:pointer">'
+      + (trAberto ? '▾' : '▸') + ' Marquei a coleta errada: trocar a coleta de um PDF de hoje</button>';
+    if(trMsg) h += '<div style="margin-top:8px;font-weight:600">' + trMsg + '</div>';
+    if(trAberto){
+      if(!lista) h += '<div style="margin-top:8px;opacity:.75">Carregando…</div>';
+      else if(lista.erro) h += '<div style="' + AMBAR + '">' + esc(lista.erro) + '</div>';
+      else if(!lista.pdfs.length) h += '<div style="margin-top:8px;opacity:.8">Nenhum PDF de hoje ' + (lista.pode_editar ? '' : 'subido por você ') + 'está marcado numa coleta.</div>';
+      else {
+        h += '<div style="font-size:12px;opacity:.75;margin-top:8px">Só as caixas ainda não impressas mudam de coleta. As já impressas ficam onde estão.</div>';
+        lista.pdfs.forEach(function(p){
+          var onde = p.coletas.map(function(c){ return esc(c.rotulo) + ': ' + c.nao_impressas + ' sem imprimir' + (c.impressas ? ' · ' + c.impressas + ' já impressa(s)' : ''); }).join(' · ');
+          var ops = lista.coletas.map(function(c){ return '<option value="' + c.id + '">' + esc(c.rotulo) + '</option>'; }).join('');
+          h += '<div style="margin-top:8px;padding:8px 10px;border:1px solid rgba(128,128,128,.35);border-radius:8px">'
+            + '<div><b>PDF das ' + esc(p.hora || '?') + '</b>' + (p.subiu ? ' <span style="opacity:.75">(subido por ' + esc(p.subiu) + ')</span>' : '') + '</div>'
+            + '<div style="font-size:13px;opacity:.85">' + onde + '</div>'
+            + '<div style="margin-top:6px;display:flex;flex-wrap:wrap;gap:6px;align-items:center">Mover para '
+            + '<select data-troca-para="' + esc(p.arquivo) + '" style="font:inherit;padding:4px 6px;border-radius:6px;width:auto">' + ops + '</select>'
+            + '<button type="button" data-troca-pdf="' + esc(p.arquivo) + '" style="' + BOTAO + '#1f6feb;background:#1f6feb;color:#fff;margin:0">Trocar</button></div></div>';
+        });
+      }
+    }
+    tr.innerHTML = h;
+  }
+  async function trCarregar(){
+    trDesenhar(null);
+    var lista;
+    try{ var r = await fetch('/api/saidas/pdfs-hoje'); lista = await r.json(); if(!r.ok) lista = { erro: lista.erro || 'Não deu para carregar os PDFs de hoje.' }; }
+    catch(e){ lista = { erro:'Sem conexão: não deu para carregar os PDFs de hoje.' }; }
+    trDesenhar(lista);
+  }
+  document.addEventListener('click', async function(ev){
+    var a = ev.target.closest && ev.target.closest('[data-troca-abrir]');
+    if(a){ trAberto = a.closest('#res') ? true : !trAberto; trMsg = ''; if(trAberto) trCarregar(); else trDesenhar(null);
+      if(a.closest('#res') && tr) tr.scrollIntoView({ block:'nearest' }); return; }
+    var b = ev.target.closest && ev.target.closest('[data-troca-pdf]');
+    if(!b || !tr || !tr.contains(b)) return;
+    var arq = b.getAttribute('data-troca-pdf');
+    var sel = tr.querySelector('select[data-troca-para="' + arq + '"]');
+    b.disabled = true;
+    try{
+      var r = await fetch('/api/saidas/mover-pdf', { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({ arquivo:arq, para:sel ? sel.value : null }) });
+      var j = {}; try{ j = await r.json(); }catch(e){}
+      if(!r.ok || j.erro) trMsg = '<span style="color:#c62828">' + esc(j.erro || 'Não deu para trocar a coleta.') + '</span>';
+      else { trMsg = '✓ ' + j.movidas + ' caixa(s) foram para a ' + esc(j.para) + (j.impressas_ficaram ? ' · ' + j.impressas_ficaram + ' já impressa(s) ficaram onde estavam' : '') + '.'; avisarFaixa(); }
+    }catch(e){ trMsg = '<span style="color:#c62828">Sem conexão: confira a lista antes de tentar de novo (a troca pode ter sido gravada).</span>'; }
+    trCarregar();
+  });
+
+  window.saidaUpload = { montar:function(e){ el = e; if(el){ el.style.display = 'none'; carregar(); } }, escolha:escolha, somar:somar, texto:texto, recarregar:carregar,
+    montarTroca:function(e){ tr = e; if(tr){ trAberto = false; trMsg = ''; trDesenhar(null); } } };
 })();

@@ -144,6 +144,9 @@ function desenhar(){
       if(e.acao==='confirmou_semana') return '<div>'+quando+' · <b>'+esc(e.usuario_nome||'?')+'</b> confirmou a semana</div>';
       if(e.acao==='conferiu') return '<div>'+quando+' · <b>'+esc(e.usuario_nome||'?')+'</b> conferiu no upload do PDF: está certo</div>';
       if(e.acao==='preparacao') return '<div>'+quando+' · <b>'+esc(e.usuario_nome||'?')+'</b> mudou o tempo de preparação: '+esc(fmtH((e.antes||{}).preparacao_horas))+' h → '+esc(fmtH((e.depois||{}).preparacao_horas))+' h</div>';
+      if(e.acao==='mover_pdf'){ var dp=e.depois||{}, de=(e.antes||{}).de||{};
+        return '<div>'+quando+' · <b>'+esc(e.usuario_nome||'?')+'</b> trocou a coleta de um PDF: '+dp.caixas+' caixa(s) de '+esc(Object.keys(de).join(' e '))+' → '+esc(dp.para||'?')
+          +(dp.impressas_ficaram?' ('+dp.impressas_ficaram+' já impressa(s) ficaram)':'')+'</div>'; }
       if(e.acao==='mudou') return '<div>'+quando+' · <b>'+esc(e.usuario_nome||'?')+'</b> avisou no upload do PDF: mudou no ML</div>';
       return '<div>'+quando+' · <b>'+esc(e.usuario_nome||'?')+'</b> ('+(e.origem==='upload'?'no upload do PDF':'nesta tela')+'): '+esc(t(e.antes))+' → '+esc(t(e.depois))+'</div>';
     }).join(''):'<div>Nenhuma mudança.</div>')+'</div>';

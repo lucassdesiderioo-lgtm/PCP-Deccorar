@@ -361,6 +361,65 @@ const corteDe = (data, inicio) => (H.dia(db, data).coletas.find(c => c.inicio ==
   ok('S5 ...e a trava de entrega', /travaEntrega\(db/.test(diag));
   ok('R3-4 o diagnóstico não diz "não amanhece travada" com a trava de entrega ativa', /te\s*&&\s*te\.travada/.test(diag));
 
+  console.log('\n── trocar a coleta de um PDF de hoje (15/12/2026) ──');
+  {
+    limparLote();
+    try{ H.conferir(db, 'certo', ANA); }catch(e){}
+    const cs = H.dia(db, hojeSql).coletas;
+    const c1 = cs[0], c2 = cs[1];
+    const ARQ = '1765800000001.pdf', OUTRO = '1765800000002.pdf';
+    const caminho = a => path.join(tmp, 'lotes', a);
+    const insPdf = (arq, o) => { const id = ins(Object.assign({ horario:c1.id }, o)); db.prepare('UPDATE lote SET srcfile=? WHERE id=?').run(caminho(arq), id); return id; };
+    const a1 = insPdf(ARQ, {}), a2 = insPdf(ARQ, {}), a3 = insPdf(ARQ, { estagio:'embalado' });
+    const ag = insPdf(ARQ, { mod:'agencia', horario:null });
+    const b1 = insPdf(OUTRO, {});
+    db.prepare('DELETE FROM saida_upload').run();
+    H.registrarUpload(db, caminho(ARQ), c1, ANA);
+    H.registrarUpload(db, caminho(OUTRO), c1, { id:9, nome:'Beto' });
+    const horario = id => db.prepare('SELECT horario_id h FROM lote WHERE id=?').get(id).h;
+
+    ok('as rotas são de quem sobe o PDF ou corrige horário',
+       JSON.stringify(AC.permDaRota('/api/saidas/mover-pdf', 'POST')) === JSON.stringify(['pdf.subir','coleta.horario']) &&
+       JSON.stringify(AC.permDaRota('/api/saidas/pdfs-hoje', 'GET')) === JSON.stringify(['pdf.subir','coleta.horario']));
+    PODE = new Set(['pdf.subir']);
+    let r = await chamar('GET /api/saidas/pdfs-hoje', {}, ANA);
+    ok('quem só sobe PDF vê só o PDF que ele subiu', r.__status === 200 && r.pdfs.length === 1 && r.pdfs[0].arquivo === ARQ, JSON.stringify(r));
+    ok('...com quantas faltam imprimir e quantas já foram', r.pdfs[0] && r.pdfs[0].coletas[0].nao_impressas === 2 && r.pdfs[0].coletas[0].impressas === 1, JSON.stringify(r.pdfs[0]));
+    r = await chamar('POST /api/saidas/mover-pdf', { arquivo:OUTRO, para:c2.id }, ANA);
+    ok('quem só sobe PDF não troca o PDF de outra pessoa (403)', r.__status === 403 && horario(b1) === c1.id, JSON.stringify(r));
+    r = await chamar('POST /api/saidas/mover-pdf', { arquivo:ARQ, para:c2.id }, null);
+    ok('sem login é 401', r.__status === 401, JSON.stringify(r));
+    const livro0 = db.prepare('SELECT COUNT(*) n FROM movimento_estoque').get().n;
+    r = await chamar('POST /api/saidas/mover-pdf', { arquivo:ARQ, para:c2.id }, ANA);
+    ok('quem subiu troca o PDF dele: as não impressas vão para a outra coleta', r.__status === 200 && r.movidas === 2 && horario(a1) === c2.id && horario(a2) === c2.id, JSON.stringify(r));
+    ok('...a já impressa fica onde estava, e a resposta conta', horario(a3) === c1.id && r.impressas_ficaram === 1);
+    ok('...a de agência não muda', horario(ag) === null);
+    ok('...e nada mexe no estoque nem no estágio', db.prepare('SELECT COUNT(*) n FROM movimento_estoque').get().n === livro0 &&
+       db.prepare("SELECT estagio e FROM lote WHERE id=?").get(a1).e === 'pendente');
+    ok('...e fica na história da 206', H.historia(db, hojeSql).some(e => e.acao === 'mover_pdf' && e.usuario_id === 1 && e.depois && e.depois.caixas === 2));
+    r = await chamar('POST /api/saidas/mover-pdf', { arquivo:ARQ, para:c2.id }, ANA);
+    ok('trocar de novo para a mesma coleta é recusado, dizendo por quê', r.__status === 400 && /impress/.test(r.erro || ''), JSON.stringify(r));
+    r = await chamar('POST /api/saidas/mover-pdf', { arquivo:ARQ, para:999999 }, ANA);
+    ok('coleta que não existe é recusada', r.__status === 400, JSON.stringify(r));
+    r = await chamar('POST /api/saidas/mover-pdf', { arquivo:'../dados.db', para:c1.id }, ANA);
+    ok('nome de arquivo que não é PDF do upload é recusado', r.__status === 400, JSON.stringify(r));
+    PODE = new Set(['coleta.horario']);
+    r = await chamar('GET /api/saidas/pdfs-hoje', {}, { id:5, nome:'Sup' });
+    ok('quem corrige horário vê todos os PDFs de hoje', r.__status === 200 && r.pdfs.length === 2, JSON.stringify(r));
+    r = await chamar('POST /api/saidas/mover-pdf', { arquivo:OUTRO, para:c2.id }, { id:5, nome:'Sup' });
+    ok('...e troca o PDF de outra pessoa', r.__status === 200 && horario(b1) === c2.id, JSON.stringify(r));
+    /* a 201 passa a ver a caixa na coleta nova */
+    const bl = H.blocos(db);
+    const bc1 = bl.coletas.find(b => b.id === c1.id), bc2 = bl.coletas.find(b => b.id === c2.id);
+    ok('a 201 passa a contar as caixas na coleta nova', bc2 && bc2.por_imprimir === 3 && bc1 && bc1.por_imprimir === 0, JSON.stringify([bc1, bc2]));
+    /* o script usa a mesma função */
+    const scr = fs.readFileSync(path.join(__dirname, 'trocar_coleta_pdf.js'), 'utf8');
+    ok('o script troca pela mesma função do botão, e faz backup antes de gravar',
+       /D\.moverPdf\(/.test(scr) && /await db\.backup\(/.test(scr) && !/UPDATE lote/.test(scr));
+    PODE = new Set();
+    limparLote();
+  }
+
   /* 2. o seq_desde nasce no dia seguinte ao do deploy */
   const db2 = new (require('better-sqlite3'))(':memory:');
   db2.exec("CREATE TABLE lote (id INTEGER PRIMARY KEY)");

@@ -496,6 +496,10 @@ module.exports=function(app,db){
          etiqueta nao ha o que imprimir —, mas tambem nao pode sumir: a NF 8301
          ficou fora de tela nenhuma, ATRASOU no Mercado Livre e saiu impressa
          por fora, sem conferencia e com o saldo 1 acima. */
+      /* quem subiu este PDF numa saída: é quem pode trocar a coleta dele depois
+         (coleta_horario.moverPdf). Falhar aqui não derruba o upload. */
+      if(saida && marca.marcadas){ try{ SAIDAS.registrarUpload(db, fname, saida, QUEM.pessoa(req)); }
+        catch(e){ console.error('[upload] registrar quem subiu: '+e.message); } }
       const se=gravarSemEtiqueta((orders.conta&&orders.conta.semEtiqueta)||[], fname);
       /* E A CONTA QUE NAO FECHA SEM EXPLICACAO TAMBEM FICA (central de
          pendencias, fase 2): o aviso do upload aparecia uma vez e sumia. */
@@ -524,7 +528,8 @@ module.exports=function(app,db){
                 conta_aberta_nova:ca,
                 sem_sku:semsku,bloqueados:bloq,divergencias:divs,coleta,modalidade_duvida:modal,
                 pacotes, folha_nao_fecha:naoFecha, varias_pecas:variasPecas,
-                saida: saida ? Object.assign({id:saida.id, tipo:saida.tipo, rotulo:SAIDAS.rotulo(saida)}, marca)
+                saida: saida ? Object.assign({id:saida.id, tipo:saida.tipo, rotulo:SAIDAS.rotulo(saida),
+                         arquivo:require('path').basename(fname)}, marca)
                      : {sem_saida:true, dia_seguinte:diaSeguinte},
                 desconhecidos:Object.keys(desconhecidos).map(k=>({sku:k,qtd:desconhecidos[k]}))});
     }catch(e){ console.error(e); res.status(500).json({erro:String(e.message||e)}); }

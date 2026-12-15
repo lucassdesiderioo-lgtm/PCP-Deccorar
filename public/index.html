@@ -122,6 +122,7 @@ a.corLink{color:#58a6ff;text-decoration:none} a.corLink:hover{text-decoration:un
     <div id="drop" style="border:2px dashed #3a4351;border-radius:12px;padding:26px;text-align:center;cursor:pointer;color:#8b97a5">Clique ou solte os PDFs aqui
       <input type="file" id="file" accept="application/pdf" multiple style="display:none"></div>
     <div id="res" style="margin-top:12px;font-size:14px"></div>
+    <div id="trocaPdf" style="margin-top:12px;font-size:14px"></div>
     <div id="cruz" style="margin-top:12px"></div>
   </div>
 </div>
@@ -3055,7 +3056,7 @@ if(naTela('blq')){ setInterval(carregarBloq,30000); carregarBloq(); }
 fetch('/api/auth/eu').then(function(r){return r.json();}).then(function(u){
   if(!u.logado) return;
   var pode = u.areas.indexOf('expedicao')>=0 || u.areas.indexOf('admin')>=0;
-  if(pode){ document.getElementById('boxUp').style.display='block'; saidaUpload.montar(document.getElementById('saidaQuadro')); }
+  if(pode){ document.getElementById('boxUp').style.display='block'; saidaUpload.montar(document.getElementById('saidaQuadro')); saidaUpload.montarTroca(document.getElementById('trocaPdf')); }
 });
 document.getElementById('upTit').onclick=function(){
   var c=document.getElementById('upCorpo');
