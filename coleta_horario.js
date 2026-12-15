@@ -630,16 +630,19 @@ function podeAndar(c, hoje, deHoje, ativos){
     if(c.horario_id != null && ativos.has(c.horario_id)) return false;   // coleta de outro dia
     if(c.despachar_em !== hoje && String(c.criado_em || '').slice(0, 10) !== hoje) return false;
   }
-  /* A CONFERIDA NÃO SAI DE UMA COLETA QUE JÁ PASSOU, nem entra numa coleta
-     vinda de "sem coleta" (③ REVISÃO): é a caixa que a trava de entrega
-     (R-SEQ-03) segura, e trocá-la de coleta soltaria a trava sem nenhuma das
-     três portas (D4). Ela está no carrinho da coleta dela. */
-  if(c.conferido_em){
-    if(!daHoje) return false;
-    const h = deHoje.get(c.horario_id);
-    if(h && h.fim && min(h.fim) <= min(R.hora())) return false;
-  }
+  /* A CONFERIDA NÃO SAI DE UMA COLETA QUE JÁ PASSOU (③ REVISÃO): é a caixa
+     que a trava de entrega (R-SEQ-03) segura, e trocá-la de coleta soltaria a
+     trava sem nenhuma das três portas (D4). Ela está no carrinho da coleta
+     dela. A conferida SEM coleta anda: a trava a julga pela última coleta do
+     dia, e qualquer coleta de hoje que ainda vai passar termina até ela — a
+     troca só adianta a trava, nunca a solta. */
+  if(presa(c, deHoje)) return false;
   return true;
+}
+function presa(c, deHoje){
+  if(!c.conferido_em || c.horario_id == null || !deHoje.has(c.horario_id)) return false;
+  const h = deHoje.get(c.horario_id);
+  return !!(h && h.fim && min(h.fim) <= min(R.hora()));
 }
 function COALESCE0(x){ return +(x || 0) !== 0; }
 const LINHA = 'id, srcfile, horario_id, estagio, modalidade, despachar_em, saida_id, saiu_em, retirado_em, teste, conferido_em, criado_em';
@@ -659,7 +662,7 @@ function mover(db, cands, para, pessoa, extra){
      agência e a do dia seguinte nunca andam, e não entram na conta */
   const ficaram = cands.filter(c => c.modalidade === 'coleta' && c.estagio !== 'cancelado' && saiu(c)).length;
   /* a conferida que ficou presa na coleta que já passou (a trava de entrega) */
-  const presas = cands.filter(c => c.modalidade === 'coleta' && c.estagio !== 'cancelado' && !saiu(c) && c.conferido_em && !podeAndar(c, hoje, deHoje, ativos)).length;
+  const presas = cands.filter(c => c.modalidade === 'coleta' && c.estagio !== 'cancelado' && !saiu(c) && presa(c, deHoje)).length;
   const porId = new Map(db.prepare('SELECT * FROM saida_horario').all().map(c => [c.id, c]));
   const de = {};
   andam.forEach(c => { const s = c.horario_id != null && deHoje.has(c.horario_id) ? porId.get(c.horario_id) : null;

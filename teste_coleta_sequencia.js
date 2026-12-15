@@ -441,6 +441,18 @@ const corteDe = (data, inicio) => (H.dia(db, data).coletas.find(c => c.inicio ==
     let pv = H.painelUpload(db, null, true);
     ok('③ a caixa antiga sem coleta (de outro dia) não aparece em "sem coleta marcada"', !pv.sem_marca.pdfs.some(p => p.arquivo === '1765800000010.pdf'), JSON.stringify(pv.sem_marca));
     db.prepare('DELETE FROM lote WHERE id IN (?,?)').run(velha, pc);
+    /* ③ rodada 2: a conferida SEM coleta, subida hoje, aparece e anda — a trava a
+       julga pela última coleta do dia, e a troca só adianta a trava */
+    const SEM = '1765800000012.pdf';
+    const sc = insPdf(SEM, { horario:null, estagio:'carregado', conferido:hojeSql+' 11:30:00', carrinho:'C' });
+    H.registrarUpload(db, caminho(SEM), null, ANA);
+    pv = H.painelUpload(db, null, true);
+    ok('③2 a conferida sem coleta, subida hoje, aparece em "sem coleta marcada"', pv.sem_marca.pdfs.some(p => p.arquivo === SEM && p.podem_andar === 1), JSON.stringify(pv.sem_marca));
+    const tSem = T.travaEntrega(db).paradas.some(x => x.id === sc);
+    r = await chamar('POST /api/saidas/mover-pdf', { arquivo:SEM, para:c2.id }, ANA);
+    ok('③2 ...e anda para a coleta escolhida, sem soltar trava nenhuma', r.__status === 200 && horario(sc) === c2.id && r.presas === 0
+       && T.travaEntrega(db).paradas.some(x => x.id === sc) === tSem, JSON.stringify(r));
+    db.prepare('DELETE FROM lote WHERE id=?').run(sc);
     ok('...e nada mexe no estoque nem no estágio', db.prepare('SELECT COUNT(*) n FROM movimento_estoque').get().n === livro0 &&
        db.prepare("SELECT estagio e FROM lote WHERE id=?").get(a3).e === 'embalado');
     ok('...e fica na história da 206', H.historia(db, hojeSql).some(e => e.acao === 'mover_pdf' && e.usuario_id === 1 && e.depois && e.depois.caixas === 3));

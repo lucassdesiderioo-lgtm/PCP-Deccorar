@@ -168,7 +168,7 @@
         + '<button type="button" class="btn" data-conf="mudou" style="border-color:#c98a00">✗ Mudou</button>'
         + (P._erroConf ? '<div class="erro" style="margin-top:6px">' + esc(P._erroConf) + '</div>' : '') + '</div>';
     else if(mudouAberto && P.pode_editar)
-      h += '<div class="aviso warn">Corrija na caixa da coleta (✎) ou tire a que não existe mais' + (cs.length < (P.max_coletas || 3) ? ', ou lance a coleta nova' : '') + '. Ao salvar, o horário vale como a conferência de hoje. Se estava tudo certo, toque "Cancelar" na caixa e responda "Está certo".</div>';
+      h += '<div class="aviso warn">Corrija na caixa da coleta (✎) ou tire a que não existe mais' + (cs.length < (P.max_coletas || 3) ? ', ou lance a coleta nova' : '') + '. Ao salvar, o horário vale como a conferência de hoje. <div style="margin-top:6px"><button type="button" class="btn pq" data-conf-voltar="1">Voltar à pergunta</button></div></div>';
     if(P.mudou && P.pode_editar) h += '<div class="aviso warn">⚠ ' + esc(P.mudou.por || 'Alguém') + ' avisou às ' + hora(P.mudou.em) + ' que o horário de hoje mudou no ML: corrija na caixa da coleta (✎).</div>';
     if(!cs.length && !P.sem_coleta) h += '<div class="aviso warn">O horário das coletas de hoje ainda não foi lançado: use "+ Coleta nova" com a janela que o ML mostra, ou solte em "Vendas do dia seguinte".</div>';
     return h;
@@ -242,8 +242,12 @@
   function motivoUpload(r){
     if(r.status === 401) return 'a sessão caiu: entre de novo.';
     if(r.status === 403) return 'você não tem a permissão de subir PDF.';
+    if(r.status === 413) return 'o arquivo é grande demais para subir de uma vez.';
     var e = (r.j && r.j.erro) || '';
-    if(!e || /invalid pdf|pdf structure|unexpected|^sem pdf$/i.test(e)) return 'não deu para ler este arquivo como PDF do Mercado Livre.';
+    if(/invalid pdf|pdf structure|^sem pdf$/i.test(e)) return 'não deu para ler este arquivo como PDF do Mercado Livre.';
+    /* sem resposta que se leia (o servidor ou o caminho até ele falhou): o PDF
+       pode ter sido gravado (③ REVISÃO) */
+    if(!e) return 'o servidor não respondeu direito (' + r.status + '). Confira as caixas antes de subir de novo: ele pode ter sido gravado.';
     return e;
   }
   async function subir(arquivos, alvo){
@@ -345,7 +349,8 @@
     nova = null; mudouAberto = false; avisarFaixa(); await carregar();
   }
   async function conferir(resp){
-    if(resp === 'mudou' && P.pode_editar){ mudouAberto = true; (P.coletas || []).forEach(function(c){ if(c.estado !== 'passou') editando[c.id] = editando[c.id] || { inicio:c.inicio, fim:c.fim }; }); redesenhar(); return; }
+    var temOnde = (P.coletas || []).some(function(c){ return c.estado !== 'passou'; }) || (P.coletas || []).length < (P.max_coletas || 3);
+    if(resp === 'mudou' && P.pode_editar && temOnde){ mudouAberto = true; (P.coletas || []).forEach(function(c){ if(c.estado !== 'passou') editando[c.id] = editando[c.id] || { inicio:c.inicio, fim:c.fim }; }); redesenhar(); return; }
     var r = await pedir('/api/saidas/conferir', { resposta:resp });
     if(!r.ok){ P._erroConf = r.j.erro || 'Não deu para gravar a resposta.'; redesenhar(); return; }
     avisarFaixa(); await carregar();
@@ -368,10 +373,11 @@
   }
   function ligar(){
     el.addEventListener('click', function(ev){
-      var t = ev.target.closest && ev.target.closest('[data-zona],[data-conf],[data-ed-abrir],[data-ed-cancelar],[data-ed-salvar],[data-ed-tirar],[data-nova-abrir],[data-nova-cancelar],[data-nova-salvar],[data-rep-mover],[data-rep-deixar]');
+      var t = ev.target.closest && ev.target.closest('[data-zona],[data-conf],[data-conf-voltar],[data-ed-abrir],[data-ed-cancelar],[data-ed-salvar],[data-ed-tirar],[data-nova-abrir],[data-nova-cancelar],[data-nova-salvar],[data-rep-mover],[data-rep-deixar]');
       if(!t || ocupado) return;
       if(t.hasAttribute('data-zona')) return abrirArquivo(t.getAttribute('data-zona'));
       if(t.hasAttribute('data-conf')) return conferir(t.getAttribute('data-conf'));
+      if(t.hasAttribute('data-conf-voltar')){ guardarDigitado(); mudouAberto = false; editando = {}; return desenhar(); }
       if(t.hasAttribute('data-ed-abrir')){ var c = (P.coletas || []).filter(function(x){ return String(x.id) === t.getAttribute('data-ed-abrir'); })[0];
         if(c){ guardarDigitado(); editando[c.id] = { inicio:c.inicio, fim:c.fim }; desenhar(); var f = el.querySelector('[data-ed-ini="' + c.id + '"]'); if(f) f.focus(); } return; }
       if(t.hasAttribute('data-ed-cancelar')){ guardarDigitado(); delete editando[t.getAttribute('data-ed-cancelar')]; if(!Object.keys(editando).length) mudouAberto = false; return desenhar(); }
