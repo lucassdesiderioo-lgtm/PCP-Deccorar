@@ -628,6 +628,17 @@ const corteDe = (data, inicio) => (H.dia(db, data).coletas.find(c => c.inicio ==
     proximos = [venda(velhaPdf)];
     r = await chamar('POST /api/lote/upload', { pdf:pdf64, saida:c2.id }, BETO);
     ok('③ a venda sem coleta de mais de 7 dias não vem com o PDF', !r.repetidas_fora, JSON.stringify(r.repetidas_fora));
+    /* ③ tela: confirmar "Mover" não cria um PDF "enviado de novo" que ninguém enviou */
+    limparLote(); db.prepare('DELETE FROM saida_upload').run();
+    const mc1 = ins({ horario:c3.id }), mc2 = ins({ horario:c3.id });
+    proximos = [venda(mc1), venda(mc2), venda(mc1, { packId:'NOVOMC' })];
+    r = await chamar('POST /api/lote/upload', { pdf:pdf64, saida:c2.id }, BETO);
+    ok('③T o envio com venda nova e repetidas fora pergunta', r.novos === 1 && r.repetidas_fora && r.repetidas_fora.caixas === 2, JSON.stringify(r.repetidas_fora));
+    r = await chamar('POST /api/lote/upload', { pdf:pdf64, saida:c2.id, mover_repetidas:true }, BETO);
+    pa = H.painelUpload(db, BETO, false);
+    const kT = pa.coletas.find(c => c.id === c2.id);
+    ok('③T ...confirmado, a caixa mostra UM PDF, com as 3 vendas do arquivo e nenhum "enviado de novo"',
+       kT.pdfs.length === 1 && !kT.pdfs[0].de_novo && kT.pdfs[0].novas === 1 && kT.pdfs[0].conta.aqui === 3 && kT.ml && kT.ml.aqui === 3, JSON.stringify(kT.pdfs));
     const t2 = fs.readFileSync(path.join(__dirname, 'public', 'saida_upload.js'), 'utf8');
     ok('a tela escreve "vendas nesta coleta", o "enviado de novo" e a linha de dias anteriores',
        /vendas nesta coleta/.test(t2) && /enviado de novo/.test(t2) && /anteriores/.test(t2) && /antes desta melhoria/.test(t2));

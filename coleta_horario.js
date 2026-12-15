@@ -616,6 +616,21 @@ function registrarUpload(db, caminho, saida, pessoa, conta){
     ? [...new Set(conta.vendas.map(Number).filter(Number.isInteger))].sort((a, b) => a - b) : null;
   const hid = saida ? saida.id : null;
   db.transaction(() => {
+    /* a CONFIRMAÇÃO do "Mover" reenvia o mesmo arquivo: ela completa o envio
+       que perguntou (o último da mesma pessoa, na mesma saída, hoje, com vendas
+       contidas nestas), em vez de virar um "enviado de novo" que ninguém
+       enviou (③ REVISÃO, testador de tela) */
+    if(ids && conta.confirmacao){
+      const ant = db.prepare(`SELECT * FROM saida_upload WHERE horario_id IS ? AND usuario_id IS ? AND date(em)=?
+          AND vendas IS NOT NULL AND arquivo<>? ORDER BY em DESC, arquivo DESC LIMIT 1`)
+        .get(hid, (pessoa && pessoa.id) || null, R.hoje(), arq);
+      const doAnt = idsDoUpload(ant);
+      if(ant && doAnt && doAnt.every(i => ids.includes(i))){
+        db.prepare('UPDATE saida_upload SET vendas=?, no_arquivo=? WHERE arquivo=?')
+          .run(JSON.stringify(ids), conta.no_arquivo != null ? conta.no_arquivo : ant.no_arquivo, ant.arquivo);
+        return;
+      }
+    }
     if(ids && conta.novas === 0){
       db.prepare(`DELETE FROM saida_upload WHERE novas=0 AND vendas=? AND horario_id IS ? AND date(em)=?
           AND arquivo<>? AND usuario_id IS ?`)

@@ -54,6 +54,7 @@
     + '.up103 .aviso.ok{background:rgba(46,160,67,.12);border:1px solid #2ea043}'
     + '.up103 .aviso.warn{background:rgba(255,184,0,.10);border:2px solid #c98a00}'
     + '.up103 .aviso.err{background:rgba(248,81,73,.12);border:2px solid #f85149;color:#ffb4ae;font-weight:600}'
+    + '.up103 .selo{display:inline-block;font-size:11px;font-weight:700;padding:1px 7px;border-radius:10px;border:1px solid #3a4351;color:#b6c0cc;cursor:default;white-space:nowrap}'
     + '.up103 .erro{color:#ffb4ae;font-weight:600;font-size:13px}';
 
   function hora(em){ return String(em || '').slice(11, 16); }
@@ -77,9 +78,9 @@
     var a = [];
     if(k.aqui) a.push('<b>' + k.aqui + '</b> ' + nesta);
     Object.keys(k.outras || {}).forEach(function(r){ a.push('<b>' + k.outras[r] + '</b> na ' + esc(r)); });
-    if(k.sem_coleta) a.push('<b>' + k.sem_coleta + '</b> sem coleta marcada');
+    if(k.sem_coleta) a.push('<b>' + k.sem_coleta + '</b> ainda sem coleta');
     if(k.saiu) a.push('<b>' + k.saiu + '</b> já ' + (k.saiu === 1 ? 'saiu' : 'saíram') + ' da fábrica');
-    if(k.dia_seguinte) a.push('<b>' + k.dia_seguinte + '</b> com despacho em outro dia');
+    if(k.dia_seguinte) a.push('<b>' + k.dia_seguinte + '</b> ' + (nesta === 'aqui' ? 'para despachar depois' : 'com despacho em outro dia'));
     if(k.outro_dia) a.push('<b>' + k.outro_dia + '</b> numa coleta de outro dia');
     if(k.agencia) a.push('<b>' + k.agencia + '</b> de agência');
     if(k.cancelada) a.push('<b>' + k.cancelada + '</b> ' + (k.cancelada === 1 ? 'cancelada' : 'canceladas'));
@@ -102,7 +103,7 @@
         ? '<select data-mover="' + esc(p.arquivo) + '" aria-label="Mover este PDF para outra coleta"><option value="">mover para…</option>'
           + ops.map(function(d){ return '<option value="' + d.id + '">' + esc(d.rotulo) + '</option>'; }).join('') + '</select>' : '';
       return '<div class="pdf"><span style="min-width:0;flex:1 1 180px"><b>PDF das ' + esc(p.hora || '?') + '</b>'
-        + (p.de_novo ? ' · <span class="chip" style="font-size:11px;padding:1px 7px">enviado de novo</span>' : '')
+        + (p.de_novo ? ' · <span class="selo">enviado de novo</span>' : '')
         + (p.subiu ? ' · ' + esc(p.subiu) : '') + contaPdf(p, coleta) + '</span>' + sel
         + (!p.pode_mover && p.podem_andar && deId !== undefined && ops.length ? '<span class="nota">subido por outra pessoa: para trocar, solte o mesmo PDF na caixa certa</span>' : '') + '</div>';
     }).join('');
@@ -270,7 +271,11 @@
   }
   /* atualiza sozinha a cada 30 s, mas não com alguém editando, subindo ou com
      uma pergunta aberta (§12) */
-  function quieto(){ return !ocupado && !Object.keys(editando).length && !nova && !pendentes.length && !document.hidden; }
+  function quieto(){
+    var a = document.activeElement;
+    var escolhendo = !!(a && el && el.contains(a) && a.hasAttribute && a.hasAttribute('data-mover'));
+    return !ocupado && !escolhendo && !Object.keys(editando).length && !nova && !pendentes.length && !document.hidden;
+  }
 
   /* ── subir ─────────────────────────────────────────────────────────── */
   function b64(f){ return new Promise(function(ok, falha){ var fr = new FileReader(); fr.onload = function(){ ok(fr.result); }; fr.onerror = falha; fr.readAsDataURL(f); }); }

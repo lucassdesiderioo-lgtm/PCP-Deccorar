@@ -540,7 +540,8 @@ module.exports=function(app,db){
           ids=[...novosIds, ...[...repIds].filter(i=>aqui.has(i))];
         }
         if(novos || !(repetidasFora && repetidasFora.caixas))
-          SAIDAS.registrarUpload(db, fname, saida, QUEM.pessoa(req), { vendas:ids, novas:novos, no_arquivo:orders.length });
+          SAIDAS.registrarUpload(db, fname, saida, QUEM.pessoa(req), { vendas:ids, novas:novos, no_arquivo:orders.length,
+            confirmacao: !!(req.body && req.body.mover_repetidas===true) });
       }catch(e){ console.error('[upload] registrar quem subiu: '+e.message); }
       /* a conta do arquivo, depois de mover: onde está cada venda dele agora */
       let noPdf=null;
