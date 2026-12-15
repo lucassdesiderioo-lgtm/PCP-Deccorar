@@ -3021,6 +3021,13 @@ foi desenhada num protótipo antes da regra. O que parece bug e não é:
     aberta (§12). O terminal: `node trocar_coleta_pdf.js` lista, `--pdf ARQ
     --para ID` simula e `--aplicar` grava com backup. A troca fica na história
     da 206.
+  - ⚠️ **"0 vendas novas, N repetidas" e a caixa com outro número não é
+    defeito**: a caixa conta a venda pelo PDF em que ela ENTROU, e o PDF do ML
+    traz também vendas que já entraram por outro PDF (de outro dia, já saídas,
+    de despacho em outra data ou de agência — essas não trocam de coleta, e por
+    isso a tela não pergunta). `node diagnosticar_pdf_coleta.js [arquivo.pdf]`
+    (só lê; sem arquivo, o mais novo de `lotes/`) diz, venda a venda, onde está,
+    por qual PDF entrou e se trocaria de coleta.
   ⚠️ **Construído, falta subir** (a 103 em caixas e a troca ampliada). A
   primeira versão da troca (só as não impressas, PR #392) está no ar desde
   15/12/2026 (o dono fez o deploy). Ainda não provado com dado real: o primeiro
