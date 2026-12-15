@@ -452,6 +452,15 @@ const corteDe = (data, inicio) => (H.dia(db, data).coletas.find(c => c.inicio ==
     r = await chamar('POST /api/saidas/mover-pdf', { arquivo:SEM, para:c2.id }, ANA);
     ok('③2 ...e anda para a coleta escolhida, sem soltar trava nenhuma', r.__status === 200 && horario(sc) === c2.id && r.presas === 0
        && T.travaEntrega(db).paradas.some(x => x.id === sc) === tSem, JSON.stringify(r));
+    /* e depois do fim da última coleta, a conferida sem coleta travada não troca
+       (não há destino que ainda vai passar) e continua travando */
+    db.prepare('UPDATE lote SET horario_id=NULL WHERE id=?').run(sc);
+    RELOGIO.fixar(hojeSql+' 20:00');
+    const travada = T.travaEntrega(db).paradas.some(x => x.id === sc);
+    r = await chamar('POST /api/saidas/mover-pdf', { arquivo:SEM, para:c3.id }, ANA);
+    ok('③3 depois da última coleta a conferida sem coleta não troca, e a trava continua', travada && r.__status === 400
+       && T.travaEntrega(db).paradas.some(x => x.id === sc), JSON.stringify({ travada, r }));
+    RELOGIO.fixar(hojeSql+' 12:00');
     db.prepare('DELETE FROM lote WHERE id=?').run(sc);
     ok('...e nada mexe no estoque nem no estágio', db.prepare('SELECT COUNT(*) n FROM movimento_estoque').get().n === livro0 &&
        db.prepare("SELECT estagio e FROM lote WHERE id=?").get(a3).e === 'embalado');

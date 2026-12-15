@@ -377,7 +377,7 @@
       if(!t || ocupado) return;
       if(t.hasAttribute('data-zona')) return abrirArquivo(t.getAttribute('data-zona'));
       if(t.hasAttribute('data-conf')) return conferir(t.getAttribute('data-conf'));
-      if(t.hasAttribute('data-conf-voltar')){ guardarDigitado(); mudouAberto = false; editando = {}; return desenhar(); }
+      if(t.hasAttribute('data-conf-voltar')){ guardarDigitado(); mudouAberto = false; editando = {}; nova = null; return desenhar(); }
       if(t.hasAttribute('data-ed-abrir')){ var c = (P.coletas || []).filter(function(x){ return String(x.id) === t.getAttribute('data-ed-abrir'); })[0];
         if(c){ guardarDigitado(); editando[c.id] = { inicio:c.inicio, fim:c.fim }; desenhar(); var f = el.querySelector('[data-ed-ini="' + c.id + '"]'); if(f) f.focus(); } return; }
       if(t.hasAttribute('data-ed-cancelar')){ guardarDigitado(); delete editando[t.getAttribute('data-ed-cancelar')]; if(!Object.keys(editando).length) mudouAberto = false; return desenhar(); }

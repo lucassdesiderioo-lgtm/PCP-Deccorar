@@ -693,7 +693,7 @@ function moverPdf(db, arquivo, paraId, pessoa, qualquer){
   const r = mover(db, cands, para, pessoa, { arquivo:arq });
   if(!r.movidas){
     if(r.ja_estavam) throw erro('Este PDF já está todo na ' + rotulo(para) + '.');
-    if(r.presas) throw erro('As caixas deste PDF que ainda estão na fábrica já foram conferidas para uma coleta que passou: elas ficam no carrinho dela. Entregue o carrinho, ou marque "a coleta não passou" na Conferência.');
+    if(r.presas) throw erro('As caixas deste PDF que ainda estão na fábrica já foram conferidas para uma coleta que passou: elas ficam no carrinho dela e não trocam de coleta. Entregue o carrinho (ou, se o caminhão não veio, marque "a coleta não passou" na Conferência: isso solta a trava, não a troca).');
     throw erro('As caixas deste PDF já saíram da fábrica (ou não são de coleta de hoje): elas ficam onde estão.');
   }
   return r;
