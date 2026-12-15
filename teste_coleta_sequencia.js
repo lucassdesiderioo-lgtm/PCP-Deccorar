@@ -529,6 +529,78 @@ const corteDe = (data, inicio) => (H.dia(db, data).coletas.find(c => c.inicio ==
     const scr = fs.readFileSync(path.join(__dirname, 'trocar_coleta_pdf.js'), 'utf8');
     ok('o script troca pela mesma função da tela, e faz backup antes de gravar',
        /D\.moverPdf\(/.test(scr) && /await db\.backup\(/.test(scr) && !/UPDATE lote/.test(scr));
+
+    console.log('\n── o PDF é a prova: a venda sem coleta de outro dia vem com ele (15/12/2026) ──');
+    limparLote(); db.prepare('DELETE FROM saida_upload').run();
+    PODE = new Set(['pdf.subir']);
+    /* o caso real: o PDF de ontem 16:35 subiu como "Vendas do dia seguinte" e as
+       vendas ficaram SEM coleta e SEM data de despacho */
+    const ONTEM_PDF = '1765700000001.pdf';
+    const insVelha = (o) => { const id = insPdf(ONTEM_PDF, Object.assign({ horario:null, despacho:null }, o));
+      db.prepare("UPDATE lote SET criado_em=? WHERE id=?").run(ontem+' 16:35:00', id); return id; };
+    const y1 = insVelha({}), y2 = insVelha({ estagio:'embalado', impresso:ontem+' 17:00:00' });
+    const y3 = insVelha({ estagio:'carregado', impresso:ontem+' 17:00:00', conferido:ontem+' 17:30:00', carrinho:'A' });
+    const y4 = insVelha({});                       // está no PDF de ontem, e não no de hoje
+    const hOntem = db.prepare("INSERT INTO saida_horario (data,tipo,ordem,inicio,fim) VALUES (?,'coleta',1,'14:00','16:00')").run(ontem).lastInsertRowid;
+    const y5 = insVelha({ horario:hOntem });       // marcada numa coleta de OUTRO dia
+    const y6 = insVelha({ despacho:amanha });      // despacho futuro
+    H.registrarUpload(db, caminho(ONTEM_PDF), null, ANA, { vendas:[y1,y2,y3,y4,y5,y6], novas:6, no_arquivo:6 });
+    db.prepare('UPDATE saida_upload SET em=? WHERE arquivo=?').run(ontem+' 16:35:00', ONTEM_PDF);
+    /* o PDF de hoje da c2: duas vendas entraram nela */
+    const HOJE_PDF = '1765800000020.pdf';
+    const h1 = insPdf(HOJE_PDF, { horario:c2.id }), h2 = insPdf(HOJE_PDF, { horario:c2.id });
+    H.registrarUpload(db, caminho(HOJE_PDF), c2, ANA, { vendas:[h1,h2], novas:2, no_arquivo:2 });
+
+    let pa = H.painelUpload(db, ANA, false);
+    ok('as vendas de dias anteriores sem coleta aparecem numa linha própria da 103 (e não em "sem coleta marcada")',
+       pa.anteriores && pa.anteriores.vendas === 4 && !pa.sem_marca.vendas, JSON.stringify({ ant:pa.anteriores, sm:pa.sem_marca && pa.sem_marca.vendas }));
+    ok('...com o PDF onde entraram, que quem subiu pode trazer para uma coleta', pa.anteriores && pa.anteriores.pdfs.some(p => p.arquivo === ONTEM_PDF && p.pode_mover && /\d\d\/\d\d/.test(p.hora)),
+       JSON.stringify(pa.anteriores && pa.anteriores.pdfs));
+    const esqAntes = T.esquecidas(db, { todas:true }).some(x => x.id === y3);
+    proximos = [h1, h2, y1, y2, y3, y5, y6].map(id => venda(id));
+    r = await chamar('POST /api/lote/upload', { pdf:pdf64, saida:c2.id }, BETO);
+    ok('subir de novo o PDF da coleta PERGUNTA pelas vendas sem coleta de ontem (o PDF é a prova)',
+       r.__status === 200 && r.novos === 0 && r.repetidas_fora && r.repetidas_fora.caixas === 3 && r.repetidas_fora.de['sem coleta marcada'] === 3
+       && [y1, y2, y3].every(id => horario(id) == null), JSON.stringify(r.repetidas_fora));
+    ok('...e a resposta traz a conta do arquivo: 7 no arquivo, 0 novas, onde estão as outras',
+       r.no_pdf && r.no_pdf.no_arquivo === 7 && r.no_pdf.novas === 0 && r.no_pdf.aqui === 2 && r.no_pdf.sem_coleta === 3
+       && r.no_pdf.outro_dia === 1 && r.no_pdf.dia_seguinte === 1, JSON.stringify(r.no_pdf));
+    r = await chamar('POST /api/lote/upload', { pdf:pdf64, saida:c2.id, mover_repetidas:true }, BETO);
+    ok('...confirmado, as três vêm para a coleta, impressas e conferida inclusive', r.__status === 200 && r.repetidas_movidas && r.repetidas_movidas.movidas === 3
+       && [y1, y2, y3].every(id => horario(id) === c2.id), JSON.stringify(r.repetidas_movidas));
+    ok('...a marcada numa coleta de outro dia e a de despacho futuro ficam', horario(y5) === hOntem && horario(y6) == null);
+    ok('...a conferida continua no carrinho, e trazer não solta a trava da esquecida', db.prepare('SELECT carrinho c FROM lote WHERE id=?').get(y3).c === 'A'
+       && T.esquecidas(db, { todas:true }).some(x => x.id === y3) === esqAntes);
+    ok('...e a conta da resposta já diz: 5 nesta coleta', r.no_pdf && r.no_pdf.aqui === 5 && r.no_pdf.sem_coleta === 0, JSON.stringify(r.no_pdf));
+    pa = H.painelUpload(db, BETO, false);
+    const k2 = pa.coletas.find(c => c.id === c2.id);
+    ok('a caixa da coleta diz o que o Mercado Livre manda: N vendas no PDF mais recente, e quantas estão marcadas aqui',
+       k2 && k2.ml && k2.ml.no_arquivo === 7 && k2.ml.aqui === 5 && k2.vendas === 5, JSON.stringify(k2 && k2.ml));
+    const deNovo = k2 ? k2.pdfs.filter(p => p.de_novo) : [];
+    ok('...o PDF enviado de novo (0 novas) aparece na caixa, uma vez só, com a conta dele', deNovo.length === 1 && deNovo[0].no_arquivo === 7 && deNovo[0].novas === 0
+       && deNovo[0].conta && deNovo[0].conta.aqui === 5, JSON.stringify(deNovo));
+    const pH = k2 && k2.pdfs.find(p => p.arquivo === HOJE_PDF);
+    ok('...e o PDF que trouxe venda nova diz quantas entraram e quantas tinha', pH && pH.novas === 2 && pH.no_arquivo === 2, JSON.stringify(pH));
+    ok('...a venda de ontem que ficou sem coleta continua na linha de dias anteriores', pa.anteriores.vendas === 1, JSON.stringify(pa.anteriores));
+    r = await chamar('POST /api/saidas/mover-pdf', { arquivo:ONTEM_PDF, para:c2.id }, ANA);
+    ok('"mover para…" do PDF de ontem traz a que sobrou, por quem o subiu', r.__status === 200 && r.movidas === 1 && horario(y4) === c2.id && horario(y5) === hOntem, JSON.stringify(r));
+    /* a tarde trouxe um PDF só com a venda nova: a coleta junta os PDFs de hoje */
+    const TARDE = '1765800000021.pdf';
+    const t1 = insPdf(TARDE, { horario:c2.id });
+    H.registrarUpload(db, caminho(TARDE), c2, ANA, { vendas:[t1], novas:1, no_arquivo:1 });
+    /* e o PDF solto de manhã na caixa errada (c3), com as vendas depois trazidas por outro PDF à c2, não conta na c3 */
+    H.registrarUpload(db, caminho('1765800000022.pdf'), c3, ANA, { vendas:[h1, h2], novas:0, no_arquivo:2 });
+    db.prepare('UPDATE saida_upload SET em=? WHERE arquivo=?').run(hojeSql+' 08:00:00', '1765800000022.pdf');
+    pa = H.painelUpload(db, ANA, false);
+    const k2b = pa.coletas.find(c => c.id === c2.id), k3 = pa.coletas.find(c => c.id === c3.id);
+    ok('"N vendas nesta coleta" junta os PDFs de hoje da coleta (a mesma venda conta uma vez)', k2b.ml && k2b.ml.no_arquivo === 8 && k2b.ml.pdfs === 2 && k2b.ml.aqui === 6, JSON.stringify(k2b.ml));
+    ok('...e cada venda é da coleta do último PDF de hoje que a trouxe: o solto antes na caixa errada não conta nela', k3 && k3.ml === null, JSON.stringify(k3 && k3.ml));
+    db.prepare("INSERT INTO lote (codigo,estagio,modalidade,srcfile,criado_em,packId) VALUES ('BK140140BEGE','pendente','coleta',?,?,'VELHA30')").run(caminho('1763000000000.pdf'), db.prepare("SELECT date(?,'-30 day') d").get(hojeSql).d + ' 10:00:00');
+    pa = H.painelUpload(db, ANA, false);
+    ok('a linha de dias anteriores olha só os últimos 7 dias (o tempo de vida do PDF)', !pa.anteriores || !pa.anteriores.vendas, JSON.stringify(pa.anteriores));
+    const t2 = fs.readFileSync(path.join(__dirname, 'public', 'saida_upload.js'), 'utf8');
+    ok('a tela escreve "vendas nesta coleta", o "enviado de novo" e a linha de dias anteriores',
+       /vendas nesta coleta/.test(t2) && /enviado de novo/.test(t2) && /anteriores/.test(t2) && /antes desta melhoria/.test(t2));
     PODE = new Set();
     limparLote();
   }
