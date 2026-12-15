@@ -212,7 +212,7 @@
   "R-SEG-02": "17d4fcbc6e8a3f64",
   "R-SEG-03": "14a2394e05e3a602",
   "R-SEQ-00": "392a321e3121785a",
-  "R-SEQ-01": "647b620ef09da82f",
+  "R-SEQ-01": "6a05fcccfa3c380e",
   "R-SEQ-02": "41c8018c87ae1f58",
   "R-SEQ-03": "c3f6aa4ae19f7914",
   "R-SEQ-04": "c1548ed9ef3b5421",
@@ -442,7 +442,8 @@
     "15/12/2026 — A caixa já conferida para uma coleta que passou não troca de coleta: ela fica no carrinho dela até a entrega (ou até alguém marcar \"a coleta não passou\"), senão a trava do dia seguinte soltaria sem ninguém entregar. Em \"Sem coleta marcada\" aparecem só as vendas de hoje.",
     "15/12/2026 — Correção da linha de cima: a caixa conferida para uma coleta que passou não troca de coleta nem depois do \"a coleta não passou\" — ela fica no carrinho dela. A caixa conferida sem coleta marcada troca normalmente.",
     "15/12/2026 — A escolha do PDF anterior do dia deixou de vir marcada: cada PDF vai na caixa da coleta em que é solto.",
-    "15/12/2026 — Cada caixa diz o que o Mercado Livre manda: \"N vendas nesta coleta\" e quantas estão marcadas ali; cada PDF diz quantas vendas tinha, quantas eram novas e onde estão as outras agora, e o PDF subido de novo aparece com \"enviado de novo\". Subir de novo o PDF da coleta traz também as vendas sem coleta de outros dias (as de \"Vendas do dia seguinte\" de ontem), que aparecem em \"Sem coleta, de dias anteriores\"."
+    "15/12/2026 — Cada caixa diz o que o Mercado Livre manda: \"N vendas nesta coleta\" e quantas estão marcadas ali; cada PDF diz quantas vendas tinha, quantas eram novas e onde estão as outras agora, e o PDF subido de novo aparece com \"enviado de novo\". Subir de novo o PDF da coleta traz também as vendas sem coleta de outros dias (as de \"Vendas do dia seguinte\" de ontem), que aparecem em \"Sem coleta, de dias anteriores\".",
+    "15/12/2026 — no ar: a conta do PDF em cada caixa e o PDF subido de novo trazendo as vendas sem coleta de outros dias passaram a valer na fábrica."
    ],
    "situacao": "rascunho"
   },
