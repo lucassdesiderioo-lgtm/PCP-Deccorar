@@ -63,8 +63,10 @@ const TELAS = [
      continua escondida de quem não tem `producao.lancar` (data-perm).
      Desde 05/11/2026 (spec PRODUCAO-SO-DO-PDF, D3) ela se chama "Subir PDF de
      vendas": a lista de lançar à mão saiu. `producao.lancar` continua abrindo
-     a tela (tirá-la mudaria quem abre — #13), sem lista nenhuma. */
-  { n:103, nome:'Subir PDF de vendas',   rota:'/admin/producao', nivel:'operacao',  onde:'computador', perms:['producao.lancar','pdf.subir'], area:'expedicao', aba:'prod',
+     a tela (tirá-la mudaria quem abre — #13), sem lista nenhuma.
+     Desde 15/12/2026 abre também com `coleta.horario` (decisão do dono): quem
+     corrige horário corrige a coleta e troca o PDF ali mesmo, nas caixas. */
+  { n:103, nome:'Subir PDF de vendas',   rota:'/admin/producao', nivel:'operacao',  onde:'computador', perms:['producao.lancar','pdf.subir','coleta.horario'], area:'expedicao', aba:'prod',
     modulo:'comercial', bloco:'mercado_livre', liga:[201, 401, 'lote (vendas do PDF)'] },
   /* A PRODUCAO DA MEDIDA PADRAO (PRODUCAO-MAPA-E-MOTOR v7, §14.4, 25/11/2026):
      as bancadas no formato da 101 (a lista hoje → proximos dias → alvo). A rota

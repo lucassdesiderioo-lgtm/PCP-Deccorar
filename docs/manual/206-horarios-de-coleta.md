@@ -25,3 +25,4 @@ parametros: corte_seg = Horário de corte padrão da segunda-feira, despacho_seg
 - 12/12/2026 — Subir o PDF sem dizer a saída deixou de ser possível, menos no dia em que não há saída para escolher (avisaram que o horário mudou, ou "sem coleta").
 - 12/12/2026 — no ar: a coleta em sequência (os blocos por coleta, a saída obrigatória no upload, o corte calculado pelo tempo de preparação e a trava do dia seguinte) passou a valer na fábrica
 - 15/12/2026 — A história do dia mostra também a troca de coleta de um PDF, com quem trocou e quantas caixas.
+- 15/12/2026 — Quem corrige horário pode corrigir também na 103, na caixa de cada coleta; a história mostra as trocas feitas subindo o mesmo PDF de novo.

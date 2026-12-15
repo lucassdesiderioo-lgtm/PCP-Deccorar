@@ -362,10 +362,24 @@ module.exports=function(app,db){
         }
         return n;
       }
+      /* AS CAIXAS DAS VENDAS REPETIDAS (15/12/2026): subir de novo o PDF que
+         foi marcado na coleta errada, na caixa da coleta certa, é o jeito mais
+         simples de trocar a coleta dele. Aqui só se guarda QUAIS caixas já
+         existiam — com a mesma régua do religar (pack e venda batendo) —; o
+         upload pergunta antes de mover, e só move com `mover_repetidas`. */
+      const repIds=new Set();
+      function guardarRepetida(o){
+        const e=chaveEnvio(o);
+        for(const v of achaRepetida.all(o.packId||null,o.packId||null,o.venda||null,o.venda||null,e,e,e?'%"'+e+'"%':null)){
+          if(o.packId && v.packId && o.packId!==v.packId) continue;
+          if(o.venda && v.venda && o.venda!==v.venda) continue;
+          repIds.add(v.id);
+        }
+      }
       let qtdDuvida=0;
       let novos=0,rep=0,religadas=0,semsku=0,bloq=0,divs=0,coleta=0,modal=0,pacotes=0,naoFecha=0,variasPecas=0; const desconhecidos={};
       db.transaction(()=>{ for(const o of orders){
-        if((o.packId&&seen.has('p:'+o.packId))||(o.venda&&seen.has('v:'+o.venda))||envioRepetido(o)){ rep++; if(religar(o)) religadas++; continue; }
+        if((o.packId&&seen.has('p:'+o.packId))||(o.venda&&seen.has('v:'+o.venda))||envioRepetido(o)){ rep++; if(religar(o)) religadas++; guardarRepetida(o); continue; }
         if(o.packId)seen.add('p:'+o.packId); if(o.venda)seen.add('v:'+o.venda); if(o.envio)marcaEnvio(o.envio,o);
         const sku=(o.sku||'').trim().toUpperCase();
         const ok = sku && existe.get(sku);
@@ -498,8 +512,19 @@ module.exports=function(app,db){
          por fora, sem conferencia e com o saldo 1 acima. */
       /* quem subiu este PDF numa saída: é quem pode trocar a coleta dele depois
          (coleta_horario.moverPdf). Falhar aqui não derruba o upload. */
-      if(saida && marca.marcadas){ try{ SAIDAS.registrarUpload(db, fname, saida, QUEM.pessoa(req)); }
+      if(novos){ try{ SAIDAS.registrarUpload(db, fname, saida, QUEM.pessoa(req)); }
         catch(e){ console.error('[upload] registrar quem subiu: '+e.message); } }
+      /* as repetidas que estão em outra coleta: pergunta (`repetidas_fora`), ou
+         move, se a pessoa já confirmou (`mover_repetidas`). Falhar aqui não
+         derruba o upload: a resposta diz o motivo. */
+      let repetidasFora=null, repetidasMovidas=null;
+      if(saida && saida.tipo==='coleta' && repIds.size){
+        try{
+          if(req.body && req.body.mover_repetidas===true)
+            repetidasMovidas=SAIDAS.moverCaixas(db,[...repIds],saida.id,Object.assign({origem:'upload'},QUEM.pessoa(req)));
+          else repetidasFora=SAIDAS.repetidasFora(db,[...repIds],saida);
+        }catch(e){ repetidasMovidas={erro:e.message}; }
+      }
       const se=gravarSemEtiqueta((orders.conta&&orders.conta.semEtiqueta)||[], fname);
       /* E A CONTA QUE NAO FECHA SEM EXPLICACAO TAMBEM FICA (central de
          pendencias, fase 2): o aviso do upload aparecia uma vez e sumia. */
@@ -531,6 +556,7 @@ module.exports=function(app,db){
                 saida: saida ? Object.assign({id:saida.id, tipo:saida.tipo, rotulo:SAIDAS.rotulo(saida),
                          arquivo:require('path').basename(fname)}, marca)
                      : {sem_saida:true, dia_seguinte:diaSeguinte},
+                repetidas_fora:repetidasFora, repetidas_movidas:repetidasMovidas,
                 desconhecidos:Object.keys(desconhecidos).map(k=>({sku:k,qtd:desconhecidos[k]}))});
     }catch(e){ console.error(e); res.status(500).json({erro:String(e.message||e)}); }
   });
