@@ -3005,14 +3005,41 @@ foi desenhada num protótipo antes da regra. O que parece bug e não é:
     venda de despacho hoje ou subida hoje: o passivo antigo sem marca não entra
     — por isso o número da caixa pode ser menor que o "sem coleta marcada" da
     faixa de cima, que conta também a atrasada;
+  - ⚠️ **MAS O PDF É A PROVA** (REGRA de 15/12/2026, decisão do dono, linha em
+    `docs/DECISOES.md`): subir de novo o PDF de uma coleta, ou o "mover para…"
+    dele, traz também a venda **sem coleta marcada de qualquer dia** que ele
+    traz (`podeAndar` com `pdf`). O caso: o PDF das 16:35 subido em "Vendas do
+    dia seguinte" deixou 23 vendas sem coleta e sem data de despacho, e nenhum
+    caminho as trazia para a coleta de hoje. Continuam de fora a saída, a
+    cancelada, a de agência, a de despacho futuro, a marcada numa coleta de
+    outro dia e a conferida presa. Trazer não solta a trava da esquecida
+    (R-SEQ-04 não olha a coleta). A linha **"Sem coleta, de dias anteriores"**
+    da 103 mostra essas vendas dos últimos 7 dias (o tempo de vida do PDF), com
+    o PDF delas;
+  - **a caixa diz a conta do PDF** (15/12/2026, protótipo aprovado pelo dono:
+    *"na coleta de tal horário são 37 vendas. Com isso não precisamos ficar
+    fazendo conta"*). `saida_upload` guarda, desde então, as vendas de **todo**
+    PDF (as novas e as repetidas, `vendas`, `novas`, `no_arquivo`), também o
+    subido de novo sem venda nova — que aparece na caixa com o selo **"enviado
+    de novo"**, uma vez só. Cada linha de PDF diz *"X vendas no arquivo · N
+    novas · agora: …"* (onde está cada uma, ao vivo, pelo `contaDoPdf`, que usa
+    a mesma régua da troca), e o resultado do envio diz o mesmo. O topo da
+    caixa diz *"Mercado Livre: N vendas nesta coleta · M marcadas aqui"*: as
+    vendas dos PDFs subidos **hoje** nela, juntas, e cada venda é da coleta do
+    **último** PDF de hoje que a trouxe (o solto antes na caixa errada não
+    conta nela); com venda fora, o botão "trazer N para cá" é o "mover para…"
+    do PDF. ⚠️ **O PDF subido antes desta melhoria não tem a conta**: a linha
+    dele diz *"enviado antes desta melhoria: a conta do arquivo não foi
+    guardada"*, e a caixa sem PDF com conta não tem o topo;
   - **dois caminhos de troca, a mesma régua**: o "mover para…" da linha do PDF
     (`moverPdf`: quem subiu, pelo `saida_upload`, ou quem corrige horário), e
     **soltar o MESMO PDF de novo na caixa certa** — as vendas já existem, o
     upload devolve `repetidas_fora` e a tela **pergunta antes de mover**; só o
     segundo envio, com `mover_repetidas`, move (`moverCaixas`). Esse vale para
     quem tem o PDF na mão, seja quem for (decisão do dono);
-  - **todo PDF que traz venda nova grava quem subiu** (`saida_upload`), também o
-    do dia seguinte, com a coleta vazia;
+  - **todo PDF grava quem subiu** (`saida_upload`; até 15/12/2026, só o que
+    trazia venda nova), também o do dia seguinte, com a coleta vazia — e quem
+    subiu de novo um PDF passa a poder usar o "mover para…" dele;
   - **quem corrige horário corrige na própria caixa** ("✎ corrigir horário",
     "Tirar esta coleta", a coleta nova), pela rota da 206, e **a 103 abre também
     com `coleta.horario`** (decisão do dono); quem é Operação vê a janela
@@ -3022,19 +3049,20 @@ foi desenhada num protótipo antes da regra. O que parece bug e não é:
     --para ID` simula e `--aplicar` grava com backup. A troca fica na história
     da 206.
   - ⚠️ **"0 vendas novas, N repetidas" e a caixa com outro número não é
-    defeito**: a caixa conta a venda pelo PDF em que ela ENTROU, e o PDF do ML
-    traz também vendas que já entraram por outro PDF (de outro dia, já saídas,
-    de despacho em outra data ou de agência — essas não trocam de coleta, e por
-    isso a tela não pergunta). `node diagnosticar_pdf_coleta.js [arquivo.pdf]`
+    defeito**: as vendas que já tinham entrado por outro PDF contam onde estão
+    — a linha do PDF subido de novo diz onde (a que saiu, a de agência e a de
+    despacho futuro não trocam de coleta, e por isso a tela não pergunta por
+    elas). `node diagnosticar_pdf_coleta.js [arquivo.pdf]`
     (só lê; sem arquivo, o mais novo de `lotes/`) diz, venda a venda, onde está,
     por qual PDF entrou e se trocaria de coleta.
-  ⚠️ **Construído, falta subir** (a 103 em caixas e a troca ampliada). A
-  primeira versão da troca (só as não impressas, PR #392) está no ar desde
-  15/12/2026 (o dono fez o deploy). Ainda não provado com dado real: o primeiro
-  PDF solto na caixa da coleta, o primeiro "mover para…" e o primeiro PDF
-  subido de novo na caixa certa.
+  ✅ **A 103 em caixas e a troca ampliada estão no ar desde 15/12/2026** (PR
+  #393): o dono fez o deploy e subiu PDFs nas caixas. ⚠️ **A conta do PDF e o
+  PDF como prova: construídos, falta subir.** Depois do deploy, o PDF da Coleta
+  2 de 15/12 subido de novo na caixa dela traz as 23 vendas de 14/12 sem
+  coleta. Ainda não provado com dado real: o primeiro "mover para…" e a conta
+  de um PDF fechando com o que o ML mostra.
 
-**Rode `node teste_coleta_sequencia.js` (138) ao mexer no `coleta_horario.js`
+**Rode `node teste_coleta_sequencia.js` (155) ao mexer no `coleta_horario.js`
 (preparação, coleta nova, blocos, as caixas da 103, a troca), no `trava_dominio.js`, na `/api/embalar`, no
 `/api/proximo`, na ordem do `fila_dia.js`, no quadro do upload ou nos blocos da
 201** — e `node teste_horario_coleta.js`, `node teste_trava_dia.js` e `node
@@ -3109,7 +3137,7 @@ adiantada recusada com o carrinho esquecido, e o tempo de preparação trocado n
 | R-TRV-03 | Solta: o bipe na 202, a venda cancelada, ou "caixa não encontrada" com motivo (vira pendência; sai do carrinho desde 12/12/2026) |
 | R-TRV-04 | Fora da trava a conferida, a cancelada, a que saiu; a reimpressa no dia seguinte vira pendência, e "perdida" só pede ajuste |
 | R-SEQ-00 | O corte é o início da janela menos o tempo de preparação (cadastrado na 206) (12/12/2026) |
-| R-SEQ-01 | O upload sempre diz a saída: na 103, solta-se o PDF na caixa da coleta (ou do dia seguinte); o PDF na coleta errada se troca — toda caixa ainda na fábrica, pelo "mover para…" ou subindo o mesmo PDF na caixa certa (15/12/2026) |
+| R-SEQ-01 | O upload sempre diz a saída: na 103, solta-se o PDF na caixa da coleta (ou do dia seguinte); o PDF na coleta errada se troca — toda caixa ainda na fábrica, pelo "mover para…" ou subindo o mesmo PDF na caixa certa; o PDF é a prova e traz também a venda sem coleta de outro dia; a caixa diz a conta do PDF (15/12/2026) |
 | R-SEQ-02 | A 201 em blocos por coleta; o bipe pega a mais cedo primeiro; fora da vez só avisa |
 | R-SEQ-03 | A venda do dia seguinte só imprime com o dia de hoje entregue; ninguém passa por cima |
 | R-SEQ-04 | A caixa conferida num dia anterior e ainda na fábrica trava a 201 inteira |
@@ -4922,7 +4950,7 @@ Ordenadas por risco. Não são bugs desconhecidos — são decisões adiadas.
 | 7 | ~~SKU `BK110X240BEGE` fora do padrão~~ **RESOLVIDO em 23/08/2026** — não há mais padrão de SKU; etiqueta e seletor leem as colunas (§7) | — |
 | 8 | ~~`/devolucao` não está no menu do rodapé (`nav.js`)~~ **RESOLVIDO em 02/10/2026** — botão "Devoluções" no rodapé, ao lado de Inventário | — |
 | 9 | ~~Revisão e embalagem não gravam **quem** fez (só `rejeicao` grava)~~ **RESOLVIDO em 26/10/2026** (fase 4 da `ACESSOS-UNIFICADOS`, R-ACE-06) — `revisao` e `montagem` ganharam `usuario_id` e `usuario_nome` (o nome como retrato), gravados pelo bipe; o ALTER guardado está na rota que grava (`revisao_route.js`) e no dono da tabela (`mont_route.js`). ~~**Fica aberto:** nenhuma tela ainda mostra produtividade por pessoa~~ — **fechado em 08/11/2026**: a 905 Minha produção e a aba Por pessoa da 904 (§21) · `teste_revisao.js` e `teste_montagem.js` | — |
-| 10 | Sem testes automatizados na maior parte — hoje há `teste_parse.js` (27 casos), `teste_carga.js` (63), `teste_divergencia.js` (70) `teste_estoque.js` (90), `teste_contagem.js` (36), `teste_inventario.js` (98), `teste_regras_estoque.js` (97, com o servidor de verdade), `teste_ajuste.js` (53), `teste_backup.js` (10), `teste_livro.js` (65), `teste_cruzamento.js` (18), `teste_etiqueta.js` (86), `teste_ficha.js` (40), `teste_ordem_dia.js` (17), `teste_acesso.js` (378), `teste_acessos_f2.js` (89), `teste_setor_salvar.js` (26), `teste_cobertura.js` (10), `teste_kit.js` (133), `teste_qr.js` (45), `teste_skus.js` (63), `teste_montagem.js` (158), `teste_carregados.js` (28), `teste_arrumar_sobmedida.js` (63), `teste_compras_sobmedida.js` (29), `teste_componentes.js` (43), `teste_saida.js` (87), `teste_area.js` (30), `teste_segunda_pessoa.js` (26), `teste_quem_carregamento.js` (56), `teste_quem_devolucao_contagem.js` (89), `teste_quem.js` (344), `teste_saida_coleta.js` (57), `teste_saida_agencia.js` (45), `teste_media.js` (25), `teste_cancelada.js` (38), `teste_caminhos.js` (7), `teste_destino.js` (15), `teste_linguagem.js` (13) `teste_correcao.js` (112), `teste_correcao2.js` (98), `teste_correcao3.js` (23), `teste_acuracidade.js` (23), `teste_pecas_carga.js` (37), `teste_tablets.js` (83), `teste_sobra.js` (102), `teste_modo_teste_caixa.js` (18), `teste_coleta_vps.js` (76), `teste_atalho.js` (8), `teste_carregamento_tela.js` (11), `teste_etiqueta_sku.js` (54), `teste_revisao.js` (122), `teste_upload.js` (84), `teste_impressos.js` (42), `teste_quantidade.js` (42), `teste_casos_reais.js` (85), `teste_sem_etiqueta.js` (36), `teste_devolucao.js` (48), `teste_login.js` (170), `teste_conferencia_antiga.js` (64), `teste_baixa_conferencia.js` (69), `teste_pendencias.js` (67), `teste_conta_aberta.js` (42) e `teste_religar_sem_etiqueta.js` (9) e `teste_devolucao_casos.js` (1104) e `teste_devolucao_casos_tela.js` (247, precisa de navegador), `teste_conferencia_expedicao.js` (91) e `teste_conferencia_tela.js` (38, precisa de navegador), `teste_conferir_contagem_persianas.js` (22), `teste_aplicar_contagem_persianas.js` (41), `teste_ajustar_fila_embalagem.js` (26), `teste_etiqueta_envios.js` (46), `teste_mapa.js` (46), `teste_nivel.js` (98), `teste_admin_telas.js` (66), `teste_menu.js` (42), `teste_horario_coleta.js` (168), `teste_tarja_estoque.js` (23), `teste_diagnosticar_tarja_estoque.js` (13), `teste_revisao_compras.js` (46), `teste_migrar_simula.js` (4), `teste_acesso_compras.js` (78), `teste_tarja_modo_teste.js` (26), `teste_audit.js` (6), `teste_vendas_futuras.js` (134), `teste_relatorios.js` (68), `teste_corte_separacao.js` (32), `teste_lugar.js` (25), `teste_menu_unico.js` (27), `teste_valor.js` (109), `teste_501_so_compra.js` (93), `teste_custo_historico.js` (15), `teste_parametros.js` (113), `teste_gravar_nf_da_nota.js` (28), `teste_pendencias_caminho.js` (87), `teste_fichas_material.js` (64), `teste_pendencias_menu.js` (52), `teste_pendencias_sobmedida.js` (67), `teste_roteiro.js` (25), `teste_diagnosticar_diferenca_telas.js` (27), `teste_tempo_operador.js` (28), `teste_tempos_minimos.js` (35), `teste_parametros_onde.js` (62), `teste_defeito_volta.js` (65), `teste_embalagem_prioridade.js` (89), `teste_revisao_problema_tela.js` (29, precisa de navegador), `teste_revisao_tela_unica.js` (66), `teste_revisao_tela_unica_tela.js` (37, precisa de navegador); `teste_etiqueta_producao.js` (63), `teste_producao_motor.js` (112), `teste_producao_revisao.js` (47), `teste_carrinhos.js` (44), `teste_entrega.js` (28), `teste_mesa_ir_tela.js` (8, precisa de navegador), `teste_trava_dia.js` (66), `teste_prioridade_dia.js` (47), `teste_material_ficha.js` (6), `teste_coleta_sequencia.js` (138), `teste_venda_ml_sobmedida.js` (22); o resto não tem | Médio a longo prazo |
+| 10 | Sem testes automatizados na maior parte — hoje há `teste_parse.js` (27 casos), `teste_carga.js` (63), `teste_divergencia.js` (70) `teste_estoque.js` (90), `teste_contagem.js` (36), `teste_inventario.js` (98), `teste_regras_estoque.js` (97, com o servidor de verdade), `teste_ajuste.js` (53), `teste_backup.js` (10), `teste_livro.js` (65), `teste_cruzamento.js` (18), `teste_etiqueta.js` (86), `teste_ficha.js` (40), `teste_ordem_dia.js` (17), `teste_acesso.js` (378), `teste_acessos_f2.js` (89), `teste_setor_salvar.js` (26), `teste_cobertura.js` (10), `teste_kit.js` (133), `teste_qr.js` (45), `teste_skus.js` (63), `teste_montagem.js` (158), `teste_carregados.js` (28), `teste_arrumar_sobmedida.js` (63), `teste_compras_sobmedida.js` (29), `teste_componentes.js` (43), `teste_saida.js` (87), `teste_area.js` (30), `teste_segunda_pessoa.js` (26), `teste_quem_carregamento.js` (56), `teste_quem_devolucao_contagem.js` (89), `teste_quem.js` (344), `teste_saida_coleta.js` (57), `teste_saida_agencia.js` (45), `teste_media.js` (25), `teste_cancelada.js` (38), `teste_caminhos.js` (7), `teste_destino.js` (15), `teste_linguagem.js` (13) `teste_correcao.js` (112), `teste_correcao2.js` (98), `teste_correcao3.js` (23), `teste_acuracidade.js` (23), `teste_pecas_carga.js` (37), `teste_tablets.js` (83), `teste_sobra.js` (102), `teste_modo_teste_caixa.js` (18), `teste_coleta_vps.js` (76), `teste_atalho.js` (8), `teste_carregamento_tela.js` (11), `teste_etiqueta_sku.js` (54), `teste_revisao.js` (122), `teste_upload.js` (84), `teste_impressos.js` (42), `teste_quantidade.js` (42), `teste_casos_reais.js` (85), `teste_sem_etiqueta.js` (36), `teste_devolucao.js` (48), `teste_login.js` (170), `teste_conferencia_antiga.js` (64), `teste_baixa_conferencia.js` (69), `teste_pendencias.js` (67), `teste_conta_aberta.js` (42) e `teste_religar_sem_etiqueta.js` (9) e `teste_devolucao_casos.js` (1104) e `teste_devolucao_casos_tela.js` (247, precisa de navegador), `teste_conferencia_expedicao.js` (91) e `teste_conferencia_tela.js` (38, precisa de navegador), `teste_conferir_contagem_persianas.js` (22), `teste_aplicar_contagem_persianas.js` (41), `teste_ajustar_fila_embalagem.js` (26), `teste_etiqueta_envios.js` (46), `teste_mapa.js` (46), `teste_nivel.js` (98), `teste_admin_telas.js` (66), `teste_menu.js` (42), `teste_horario_coleta.js` (168), `teste_tarja_estoque.js` (23), `teste_diagnosticar_tarja_estoque.js` (13), `teste_revisao_compras.js` (46), `teste_migrar_simula.js` (4), `teste_acesso_compras.js` (78), `teste_tarja_modo_teste.js` (26), `teste_audit.js` (6), `teste_vendas_futuras.js` (134), `teste_relatorios.js` (68), `teste_corte_separacao.js` (32), `teste_lugar.js` (25), `teste_menu_unico.js` (27), `teste_valor.js` (109), `teste_501_so_compra.js` (93), `teste_custo_historico.js` (15), `teste_parametros.js` (113), `teste_gravar_nf_da_nota.js` (28), `teste_pendencias_caminho.js` (87), `teste_fichas_material.js` (64), `teste_pendencias_menu.js` (52), `teste_pendencias_sobmedida.js` (67), `teste_roteiro.js` (25), `teste_diagnosticar_diferenca_telas.js` (27), `teste_tempo_operador.js` (28), `teste_tempos_minimos.js` (35), `teste_parametros_onde.js` (62), `teste_defeito_volta.js` (65), `teste_embalagem_prioridade.js` (89), `teste_revisao_problema_tela.js` (29, precisa de navegador), `teste_revisao_tela_unica.js` (66), `teste_revisao_tela_unica_tela.js` (37, precisa de navegador); `teste_etiqueta_producao.js` (63), `teste_producao_motor.js` (112), `teste_producao_revisao.js` (47), `teste_carrinhos.js` (44), `teste_entrega.js` (28), `teste_mesa_ir_tela.js` (8, precisa de navegador), `teste_trava_dia.js` (66), `teste_prioridade_dia.js` (47), `teste_material_ficha.js` (6), `teste_coleta_sequencia.js` (155), `teste_venda_ml_sobmedida.js` (22); o resto não tem | Médio a longo prazo |
 | 11 | ~~**A investigar: o que é o `Quantidade` da folha**~~ **RESPONDIDA em 15/09/2026** — é o pacote de vários produtos do ML: uma etiqueta com mais de uma persiana. Ver §5, armadilha #23 | — |
 | 12 | **NO RADAR: trazer para o PCP o que o sob medida já tem** — decisão de 03/09/2026, sem prazo. Quatro coisas, em ordem de valor: (a) tabela `parametro` com rótulo, unidade e a explicação do que o número muda, no lugar do `config` chave/valor cru; (b) migrações numeradas com tabela `migracao`, que mata a dívida do §17 de vez; ~~(c) registro de rotas em que rota sem permissão declarada nasce negada~~ **FEITO em 17/09/2026** com a dívida 16 (§10, armadilha #29): o padrão é negar e a cobertura varre o Express; (d) envelope único `{ok,dados}` / `{ok,motivo,mensagem}`, hoje cada rota responde de um jeito | Nenhum enquanto não for feito — é melhoria, não correção. Mas cada mês que passa é mais rota nova no padrão antigo |
 | 13 | ~~**Carregamento aceita volume que não foi embalado**~~ **RESOLVIDO em 17/09/2026** — o bipe exige `estagio='embalado'` (a régua do `carga.js`), recusa dizendo por onde imprimir e registra na auditoria; o `GET /api/print/:id` deixou de imprimir volume `pendente`, que era a boca do buraco. Ver §5, armadilha #27. **Fica aberto**: os volumes que já saíram assim continuam com o saldo alto. `node conferir_carregados.js` conta esse passivo (só lê); a correção é contagem + Admin → Estoque, nunca os scripts do §5 | — |

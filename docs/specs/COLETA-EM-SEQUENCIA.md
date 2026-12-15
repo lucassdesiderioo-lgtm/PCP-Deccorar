@@ -3,7 +3,7 @@
 > **STATUS — 12/12/2026: APROVADA PELO DONO** (protótipo da 201: *"ficou bom, pode
 > seguir com a construção"*) · **construída e NO AR em 12/12/2026** (subiu no deploy
 > do PR #388: backup, teste de segurança; falta a prova com dado real) ·
-> `teste_coleta_sequencia.js` (138) · cartões **R-SEQ-00 a 04** em
+> `teste_coleta_sequencia.js` (155) · cartões **R-SEQ-00 a 04** em
 > `docs/regras/carregamento.md`; quatro linhas em `docs/DECISOES.md`.
 >
 > **15/12/2026 — trocar a coleta de um PDF** (o dono marcou um PDF na coleta
@@ -17,7 +17,14 @@
 > coleta errada se troca pelo "mover para…" da linha ou subindo o mesmo PDF de
 > novo na caixa certa (a tela pergunta antes); anda toda caixa ainda na fábrica,
 > impressa ou não; a coleta que já passou não recebe; a 103 abre também com
-> `coleta.horario`, que corrige o horário na própria caixa. Construído, falta
+> `coleta.horario`, que corrige o horário na própria caixa. No ar desde
+> 15/12/2026 (PR #393, o dono fez o deploy).
+>
+> **15/12/2026 — a conta do PDF e o PDF como prova** (protótipo aprovado pelo
+> dono; REGRA, linha em `docs/DECISOES.md`): cada caixa diz "Mercado Livre: N
+> vendas nesta coleta · M marcadas aqui" e cada PDF a conta do arquivo; o PDF
+> subido de novo traz a venda sem coleta de qualquer dia (antes, só a de hoje),
+> e a 103 mostra as de dias anteriores numa linha própria. Construído, falta
 > subir.
 >
 > **O que mudou na construção** (vale o que está aqui):
