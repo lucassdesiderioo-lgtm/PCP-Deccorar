@@ -67,6 +67,7 @@
 
   /* ── o que se vê ───────────────────────────────────────────────────── */
   function zona(alvo, texto){
+    if(P && P.pode_subir === false) return '<div class="nota">Subir o PDF é de quem tem a permissão de subir PDF.</div>';
     return '<div class="drop" tabindex="0" role="button" data-zona="' + alvo + '">⬇ ' + texto + '<div class="nota" style="margin-top:4px">ou toque para escolher o arquivo</div></div>';
   }
   function linhasPdf(lista, deId){
@@ -180,8 +181,7 @@
         + '<button type="button" class="btn az" data-rep-mover="' + i + '">Mover ' + (p.info.caixas === 1 ? 'a venda' : 'as ' + p.info.caixas) + ' para a ' + esc(p.info.para) + '</button>'
         + '<button type="button" class="btn" data-rep-deixar="' + i + '">Deixar onde estão</button></div></div>';
     }).join('') + '</div>';
-    h += '<div data-resultado>' + resultado + '</div>'
-      + '<input type="file" accept="application/pdf" multiple data-arquivo style="display:none">';
+    h += '<div data-resultado>' + resultado + '</div>';
     var foco = document.activeElement && el.contains(document.activeElement) ? chaveFoco(document.activeElement) : null;
     el.innerHTML = '<style>' + CSS + '</style><div class="up103">' + h + '</div>';
     if(foco){ var f = el.querySelector(foco); if(f) f.focus(); }
@@ -278,7 +278,7 @@
       else if(!m || m.erro) resultado = '<div class="aviso err">' + esc((m && m.erro) || 'Não deu para mover as vendas.') + '</div>';
       else resultado = '<div class="aviso ok">✓ ' + n(m.movidas, 'venda foi', 'vendas foram') + ' para a ' + esc(m.para)
         + (m.impressas ? ' (' + n(m.impressas, 'já impressa', 'já impressas') + ': a caixa não muda, só a coleta)' : '')
-        + (m.ficaram ? ' · ' + n(m.ficaram, 'já tinha saído e ficou', 'já tinham saído e ficaram') : '') + '.</div>';
+        + (m.ficaram ? ' · ' + n(m.ficaram, 'já tinha saído e ficou', 'já tinham saído e ficaram') : '') + (m.presas ? ' · ' + n(m.presas, 'conferida para a coleta que já passou ficou no carrinho dela', 'conferidas para a coleta que já passou ficaram no carrinho delas') : '') + '.</div>';
       pendentes.splice(i, 1);
     }catch(e){ resultado = '<div class="aviso err">Sem conexão: confira as caixas antes de tentar de novo (pode ter sido gravado).</div>'; }
     finally{ ocupado = false; }
@@ -291,7 +291,7 @@
       var r = await pedir('/api/saidas/mover-pdf', { arquivo:arq, para:+para });
       if(!r.ok) resultado = '<div class="aviso err">' + esc(r.j.erro || 'Não deu para trocar a coleta.') + '</div>';
       else resultado = '<div class="aviso ok">✓ ' + n(r.j.movidas, 'venda foi', 'vendas foram') + ' para a ' + esc(r.j.para)
-        + (r.j.ficaram ? ' · ' + n(r.j.ficaram, 'já tinha saído e ficou onde estava', 'já tinham saído e ficaram onde estavam') : '') + '.</div>';
+        + (r.j.ficaram ? ' · ' + n(r.j.ficaram, 'já tinha saído e ficou onde estava', 'já tinham saído e ficaram onde estavam') : '') + (r.j.presas ? ' · ' + n(r.j.presas, 'conferida para a coleta que já passou ficou no carrinho dela', 'conferidas para a coleta que já passou ficaram no carrinho delas') : '') + '.</div>';
     }catch(e){ resultado = '<div class="aviso err">Sem conexão: confira as caixas antes de tentar de novo (pode ter sido gravado).</div>'; }
     finally{ ocupado = false; }
     avisarFaixa(); await carregar();
@@ -336,10 +336,19 @@
   }
 
   /* ── os cliques ────────────────────────────────────────────────────── */
-  var alvoArquivo = null;
+  /* O SELETOR DE ARQUIVO MORA FORA DO QUE SE REDESENHA (③ REVISÃO): com ele
+     dentro, o redesenho de 30 s trocava o campo enquanto o seletor do sistema
+     estava aberto, e o PDF escolhido não subia, calado. */
+  var alvoArquivo = null, arquivo = null;
   function abrirArquivo(alvo){
-    var inp = el.querySelector('[data-arquivo]'); if(!inp) return;
-    alvoArquivo = alvo; inp.value = ''; inp.click();
+    if(!arquivo){
+      arquivo = document.createElement('input');
+      arquivo.type = 'file'; arquivo.accept = 'application/pdf'; arquivo.multiple = true; arquivo.style.display = 'none';
+      arquivo.setAttribute('data-arquivo', '1');
+      arquivo.addEventListener('change', function(){ var a = alvoArquivo; alvoArquivo = null; if(a) subir(arquivo.files, a); });
+      document.body.appendChild(arquivo);
+    }
+    alvoArquivo = alvo; arquivo.value = ''; arquivo.click();
   }
   function ligar(){
     el.addEventListener('click', function(ev){
@@ -365,7 +374,6 @@
     });
     el.addEventListener('change', function(ev){
       var t = ev.target;
-      if(t.hasAttribute && t.hasAttribute('data-arquivo')){ var a = alvoArquivo; alvoArquivo = null; if(a) subir(t.files, a); return; }
       if(t.hasAttribute && t.hasAttribute('data-mover') && t.value) moverPdf(t.getAttribute('data-mover'), t.value, t);
     });
     el.addEventListener('dragover', function(ev){ var z = ev.target.closest && ev.target.closest('[data-zona]'); if(!z) return; ev.preventDefault(); z.classList.add('sobre'); });

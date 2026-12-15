@@ -414,14 +414,36 @@ const corteDe = (data, inicio) => (H.dia(db, data).coletas.find(c => c.inicio ==
     ok('a coleta cuja janela já passou é recusada como destino', r.__status === 400 && /já passou/.test(r.erro || ''), JSON.stringify(r));
     const livro0 = db.prepare('SELECT COUNT(*) n FROM movimento_estoque').get().n;
     r = await chamar('POST /api/saidas/mover-pdf', { arquivo:ARQ, para:c2.id }, ANA);
+    const travaAntes = T.travaEntrega(db).paradas.some(x => x.id === a4);
     ok('quem subiu troca o PDF dele: as caixas ainda na fábrica vão para a outra coleta, impressas ou não (decisão do dono)',
-       r.__status === 200 && r.movidas === 4 && r.impressas === 2 && [a1, a2, a3, a4].every(id => horario(id) === c2.id), JSON.stringify(r));
+       r.__status === 200 && r.movidas === 3 && r.impressas === 1 && [a1, a2, a3].every(id => horario(id) === c2.id), JSON.stringify(r));
+    ok('③ a conferida no carrinho da coleta que já passou NÃO anda: trocar não solta a trava de entrega (R-SEQ-03)',
+       horario(a4) === c1.id && r.presas === 1 && travaAntes && T.travaEntrega(db).paradas.some(x => x.id === a4), JSON.stringify(r));
     ok('...a que já saiu fica onde estava, e a resposta conta', horario(a5) === c1.id && r.ficaram >= 1, JSON.stringify(r));
     ok('...a cancelada e a de agência não mudam', horario(a6) === c1.id && horario(ag) === null);
     ok('...a conferida continua no carrinho dela', db.prepare('SELECT carrinho c FROM lote WHERE id=?').get(a4).c === 'A');
+    /* a conferida de uma coleta que ainda vai passar anda (no carrinho dela) */
+    const c3 = H.lancar(db, hojeSql, { coletas: H.dia(db, hojeSql).coletas.map(x => ({ id:x.id, inicio:x.inicio, fim:x.fim })).concat([{ inicio:'17:30', fim:'19:00' }]) }, ANA, 'tela').coletas.find(x => x.inicio === '17:30');
+    const PRESA = '1765800000009.pdf';
+    const pc = insPdf(PRESA, { horario:c2.id, estagio:'carregado', conferido:hojeSql+' 11:00:00', carrinho:'B' });
+    H.registrarUpload(db, caminho(PRESA), c2, ANA);
+    r = await chamar('POST /api/saidas/mover-pdf', { arquivo:PRESA, para:c3.id }, ANA);
+    ok('...a conferida de uma coleta que ainda vai passar anda', r.__status === 200 && horario(pc) === c3.id, JSON.stringify(r));
+    const SO = '1765800000011.pdf';
+    const so = insPdf(SO, { estagio:'carregado', conferido:hojeSql+' 08:30:00', carrinho:'A' });
+    H.registrarUpload(db, caminho(SO), c1, ANA);
+    r = await chamar('POST /api/saidas/mover-pdf', { arquivo:SO, para:c3.id }, ANA);
+    ok('③ o PDF que só tem a conferida presa é recusado dizendo por quê', r.__status === 400 && /carrinho/.test(r.erro || '') && horario(so) === c1.id, JSON.stringify(r));
+    db.prepare('DELETE FROM lote WHERE id=?').run(so);
+    /* o passivo antigo, sem coleta e de outro dia, não vira "venda de hoje" */
+    const velha = insPdf('1765800000010.pdf', { horario:null, despacho:ontem });
+    db.prepare("UPDATE lote SET criado_em=? WHERE id=?").run(ontem+' 08:00:00', velha);
+    let pv = H.painelUpload(db, null, true);
+    ok('③ a caixa antiga sem coleta (de outro dia) não aparece em "sem coleta marcada"', !pv.sem_marca.pdfs.some(p => p.arquivo === '1765800000010.pdf'), JSON.stringify(pv.sem_marca));
+    db.prepare('DELETE FROM lote WHERE id IN (?,?)').run(velha, pc);
     ok('...e nada mexe no estoque nem no estágio', db.prepare('SELECT COUNT(*) n FROM movimento_estoque').get().n === livro0 &&
        db.prepare("SELECT estagio e FROM lote WHERE id=?").get(a3).e === 'embalado');
-    ok('...e fica na história da 206', H.historia(db, hojeSql).some(e => e.acao === 'mover_pdf' && e.usuario_id === 1 && e.depois && e.depois.caixas === 4));
+    ok('...e fica na história da 206', H.historia(db, hojeSql).some(e => e.acao === 'mover_pdf' && e.usuario_id === 1 && e.depois && e.depois.caixas === 3));
     r = await chamar('POST /api/saidas/mover-pdf', { arquivo:ARQ, para:c2.id }, ANA);
     ok('trocar de novo para a mesma coleta é recusado, dizendo por quê', r.__status === 400 && /já está todo/.test(r.erro || ''), JSON.stringify(r));
     r = await chamar('POST /api/saidas/mover-pdf', { arquivo:ARQ, para:999999 }, ANA);

@@ -62,7 +62,11 @@ module.exports = function(app, db){
   /* TROCAR A COLETA DE UM PDF (15/12/2026): quem subiu o PDF troca o dele;
      quem corrige horário (coleta.horario) troca qualquer um. */
   app.get('/api/saidas/painel-upload', (req, res) => responder(res, () => { sem();
-    return D.painelUpload(db, QUEM.pessoa(req), podeEditar(req)); }));
+    let sobe = false;
+    try{ const ac = app.locals.acesso; sobe = !!(ac && ac.podePermissao && ac.podePermissao(req.usuario, 'pdf.subir')); }catch(e){}
+    /* `pode_subir`: quem só corrige horário (coleta.horario) abre a 103 e não
+       sobe PDF — a tela não lhe desenha a área de soltar (③ REVISÃO) */
+    return Object.assign(D.painelUpload(db, QUEM.pessoa(req), podeEditar(req)), { pode_subir: sobe }); }));
   app.post('/api/saidas/mover-pdf', (req, res) => responder(res, () => {
     const b = req.body || {};
     return D.moverPdf(db, b.arquivo, b.para, Object.assign({ origem:'upload' }, QUEM.pessoa(req)), podeEditar(req));

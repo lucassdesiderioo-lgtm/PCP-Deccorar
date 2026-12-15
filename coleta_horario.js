@@ -622,10 +622,27 @@ function podeAndar(c, hoje, deHoje, ativos){
   if(!c || c.estagio === 'cancelado' || saiu(c) || COALESCE0(c.teste)) return false;
   if(c.modalidade !== 'coleta') return false;
   if(c.despachar_em && c.despachar_em > hoje) return false;
-  return c.horario_id == null || deHoje.has(c.horario_id) || !ativos.has(c.horario_id);
+  const daHoje = c.horario_id != null && deHoje.has(c.horario_id);
+  /* sem coleta marcada (ou de coleta tirada): só a venda de HOJE — a de
+     despacho hoje ou subida hoje. O passivo antigo, que nunca saiu, não entra
+     aqui como se fosse venda do dia (③ REVISÃO). */
+  if(!daHoje){
+    if(c.horario_id != null && ativos.has(c.horario_id)) return false;   // coleta de outro dia
+    if(c.despachar_em !== hoje && String(c.criado_em || '').slice(0, 10) !== hoje) return false;
+  }
+  /* A CONFERIDA NÃO SAI DE UMA COLETA QUE JÁ PASSOU, nem entra numa coleta
+     vinda de "sem coleta" (③ REVISÃO): é a caixa que a trava de entrega
+     (R-SEQ-03) segura, e trocá-la de coleta soltaria a trava sem nenhuma das
+     três portas (D4). Ela está no carrinho da coleta dela. */
+  if(c.conferido_em){
+    if(!daHoje) return false;
+    const h = deHoje.get(c.horario_id);
+    if(h && h.fim && min(h.fim) <= min(R.hora())) return false;
+  }
+  return true;
 }
 function COALESCE0(x){ return +(x || 0) !== 0; }
-const LINHA = 'id, srcfile, horario_id, estagio, modalidade, despachar_em, saida_id, saiu_em, retirado_em, teste';
+const LINHA = 'id, srcfile, horario_id, estagio, modalidade, despachar_em, saida_id, saiu_em, retirado_em, teste, conferido_em, criado_em';
 function destino(db, paraId){
   const para = saidaDeHoje(db, paraId);
   if(para.tipo !== 'coleta') throw erro('Escolha uma coleta de hoje. A agência tem saída única e não precisa de troca.');
@@ -635,12 +652,14 @@ function destino(db, paraId){
 /* Move as caixas `cands` (linhas do lote) para `para`, numa transação, com a
    linha na história da 206. Devolve o que andou e o que ficou. */
 function mover(db, cands, para, pessoa, extra){
-  const hoje = R.hoje(), deHoje = new Set(coletasDeHoje(db).map(c => c.id)), ativos = idsAtivos(db);
+  const hoje = R.hoje(), deHoje = new Map(coletasDeHoje(db).map(c => [c.id, c])), ativos = idsAtivos(db);
   const andam = cands.filter(c => podeAndar(c, hoje, deHoje, ativos) && c.horario_id !== para.id);
   const ja = cands.filter(c => c.horario_id === para.id && podeAndar(c, hoje, deHoje, ativos)).length;
   /* "ficaram" é a caixa de coleta que já saiu da fábrica: a cancelada, a de
      agência e a do dia seguinte nunca andam, e não entram na conta */
   const ficaram = cands.filter(c => c.modalidade === 'coleta' && c.estagio !== 'cancelado' && saiu(c)).length;
+  /* a conferida que ficou presa na coleta que já passou (a trava de entrega) */
+  const presas = cands.filter(c => c.modalidade === 'coleta' && c.estagio !== 'cancelado' && !saiu(c) && c.conferido_em && !podeAndar(c, hoje, deHoje, ativos)).length;
   const porId = new Map(db.prepare('SELECT * FROM saida_horario').all().map(c => [c.id, c]));
   const de = {};
   andam.forEach(c => { const s = c.horario_id != null && deHoje.has(c.horario_id) ? porId.get(c.horario_id) : null;
@@ -651,10 +670,10 @@ function mover(db, cands, para, pessoa, extra){
     if(extra && extra.arquivo) db.prepare('UPDATE saida_upload SET horario_id=? WHERE arquivo=?').run(para.id, extra.arquivo);
     db.prepare("INSERT INTO saida_horario_evento (data,antes,depois,origem,usuario_id,usuario_nome,acao) VALUES (?,?,?,?,?,?,'mover_pdf')")
       .run(hoje, JSON.stringify(Object.assign({ de }, extra || {})),
-        JSON.stringify(Object.assign({ para:rotulo(para), caixas:andam.length, impressas:andam.filter(impressa).length, ficaram }, extra || {})),
+        JSON.stringify(Object.assign({ para:rotulo(para), caixas:andam.length, impressas:andam.filter(impressa).length, ficaram, presas }, extra || {})),
         (pessoa && pessoa.origem) || 'upload', (pessoa && pessoa.id) || null, (pessoa && pessoa.nome) || null);
   })();
-  return { movidas:andam.length, impressas:andam.filter(impressa).length, ja_estavam:ja, ficaram, de, para:rotulo(para), para_id:para.id };
+  return { movidas:andam.length, impressas:andam.filter(impressa).length, ja_estavam:ja, ficaram, presas, de, para:rotulo(para), para_id:para.id };
 }
 function moverPdf(db, arquivo, paraId, pessoa, qualquer){
   const arq = String(arquivo || '');
@@ -671,6 +690,7 @@ function moverPdf(db, arquivo, paraId, pessoa, qualquer){
   const r = mover(db, cands, para, pessoa, { arquivo:arq });
   if(!r.movidas){
     if(r.ja_estavam) throw erro('Este PDF já está todo na ' + rotulo(para) + '.');
+    if(r.presas) throw erro('As caixas deste PDF que ainda estão na fábrica já foram conferidas para uma coleta que passou: elas ficam no carrinho dela. Entregue o carrinho, ou marque "a coleta não passou" na Conferência.');
     throw erro('As caixas deste PDF já saíram da fábrica (ou não são de coleta de hoje): elas ficam onde estão.');
   }
   return r;
@@ -689,7 +709,7 @@ function moverCaixas(db, ids, paraId, pessoa){
 function repetidasFora(db, ids, para){
   const lista = [...new Set((ids || []).map(Number).filter(Number.isInteger))];
   if(!lista.length || !para || para.tipo !== 'coleta') return null;
-  const hoje = R.hoje(), deHoje = new Set(coletasDeHoje(db).map(c => c.id)), ativos = idsAtivos(db);
+  const hoje = R.hoje(), deHoje = new Map(coletasDeHoje(db).map(c => [c.id, c])), ativos = idsAtivos(db);
   const porId = new Map(db.prepare('SELECT * FROM saida_horario').all().map(c => [c.id, c]));
   const cands = db.prepare(`SELECT ${LINHA} FROM lote WHERE id IN (${lista.map(() => '?').join(',')})`).all(...lista)
     .filter(c => podeAndar(c, hoje, deHoje, ativos) && c.horario_id !== para.id);
@@ -709,9 +729,9 @@ function painelUpload(db, pessoa, qualquer){
   const hoje = R.hoje(), agora = min(R.hora());
   const d = dia(db, hoje);
   const saidas = [...d.coletas, ...(d.agencia ? [d.agencia] : [])];
-  const idsHoje = new Set(saidas.map(s => s.id)), deHoje = new Set(d.coletas.map(c => c.id)), ativos = idsAtivos(db);
+  const idsHoje = new Set(saidas.map(s => s.id)), deHoje = new Map(d.coletas.map(c => [c.id, c])), ativos = idsAtivos(db);
   const marcadas = saidas.length ? saidas.map(() => '?').join(',') : 'NULL';
-  const linhas = db.prepare(`SELECT ${LINHA}, criado_em FROM lote
+  const linhas = db.prepare(`SELECT ${LINHA} FROM lote
       WHERE estagio<>'cancelado' AND COALESCE(teste,0)=0 AND srcfile IS NOT NULL AND (
         horario_id IN (${marcadas}) OR date(criado_em)=?
         OR (modalidade='coleta' AND (despachar_em IS NULL OR despachar_em<=?) AND ${NA_FABRICA}

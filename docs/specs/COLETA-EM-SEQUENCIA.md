@@ -3,7 +3,7 @@
 > **STATUS — 12/12/2026: APROVADA PELO DONO** (protótipo da 201: *"ficou bom, pode
 > seguir com a construção"*) · **construída e NO AR em 12/12/2026** (subiu no deploy
 > do PR #388: backup, teste de segurança; falta a prova com dado real) ·
-> `teste_coleta_sequencia.js` (131) · cartões **R-SEQ-00 a 04** em
+> `teste_coleta_sequencia.js` (135) · cartões **R-SEQ-00 a 04** em
 > `docs/regras/carregamento.md`; quatro linhas em `docs/DECISOES.md`.
 >
 > **15/12/2026 — trocar a coleta de um PDF** (o dono marcou um PDF na coleta
