@@ -620,7 +620,32 @@ const corteDe = (data, inicio) => (H.dia(db, data).coletas.find(c => c.inicio ==
     ok('③B o PDF solto na coleta errada pergunta', r.repetidas_fora && r.repetidas_fora.caixas === 2, JSON.stringify(r.repetidas_fora));
     pa = H.painelUpload(db, BETO, false);
     const kB3 = pa.coletas.find(c => c.id === c3.id);
-    ok('③B ...e, sem a pessoa confirmar, a coleta errada não reivindica as vendas', !kB3.ml && !kB3.pdfs.some(p => p.de_novo), JSON.stringify(kB3));
+    ok('③B ...e, sem a pessoa confirmar, a coleta errada não reivindica as vendas (nem o "mover para…" dele as leva)', !kB3.ml && kB3.pdfs.every(p => !p.pode_mover), JSON.stringify(kB3));
+    const kB2 = pa.coletas.find(c => c.id === c2.id);
+    ok('③B ...e a coleta certa continua dizendo que são dela', kB2.ml && kB2.ml.aqui === 2 || !kB2.ml, JSON.stringify(kB2.ml));
+    /* ③ rodada 2: o PDF de "vendas do dia seguinte" que traz uma venda já numa coleta não a tira da conta dela */
+    limparLote(); db.prepare('DELETE FROM saida_upload').run();
+    const dz1 = ins({ horario:c2.id, despacho:ontem }), dz2 = ins({ horario:c2.id, despacho:ontem });
+    proximos = [venda(dz1, { despacharEm:ontem }), venda(dz2, { despacharEm:ontem })];
+    r = await chamar('POST /api/lote/upload', { pdf:pdf64, saida:c2.id }, BETO);   // o PDF da c2 (as duas já estavam)
+    proximos = [venda(dz1, { despacharEm:ontem }), venda(dz1, { packId:'NOVODS', despacharEm:amanha })];
+    r = await chamar('POST /api/lote/upload', { pdf:pdf64, dia_seguinte:true }, BETO);
+    pa = H.painelUpload(db, BETO, false);
+    const kZ = pa.coletas.find(c => c.id === c2.id);
+    ok('③2 o PDF do dia seguinte que traz uma venda da coleta não a tira da conta dela', kZ.ml && kZ.ml.no_arquivo === 2 && kZ.ml.aqui === 2, JSON.stringify(kZ.ml));
+    ok('③2 ...e a conta de cada PDF é o arquivo inteiro (a soma fecha)', kZ.pdfs.every(p => p.no_arquivo == null || Object.values(p.conta).reduce((a, x) => a + (typeof x === 'number' ? x : Object.values(x).reduce((b, y) => b + y, 0)), 0) - p.conta.podem_vir === p.no_arquivo), JSON.stringify(kZ.pdfs.map(p => p.conta)));
+    /* ③ rodada 2: o PDF antigo (sem conta) cuja venda um PDF mais novo trouxe para a coleta dele não oferece mover */
+    limparLote(); db.prepare('DELETE FROM saida_upload').run();
+    const LEG = '1765800000040.pdf', NOVO = '1765800000041.pdf';
+    const lg = insPdf(LEG, { horario:null });
+    db.prepare("INSERT INTO saida_upload (arquivo,horario_id,usuario_id,usuario_nome) VALUES (?,NULL,1,'Ana')").run(LEG);
+    db.prepare('UPDATE lote SET horario_id=? WHERE id=?').run(c3.id, lg);
+    H.registrarUpload(db, caminho(NOVO), c3, BETO, { vendas:[lg], novas:0, no_arquivo:1 });
+    pa = H.painelUpload(db, ANA, false);
+    const lgLinha = pa.coletas.find(c => c.id === c3.id).pdfs.find(p => p.arquivo === LEG);
+    ok('③2 o PDF antigo sem conta não oferece mover a venda que é de um PDF mais novo', lgLinha && !lgLinha.pode_mover, JSON.stringify(lgLinha));
+    r = await chamar('POST /api/saidas/mover-pdf', { arquivo:LEG, para:c2.id }, ANA);
+    ok('③2 ...e o "mover" dele diz que a venda é de outro PDF', r.__status === 400 && /outro PDF|PDF mais novo/.test(r.erro || '') && horario(lg) === c3.id, JSON.stringify(r));
     /* ③ REVISÃO: o PDF só traz a venda sem coleta dos últimos 7 dias, a mesma régua da linha da 103 */
     limparLote(); db.prepare('DELETE FROM saida_upload').run();
     const velhaPdf = ins({ horario:null, despacho:null });

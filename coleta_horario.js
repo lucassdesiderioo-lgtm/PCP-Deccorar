@@ -62,7 +62,7 @@ function garantirSchema(db){
       em TEXT DEFAULT (datetime('now','localtime')), acao TEXT);
     CREATE TABLE IF NOT EXISTS saida_upload (
       arquivo TEXT PRIMARY KEY, horario_id INTEGER, usuario_id INTEGER, usuario_nome TEXT,
-      em TEXT DEFAULT (datetime('now','localtime')), vendas TEXT, novas INTEGER, no_arquivo INTEGER);
+      em TEXT DEFAULT (datetime('now','localtime')), vendas TEXT, novas INTEGER, no_arquivo INTEGER, donas TEXT);
     CREATE TABLE IF NOT EXISTS saida_semana (
       segunda TEXT PRIMARY KEY, copiada_em TEXT,
       confirmada_em TEXT, confirmada_por_id INTEGER, confirmada_por TEXT);`);
@@ -78,6 +78,8 @@ function garantirSchema(db){
   add('saida_upload', 'vendas', 'TEXT');
   add('saida_upload', 'novas', 'INTEGER');
   add('saida_upload', 'no_arquivo', 'INTEGER');
+  /* as vendas que são DESTE PDF: as que ele deixou na saída dele (③ REVISÃO) */
+  add('saida_upload', 'donas', 'TEXT');
   db.exec('CREATE TABLE IF NOT EXISTS config (chave TEXT PRIMARY KEY, valor TEXT);');
   /* Uma vez só: as coletas de hoje em diante ganham o corte calculado
      (R-SEQ-00). O dia que passou fica como estava. */
@@ -615,6 +617,12 @@ function registrarUpload(db, caminho, saida, pessoa, conta){
   const ids = conta && Array.isArray(conta.vendas)
     ? [...new Set(conta.vendas.map(Number).filter(Number.isInteger))].sort((a, b) => a - b) : null;
   const hid = saida ? saida.id : null;
+  /* as vendas que são deste PDF: as que, depois do upload (e da troca, se a
+     pessoa confirmou), estão marcadas na saída dele. O PDF do dia seguinte, o
+     que perguntou e ficou sem resposta e o que não conseguiu mover não tomam
+     a venda de quem a trouxe (③ REVISÃO). A conta mostra o arquivo inteiro. */
+  const marcadasAqui = lista => (hid == null || !lista || !lista.length) ? [] :
+    db.prepare(`SELECT id FROM lote WHERE horario_id=? AND id IN (${lista.map(() => '?').join(',')})`).all(hid, ...lista).map(x => x.id).sort((a, b) => a - b);
   db.transaction(() => {
     /* a CONFIRMAÇÃO do "Mover" reenvia o mesmo arquivo: ela completa o envio
        que perguntou (o último da mesma pessoa, na mesma saída, hoje, com vendas
@@ -626,8 +634,8 @@ function registrarUpload(db, caminho, saida, pessoa, conta){
         .get(hid, (pessoa && pessoa.id) || null, R.hoje(), arq);
       const doAnt = idsDoUpload(ant);
       if(ant && doAnt && doAnt.every(i => ids.includes(i))){
-        db.prepare('UPDATE saida_upload SET vendas=?, no_arquivo=? WHERE arquivo=?')
-          .run(JSON.stringify(ids), conta.no_arquivo != null ? conta.no_arquivo : ant.no_arquivo, ant.arquivo);
+        db.prepare('UPDATE saida_upload SET vendas=?, no_arquivo=?, donas=? WHERE arquivo=?')
+          .run(JSON.stringify(ids), conta.no_arquivo != null ? conta.no_arquivo : ant.no_arquivo, JSON.stringify(marcadasAqui(ids)), ant.arquivo);
         return;
       }
     }
@@ -636,10 +644,10 @@ function registrarUpload(db, caminho, saida, pessoa, conta){
           AND arquivo<>? AND usuario_id IS ?`)
         .run(JSON.stringify(ids), hid, R.hoje(), arq, (pessoa && pessoa.id) || null);
     }
-    db.prepare('INSERT OR REPLACE INTO saida_upload (arquivo,horario_id,usuario_id,usuario_nome,vendas,novas,no_arquivo) VALUES (?,?,?,?,?,?,?)')
+    db.prepare('INSERT OR REPLACE INTO saida_upload (arquivo,horario_id,usuario_id,usuario_nome,vendas,novas,no_arquivo,donas) VALUES (?,?,?,?,?,?,?,?)')
       .run(arq, hid, (pessoa && pessoa.id) || null, (pessoa && pessoa.nome) || null,
         ids ? JSON.stringify(ids) : null, conta && Number.isInteger(conta.novas) ? conta.novas : null,
-        conta && Number.isInteger(conta.no_arquivo) ? conta.no_arquivo : null);
+        conta && Number.isInteger(conta.no_arquivo) ? conta.no_arquivo : null, ids ? JSON.stringify(marcadasAqui(ids)) : null);
   })();
 }
 function idsDoUpload(u){ try{ const v = JSON.parse(u && u.vendas || 'null'); return Array.isArray(v) ? v : null; }catch(e){ return null; } }
@@ -648,11 +656,19 @@ function idsDoUpload(u){ try{ const v = JSON.parse(u && u.vendas || 'null'); ret
    mais novo levou para outra coleta. */
 function donos(db){
   const m = new Map();
-  db.prepare('SELECT arquivo, vendas FROM saida_upload WHERE vendas IS NOT NULL ORDER BY em, arquivo').all()
-    .forEach(u => (idsDoUpload(u) || []).forEach(i => m.set(i, u.arquivo)));
+  db.prepare('SELECT arquivo, donas FROM saida_upload WHERE donas IS NOT NULL ORDER BY em, arquivo').all()
+    .forEach(u => (idsDoUpload({ vendas:u.donas }) || []).forEach(i => m.set(i, u.arquivo)));
   return m;
 }
 const deOutroPdf = (dn, id, arq) => dn.has(id) && dn.get(id) !== arq;
+/* a venda que o PDF só TRAZ (não entrou por ele): ele não a leva se ela é de
+   outro PDF, nem se, sem dono, está marcada noutra coleta de hoje — essa só
+   anda subindo o PDF de novo na caixa certa, que pergunta antes */
+function doPdfLeva(c, arq, dn, deHoje, hPdf){
+  if(deOutroPdf(dn, c.id, arq)) return false;
+  if(arqDe(c.srcfile) === arq || dn.get(c.id) === arq) return true;
+  return !(c.horario_id != null && deHoje.has(c.horario_id) && c.horario_id !== hPdf);
+}
 /* a venda sem coleta que o PDF traz: só dos últimos 7 dias, o tempo de vida do
    PDF e a mesma régua da linha "Sem coleta, de dias anteriores" da 103 */
 function limiteAnteriores(hoje){
@@ -729,7 +745,13 @@ function mover(db, cands, para, pessoa, extra){
   if(andam.length) db.transaction(() => {
     const up = db.prepare('UPDATE lote SET horario_id=? WHERE id=?');
     andam.forEach(c => up.run(para.id, c.id));
-    if(extra && extra.arquivo) db.prepare('UPDATE saida_upload SET horario_id=? WHERE arquivo=?').run(para.id, extra.arquivo);
+    if(extra && extra.arquivo){
+      /* o PDF movido passa a ser o dono das vendas que levou */
+      const u = db.prepare('SELECT donas FROM saida_upload WHERE arquivo=?').get(extra.arquivo);
+      const ja = (u && idsDoUpload({ vendas:u.donas })) || [];
+      const dn = [...new Set([...ja.filter(i => !andam.some(c => c.id === i) ? cands.some(c => c.id === i && c.horario_id === para.id) : true), ...andam.map(c => c.id)])].sort((a, b) => a - b);
+      db.prepare('UPDATE saida_upload SET horario_id=?, donas=? WHERE arquivo=?').run(para.id, JSON.stringify(dn), extra.arquivo);
+    }
     db.prepare("INSERT INTO saida_horario_evento (data,antes,depois,origem,usuario_id,usuario_nome,acao) VALUES (?,?,?,?,?,?,'mover_pdf')")
       .run(hoje, JSON.stringify(Object.assign({ de }, extra || {})),
         JSON.stringify(Object.assign({ para:rotulo(para), caixas:andam.length, impressas:andam.filter(impressa).length, ficaram, presas }, extra || {})),
@@ -752,10 +774,14 @@ function moverPdf(db, arquivo, paraId, pessoa, qualquer){
      trazia repetidas (o PDF subido de novo) */
   const ids = idsDoUpload(db.prepare('SELECT vendas FROM saida_upload WHERE arquivo=?').get(arq)) || [];
   const dn = donos(db);
-  const cands = db.prepare(`SELECT ${LINHA} FROM lote WHERE ${DO_PDF}
-      ${ids.length ? 'OR id IN (' + ids.map(() => '?').join(',') + ')' : ''}`).all(...doPdf(arq), ...ids)
-    .filter(c => !deOutroPdf(dn, c.id, arq));
+  const todas = db.prepare(`SELECT ${LINHA} FROM lote WHERE ${DO_PDF}
+      ${ids.length ? 'OR id IN (' + ids.map(() => '?').join(',') + ')' : ''}`).all(...doPdf(arq), ...ids);
+  const uH = db.prepare('SELECT horario_id FROM saida_upload WHERE arquivo=?').get(arq);
+  const deHojeM = new Map(coletasDeHoje(db).map(x => [x.id, x]));
+  const cands = todas.filter(c => doPdfLeva(c, arq, dn, deHojeM, uH ? uH.horario_id : null));
   const r = mover(db, cands, para, pessoa, { arquivo:arq });
+  if(!r.movidas && !cands.length && todas.length)
+    throw erro('As vendas deste PDF foram trazidas por um PDF mais novo: para trocar a coleta delas, use a linha do PDF mais novo (ou solte o mesmo PDF de novo na caixa certa).');
   if(!r.movidas){
     if(r.ja_estavam) throw erro('Este PDF já está todo na ' + rotulo(para) + '.');
     if(r.presas) throw erro('As caixas deste PDF que ainda estão na fábrica já foram conferidas para uma coleta que passou: elas ficam no carrinho dela e não trocam de coleta. Entregue o carrinho (ou, se o caminhão não veio, marque "a coleta não passou" na Conferência: isso solta a trava, não a troca).');
@@ -855,7 +881,7 @@ function painelUpload(db, pessoa, qualquer){
       const ids = idsDoUpload(u);
       alvo.pdfs.set(arq, { arquivo:arq, hora:horaDe(arq),
         subiu: u ? u.usuario_nome : null, meu: !!(u && pessoa && pessoa.id && u.usuario_id === pessoa.id),
-        vendas:0, podem_andar:0, ids,
+        vendas:0, podem_andar:0, ids, horario: u ? u.horario_id : null,
         no_arquivo: u && u.no_arquivo != null ? u.no_arquivo : null, novas: u && u.novas != null ? u.novas : null,
         de_novo: !!(u && u.novas === 0) });
     }
@@ -875,7 +901,7 @@ function painelUpload(db, pessoa, qualquer){
     const arq = arqDe(l.srcfile);
     if(!ARQ.test(arq)) continue;
     const p = linhaPdf(alvo, arq); p.vendas++;
-    if(!p.ids && podeAndar(l, hoje, deHoje, ativos, true)) p.podem_andar++;
+    if(!p.ids && !deOutroPdf(dn, l.id, arq) && podeAndar(l, hoje, deHoje, ativos, true)) p.podem_andar++;
   }
   /* o PDF subido HOJE numa coleta que não trouxe venda nova (o mesmo PDF
      subido de novo) também aparece na caixa dela, com a conta do arquivo */
@@ -890,9 +916,9 @@ function painelUpload(db, pessoa, qualquer){
           p.conta = contaDoPdf(db, p.ids, saidaId, ctx);
           p.podem_andar = db.prepare(`SELECT ${LINHA} FROM lote WHERE ${DO_PDF}
               ${p.ids.length ? 'OR id IN (' + p.ids.map(() => '?').join(',') + ')' : ''}`).all(...doPdf(p.arquivo), ...p.ids)
-            .filter(l => !deOutroPdf(dn, l.id, p.arquivo) && podeAndar(l, hoje, deHoje, ativos, true)).length;
+            .filter(l => doPdfLeva(l, p.arquivo, dn, deHoje, p.horario) && podeAndar(l, hoje, deHoje, ativos, true)).length;
         }
-        delete p.ids;
+        delete p.ids; delete p.horario;
         return Object.assign(p, { pode_mover: !!mover && p.podem_andar > 0 && (qualquer || p.meu) });
       }) });
   const vale = !d.rascunho && !!d.conferido && !d.mudou;
@@ -900,13 +926,27 @@ function painelUpload(db, pessoa, qualquer){
      nela que guardaram a conta, juntas (a mesma venda em dois PDFs conta uma
      vez). Cada venda é da coleta do ÚLTIMO PDF de hoje que a trouxe: o PDF
      solto na caixa errada e depois na certa conta só na certa. */
-  const upPor = new Map();
-  db.prepare("SELECT * FROM saida_upload WHERE horario_id IS NOT NULL AND vendas IS NOT NULL AND date(em)=?").all(hoje)
+  const upPor = new Map(), saidaDoArq = new Map();
+  db.prepare('SELECT arquivo, horario_id FROM saida_upload WHERE donas IS NOT NULL').all().forEach(u => saidaDoArq.set(u.arquivo, u.horario_id));
+  db.prepare("SELECT * FROM saida_upload WHERE horario_id IS NOT NULL AND vendas IS NOT NULL AND date(em)=? ORDER BY em, arquivo").all(hoje)
     .forEach(u => upPor.set(u.arquivo, u));
-  const dono = new Map([...dn].filter(([i, arq]) => upPor.has(arq)));
+  /* cada venda dos PDFs de hoje da coleta vai para o último deles que a
+     trouxe, menos a que é de um PDF de OUTRA saída (que a deixou lá) */
+  const ultimoArq = new Map(), horarioDe = new Map();
+  { const todosHoje = [...new Set([].concat(...[...upPor.values()].map(u => idsDoUpload(u) || [])))];
+    if(todosHoje.length) db.prepare(`SELECT id, horario_id FROM lote WHERE id IN (${todosHoje.map(() => '?').join(',')})`).all(...todosHoje)
+      .forEach(x => horarioDe.set(x.id, x.horario_id)); }
+  upPor.forEach((u, arq) => (idsDoUpload(u) || []).forEach(i => ultimoArq.set(i + '|' + u.horario_id, arq)));
   const mlDa = id => {
     const porArq = new Map();
-    dono.forEach((arq, i) => { if(upPor.get(arq).horario_id === id){ if(!porArq.has(arq)) porArq.set(arq, []); porArq.get(arq).push(i); } });
+    ultimoArq.forEach((arq, chave) => {
+      const [i, h] = chave.split('|'); if(Number(h) !== id) return;
+      const n = Number(i);
+      if(dn.has(n) && saidaDoArq.get(dn.get(n)) !== id) return;
+      const h0 = horarioDe.get(n);
+      if(!dn.has(n) && h0 != null && deHoje.has(h0) && h0 !== id) return;   // sem dono, marcada noutra coleta
+      if(!porArq.has(arq)) porArq.set(arq, []); porArq.get(arq).push(n);
+    });
     if(!porArq.size) return null;
     const todos = [].concat(...porArq.values());
     const k = contaDoPdf(db, todos, id, ctx);

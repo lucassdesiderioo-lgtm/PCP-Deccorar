@@ -528,20 +528,12 @@ module.exports=function(app,db){
       }
       /* desde 15/12/2026 TODO PDF fica registrado, também o que não trouxe venda
          nova (o mesmo PDF subido de novo), com as vendas que ele trazia: é a
-         conta do arquivo que a 103 mostra ("N vendas nesta coleta"). Enquanto a
-         pergunta está aberta (ou a pessoa disse "deixar onde estão"), as vendas
-         que estão em outra saída NÃO são deste PDF (③ REVISÃO): sem isso, o PDF
-         solto por engano na coleta errada a faria reivindicar as vendas. */
+         conta do arquivo que a 103 mostra ("N vendas nesta coleta"). De quem é
+         cada venda (as `donas`) o registro decide pelo que ficou na saída
+         dele (③ REVISÃO). */
       try{
-        let ids=[...novosIds, ...repIds];
-        if(repetidasFora && repetidasFora.caixas){
-          const aqui=new Set(db.prepare(`SELECT id FROM lote WHERE horario_id=? AND id IN (${[...repIds].map(()=>'?').join(',')})`)
-            .all(saida.id, ...repIds).map(x=>x.id));
-          ids=[...novosIds, ...[...repIds].filter(i=>aqui.has(i))];
-        }
-        if(novos || !(repetidasFora && repetidasFora.caixas))
-          SAIDAS.registrarUpload(db, fname, saida, QUEM.pessoa(req), { vendas:ids, novas:novos, no_arquivo:orders.length,
-            confirmacao: !!(req.body && req.body.mover_repetidas===true) });
+        SAIDAS.registrarUpload(db, fname, saida, QUEM.pessoa(req), { vendas:[...novosIds, ...repIds], novas:novos, no_arquivo:orders.length,
+          confirmacao: !!(req.body && req.body.mover_repetidas===true) });
       }catch(e){ console.error('[upload] registrar quem subiu: '+e.message); }
       /* a conta do arquivo, depois de mover: onde está cada venda dele agora */
       let noPdf=null;
