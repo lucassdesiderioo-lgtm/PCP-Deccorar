@@ -1,7 +1,8 @@
 /* trocar_coleta_pdf.js — troca a coleta de um PDF de HOJE subido na coleta
- * errada (15/12/2026). É o mesmo `coleta_horario.moverPdf` do botão da 103:
- * só as caixas ainda não impressas andam, só para uma coleta de hoje, e nada
- * mexe em estoque nem em estágio — só na marca da coleta (`lote.horario_id`).
+ * errada (15/12/2026). É o mesmo `coleta_horario.moverPdf` do "mover para…"
+ * da 103: andam as caixas ainda na fábrica (impressas ou não), só para uma
+ * coleta de hoje cuja janela não passou, e nada mexe em estoque nem em estágio
+ * — só na marca da coleta (`lote.horario_id`).
  *
  *   node trocar_coleta_pdf.js                          lista os PDFs de hoje e as coletas
  *   node trocar_coleta_pdf.js --pdf ARQ --para ID      simula a troca (não grava)
@@ -23,17 +24,17 @@ async function main(){
   const db = new Database(C.BANCO, { fileMustExist:true });
   const D = require('./coleta_horario');
   D.garantirSchema(db);
-  const lista = D.pdfsDeHoje(db, null, true);
-
-  console.log('\nCOLETAS DE HOJE');
-  if(!lista.coletas.length) console.log('  nenhuma coleta lançada hoje');
-  lista.coletas.forEach(c => console.log('  #' + c.id + '  ' + c.rotulo));
-  console.log('\nPDFS DE HOJE MARCADOS NUMA COLETA');
-  if(!lista.pdfs.length) console.log('  nenhum');
-  lista.pdfs.forEach(p => {
-    console.log('  ' + p.arquivo + '  (subido às ' + (p.hora || '?') + (p.subiu ? ', por ' + p.subiu : '') + ')');
-    p.coletas.forEach(c => console.log('      ' + c.rotulo + ': ' + c.nao_impressas + ' sem imprimir · ' + c.impressas + ' já impressas'));
-  });
+  const P = D.painelUpload(db, null, true);
+  const linhas = (rot, x) => {
+    console.log('\n' + rot + ' — ' + x.vendas + ' venda(s), ' + x.impressas + ' impressa(s), ' + x.entregues + ' entregue(s)');
+    x.pdfs.forEach(p => console.log('  ' + p.arquivo + '  (subido às ' + (p.hora || '?') + (p.subiu ? ', por ' + p.subiu : '') + ') · '
+      + p.vendas + ' venda(s), ' + p.podem_andar + ' ainda na fábrica'));
+  };
+  console.log('\nCOLETAS DE HOJE (o ID é o destino)');
+  if(!P.coletas.length) console.log('  nenhuma coleta lançada hoje');
+  P.coletas.forEach(c => console.log('  #' + c.id + '  ' + c.rotulo + (c.estado === 'passou' ? '  (a janela já passou: não recebe)' : '')));
+  P.coletas.forEach(c => linhas(c.rotulo, c));
+  if(P.sem_marca.vendas) linhas('Sem coleta marcada', P.sem_marca);
 
   const arq = arg('--pdf'), para = arg('--para');
   if(!arq || !para){ console.log('\nPara trocar: node trocar_coleta_pdf.js --pdf ARQ --para ID  (e --aplicar para gravar)'); db.close(); return; }
@@ -47,7 +48,8 @@ async function main(){
     if(falha){ console.log('\nNÃO DÁ PARA TROCAR: ' + falha); db.close(); process.exit(1); }
     console.log('\nO QUE VOU FAZER (simulação, nada gravado)');
     Object.keys(r.de).forEach(k => console.log('  ' + r.de[k] + ' caixa(s) de ' + k + ' → ' + r.para));
-    if(r.impressas_ficaram) console.log('  ' + r.impressas_ficaram + ' caixa(s) já impressa(s) ficam onde estão');
+    if(r.impressas) console.log('  ' + r.impressas + ' delas já impressa(s): a caixa não muda, só a coleta');
+    if(r.ficaram) console.log('  ' + r.ficaram + ' caixa(s) já saíram da fábrica e ficam onde estão');
     console.log('\nPara gravar, rode de novo com --aplicar.');
     db.close(); return;
   }
@@ -57,7 +59,7 @@ async function main(){
   console.log('\nbackup: ' + bkp);
   try{
     const r = D.moverPdf(db, arq, para, pessoa, true);
-    console.log('GRAVADO: ' + r.movidas + ' caixa(s) → ' + r.para + (r.impressas_ficaram ? ' · ' + r.impressas_ficaram + ' já impressa(s) ficaram' : ''));
+    console.log('GRAVADO: ' + r.movidas + ' caixa(s) → ' + r.para + (r.ficaram ? ' · ' + r.ficaram + ' já tinham saído e ficaram' : ''));
   }catch(e){ console.log('NÃO DÁ PARA TROCAR: ' + e.message); db.close(); process.exit(1); }
   db.close();
 }

@@ -1274,7 +1274,7 @@ module.exports = function(app, db){
     if(M === 'GET' && eq('/api/saidas/dia')) return ['coleta.horario','pdf.subir'];
     if(M === 'POST' && eq('/api/saidas/conferir')) return ['pdf.subir','coleta.horario'];   // o primeiro upload confere o dia (fase 3)
     if(M === 'POST' && eq('/api/saidas/coleta-nova')) return ['pdf.subir','coleta.horario'];   // o upload acrescenta a coleta nova (COLETA-EM-SEQUENCIA, D5)
-    if(M === 'GET' && eq('/api/saidas/pdfs-hoje')) return ['pdf.subir','coleta.horario'];      // os PDFs de hoje que a pessoa pode trocar de coleta
+    if(M === 'GET' && eq('/api/saidas/painel-upload')) return ['pdf.subir','coleta.horario'];  // as caixas da 103, uma por saída de hoje (15/12/2026)
     if(M === 'POST' && eq('/api/saidas/mover-pdf')) return ['pdf.subir','coleta.horario'];     // trocar a coleta de um PDF (quem subiu, ou quem corrige horário)
     if(pre('/api/saidas')) return 'coleta.horario';
     /* `pre` e nao `eq`: o conteudo da etiqueta (/api/config/kit/etiqueta, spec

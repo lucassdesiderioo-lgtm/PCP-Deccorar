@@ -1,301 +1,419 @@
-/* saida_upload.js — "PARA QUAL SAÍDA SÃO ESTAS VENDAS?" no upload do PDF
- * (spec HORARIOS-DE-COLETA, D4 e D6, 05/11/2026).
+/* saida_upload.js — A 103 SUBIR PDF DE VENDAS, UMA CAIXA POR COLETA (15/12/2026).
  *
- * Um quadro só, no único lugar de subir o PDF: a 103 Subir PDF de vendas (desde
- * 05/11/2026 a 201 e a 203 não sobem mais PDF — decisão do dono). Quem sobe o PDF olha o ML → Envios de hoje, confere o
- * horário das coletas (corrige ali se mudou) e escolhe a saída das vendas.
+ * Até aqui o quadro perguntava "para qual saída são estas vendas?" e o PDF
+ * subia num lugar só. Decisão do dono (protótipo de 15/12/2026): cada coleta de
+ * hoje é uma CAIXA, e soltar o PDF na caixa é a escolha da saída. Cada caixa
+ * mostra a janela, o corte, as vendas, as impressas, as entregues e os PDFs
+ * que entraram nela. O PDF marcado na coleta errada volta de dois jeitos:
+ *   - o "mover para…" da linha do PDF (quem subiu, ou quem corrige horário);
+ *   - soltar o MESMO PDF de novo na caixa certa: as vendas já existem, e a tela
+ *     PERGUNTA antes de mover (decisão do dono: "pergunta antes de mover").
+ * Anda toda caixa ainda na fábrica, impressa ou não; a que saiu fica.
  *
- *   saidaUpload.montar(el)   desenha o quadro dentro de `el` para quem sobe o
- *                            PDF. Quem não tem `coleta.horario` (Operação) vê os
- *                            horários TRAVADOS e só escolhe a saída — corrigir
- *                            horário é de Supervisor e Admin (05/11/2026).
- *   saidaUpload.escolha()    grava os horários mudados (origem 'upload') e
- *                            devolve o id da saída escolhida, ou null. Recusa
- *                            do servidor vira erro (o upload não segue).
- *   saidaUpload.somar(j)     junta a resposta de cada PDF
- *   saidaUpload.texto()      o resumo para a linha de resultado
+ * Quem corrige horário (`coleta.horario`, nível Supervisor) corrige a janela na
+ * própria caixa (✎), tira a coleta e lança a nova; quem é Operação vê a janela
+ * travada, acrescenta a coleta nova (D5) e avisa que mudou (R-HCO-15).
+ * O corte não se digita (R-SEQ-00). A conta é toda do servidor
+ * (`coleta_horario.painelUpload`): a tela só desenha.
  *
- * ⚠️ DESDE 12/12/2026 A SAÍDA É OBRIGATÓRIA (COLETA-EM-SEQUENCIA, R-SEQ-01):
- * a coleta de hoje, a coleta nova que o ML mostra (quem é Operação também
- * acrescenta, D5 — só não muda as que existem), ou "Vendas do dia seguinte".
- * O corte não se digita: é o início menos o tempo de preparação (R-SEQ-00).
- * A escolha do upload anterior do dia vem marcada (neste computador).
- * Sobe "sem saída" só no dia sem saída para escolher (o horário avisado como
- * errado e ninguém corrigiu, ou "sem coleta" sem agência).
- * `escolha()` devolve {saida} · {dia_seguinte:true} · {sem_saida:true}.
- *
- * Fase 3 (§12 da spec): o PRIMEIRO upload do dia pergunta se o horário de
- * hoje está certo (R-HCO-14). "✓ Está certo" confere o dia (e tira o rascunho
- * da cópia); "✗ Mudou" abre os campos para quem corrige, e para quem é
- * Operação avisa quem corrige — o PDF sobe sem saída (R-HCO-15). Os outros
- * uploads do dia não perguntam (D2).
+ *   saidaUpload.montar(el, opcoes)  desenha as caixas dentro de `el`.
+ *     opcoes.aoMostrar()  chamada quando a pessoa pode usar o quadro
+ *     opcoes.aviso(qtd, contas)  o aviso vermelho da quantidade (da 103)
+ *     opcoes.depois()  chamada depois de cada upload (o cruzamento)
  */
 (function(){
   var esc = function(s){ return String(s == null ? '' : s).replace(/[&<>"]/g, function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]; }); };
-  var el = null, dia = null, novas = 0, soma = null, corrigindo = false;
-  var BOTAO = 'font:inherit;font-weight:700;padding:8px 14px;border-radius:8px;cursor:pointer;margin:6px 8px 0 0;border:1px solid ';
-  var AMBAR = 'margin-top:8px;padding:8px 10px;border-radius:8px;background:rgba(255,184,0,.14);border:1px solid #c98a00;font-weight:600';
-  /* estilo na própria linha: a 103 (index.html) tem `label{display:block;
-     text-transform:uppercase}` e input largo, que entortavam o quadro */
-  var LINHA = 'display:flex;flex-wrap:wrap;gap:6px;align-items:center;padding:6px 0;margin:0;text-transform:none;letter-spacing:normal;font-size:14px;color:inherit';
-  var RADIO = 'width:auto;margin:0;display:inline-block';
-  var CAMPO_ = 'font:inherit;padding:4px 6px;border-radius:6px;border:1px solid rgba(128,128,128,.5);background:transparent;color:inherit;width:7.6em';
+  var el = null, op = {}, P = null, ocupado = false, editando = {}, nova = null, mudouAberto = false;
+  var resultado = '', pendentes = [], timer = null;
 
-  function linhaColeta(c, i, nova){
-    var v = nova ? 'n' + i : 'c' + c.id;
-    /* a coleta NOVA quem é Operação também preenche (D5); as que existem, só quem corrige */
-    var trava = (dia && dia.pode_editar) || nova ? '' : ' disabled title="Quem corrige horário é Supervisor ou Admin"';
-    var CAMPO = CAMPO_ + (trava ? ';opacity:.65;cursor:not-allowed' : '');
-    var prep = dia && dia.preparacao_horas != null ? String(dia.preparacao_horas).replace('.', ',') : '5';
-    var corte = nova ? ' · <span style="opacity:.75">corte: ' + prep + ' h antes do início</span>'
-      : (c.corte ? ' · corte ' + esc(c.corte) + (c.corte_vespera ? ' do dia anterior' : '') + ' <span style="opacity:.7">(' + prep + ' h antes)</span>' : '');
-    return '<label style="' + LINHA + '">'
-      + '<input type="radio" name="saidaEsc" value="' + v + '" style="' + RADIO + '"> <b>Coleta ' + (nova ? 'nova' : c.ordem) + '</b> '
-      + '<input type="time" data-ini="' + v + '" value="' + esc(c ? c.inicio : '') + '" style="' + CAMPO + '"' + trava + '> às '
-      + '<input type="time" data-fim="' + v + '" value="' + esc(c ? c.fim : '') + '" style="' + CAMPO + '"' + trava + '>' + corte + '</label>';
-  }
+  var CSS = '.up103{font-size:14px}'
+    + '.up103 .topo{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:12px}'
+    + '.up103 .topo .t{font-size:17px;font-weight:750}'
+    + '.up103 .chip{font-size:12px;font-weight:700;padding:3px 10px;border-radius:12px;border:1px solid #3a4351;color:#b6c0cc}'
+    + '.up103 .chip.ok{border-color:#2ea043;color:#56d364}.up103 .chip.warn{border-color:#c98a00;color:#ffcf5c}'
+    + '.up103 .confere{border:2px solid #c98a00;background:rgba(255,184,0,.10);border-radius:12px;padding:12px 14px;margin-bottom:12px}'
+    + '.up103 .grade{display:grid;grid-template-columns:repeat(auto-fill,minmax(270px,1fr));gap:12px}'
+    + '.up103 .caixa{border:1px solid #262d37;border-radius:12px;padding:12px;background:#0e1217;display:flex;flex-direction:column;gap:8px;min-width:0}'
+    + '.up103 .caixa.coleta{border-top:5px solid #a371f7}.up103 .caixa.ag{border-top:5px solid #4493f8}'
+    + '.up103 .caixa.ds{border-top:5px solid #4493f8}.up103 .caixa.sm{border-top:5px solid #c98a00}'
+    + '.up103 .caixa.nova{border:2px dashed #3a4351}.up103 .caixa.passou{opacity:.75;border-top-color:#6e7681}'
+    + '.up103 .cab{display:flex;justify-content:space-between;gap:8px;align-items:baseline;flex-wrap:wrap}'
+    + '.up103 .nome{font-size:15px;font-weight:750}.up103 .janela{font-size:21px;font-weight:800}'
+    + '.up103 .corte,.up103 .nota{font-size:12px;color:#b6c0cc}'
+    + '.up103 .cont{display:flex;gap:10px;font-size:13px;color:#b6c0cc;flex-wrap:wrap}.up103 .cont b{color:#e6edf3}'
+    + '.up103 .drop{border:2px dashed #3a4351;border-radius:10px;padding:16px;text-align:center;color:#b6c0cc;cursor:pointer;font-weight:600}'
+    + '.up103 .drop:hover,.up103 .drop.sobre{border-color:#4493f8;color:#79b8ff}'
+    + '.up103 .caixa.coleta .drop{border-color:#6e56a8}'
+    + '.up103 .pdf{background:#161b22;border-radius:8px;padding:7px 9px;font-size:13px;display:flex;justify-content:space-between;gap:6px;align-items:center;flex-wrap:wrap}'
+    + '.up103 .pdf select{font:inherit;font-size:12px;padding:3px 6px;border-radius:6px;width:auto;background:#0b0f14;color:#e6edf3;border:1px solid #3a4351}'
+    + '.up103 .btn{font:inherit;font-weight:700;padding:7px 12px;border-radius:8px;cursor:pointer;border:1px solid #3a4351;background:transparent;color:#e6edf3;width:auto}'
+    + '.up103 .btn.az{background:#1f6feb;border-color:#1f6feb;color:#fff}.up103 .btn.vd{background:#2e7d32;border-color:#2e7d32;color:#fff}'
+    + '.up103 .btn.pq{font-size:12px;padding:4px 9px;font-weight:600}'
+    + '.up103 input[type=time]{font:inherit;padding:5px 6px;border-radius:6px;border:1px solid #3a4351;background:#0b0f14;color:#e6edf3;width:8.6em}'
+    + '.up103 .aviso{border-radius:10px;padding:10px 12px;font-size:14px;line-height:1.5;margin-top:8px}'
+    + '.up103 .aviso.ok{background:rgba(46,160,67,.12);border:1px solid #2ea043}'
+    + '.up103 .aviso.warn{background:rgba(255,184,0,.10);border:2px solid #c98a00}'
+    + '.up103 .aviso.err{background:rgba(248,81,73,.12);border:2px solid #f85149;color:#ffb4ae;font-weight:600}'
+    + '.up103 .erro{color:#ffb4ae;font-weight:600;font-size:13px}';
+
   function hora(em){ return String(em || '').slice(11, 16); }
-  /* a escolha do upload anterior do dia, neste computador (só conveniência) */
-  function lembrar(v){ try{ localStorage.setItem('saida_ultima', JSON.stringify({ data:dia && dia.data, v:v })); }catch(e){} }
-  function lembrada(){ try{ var x = JSON.parse(localStorage.getItem('saida_ultima') || 'null'); return x && dia && x.data === dia.data ? x.v : null; }catch(e){ return null; } }
-  var LINHA_DS = function(){ return '<label style="' + LINHA + ';margin-top:4px;border-top:1px dashed rgba(128,128,128,.4);padding-top:8px">'
-    + '<input type="radio" name="saidaEsc" value="ds" style="' + RADIO + '"> <b>Vendas do dia seguinte</b> — ainda sem horário no ML</label>'; };
-  function resumo(){
-    if(dia.sem_coleta) return 'Hoje: <b>sem coleta</b>' + (dia.motivo_texto ? ' (' + (dia.motivo === 'feriado' ? 'Feriado: ' : '') + esc(dia.motivo_texto) + ')' : '') + '.';
-    var cs = dia.coletas || [];
-    var t = cs.length ? 'Hoje: <b>' + cs.length + ' coleta' + (cs.length > 1 ? 's' : '') + '</b> · '
-      + cs.map(function(c){ return c.ordem + 'ª ' + esc(c.inicio) + '–' + esc(c.fim); }).join(' · ') : 'Hoje: <b>nenhuma coleta</b>';
-    if(dia.agencia) t += ' · Agência até ' + esc(dia.agencia.fim);
-    return t + '.';
-  }
-  /* a pergunta do primeiro upload do dia */
-  function desenharPergunta(){
-    var h = '<div style="font-weight:700">Antes de subir: o horário de hoje está certo?</div>'
-      + '<div style="margin:6px 0 2px">' + resumo() + '</div>'
-      + (dia.rascunho ? '<div style="font-size:12px;color:#c98a00;font-weight:600">Copiado da semana passada: ninguém conferiu ainda.</div>' : '')
-      + '<div style="font-size:12px;opacity:.75">Confira no Mercado Livre → Envios de hoje (quantas coletas e os horários).</div>'
-      + '<button type="button" id="saidaCerto" style="' + BOTAO + '#2e7d32;background:#2e7d32;color:#fff">✓ Está certo</button>'
-      + '<button type="button" id="saidaMudou" style="' + BOTAO + '#c98a00;background:transparent;color:inherit">✗ Mudou</button>'
-      + '<div id="saidaErro" style="display:none;' + AMBAR + ';border-color:#c62828;color:#c62828"></div>';
-    el.innerHTML = h; el.style.display = 'block';
-    document.getElementById('saidaCerto').onclick = function(){ responder('certo'); };
-    document.getElementById('saidaMudou').onclick = function(){
-      if(dia.pode_editar){ corrigindo = true; desenhar(); }   // quem corrige corrige ali
-      else responder('mudou');
-    };
-  }
-  async function responder(r){
-    try{
-      var x = await fetch('/api/saidas/conferir', { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({ resposta:r }) });
-      var j = {}; try{ j = await x.json(); }catch(e){}
-      if(!x.ok){ erro(j.erro || 'Não deu para gravar a resposta.'); return; }
-      dia = j; novas = 0; corrigindo = false; desenhar(); avisarFaixa();
-    }catch(e){ erro('Sem conexão: tente de novo.'); }
-  }
-  /* a faixa de cima (nav.js) se atualiza a cada 60 s; depois de uma resposta
-     ou correção ela redesenha na hora, senão diria "falta conferir" no dia
-     que acabou de ser conferido */
+  function n(x, s, p){ return x + ' ' + (x === 1 ? s : p); }
   function avisarFaixa(){ try{ window.dispatchEvent(new Event('saidas-mudou')); }catch(e){} }
-  function desenhar(){
-    if(!el || !dia) return;
-    var pode = !!dia.pode_editar;
-    if(dia.precisa_conferir && !corrigindo) return desenharPergunta();
-    /* avisaram que mudou: quem é Operação sobe sem saída; quem corrige corrige */
-    if(dia.mudou && !pode){
-      el.innerHTML = '<div style="font-weight:700">Para qual saída são estas vendas?</div>'
-        + '<div style="' + AMBAR + '">⚠ ' + esc(dia.mudou.por || 'Alguém') + ' avisou às ' + hora(dia.mudou.em) + ' que o horário de hoje mudou no ML. '
-        + 'Até quem tem nível Supervisor ou Admin corrigir, o PDF de hoje sobe sem saída (as vendas ficam "sem coleta marcada").</div>'
-        + LINHA_DS();
-      el.style.display = 'block';
-      return;
-    }
-    var h = '<div style="font-weight:700">Para qual saída são estas vendas?</div>'
-      + '<div style="font-size:12px;opacity:.75;margin-bottom:4px">Confira no Mercado Livre → Envios de hoje. '
-      + (pode ? 'Mudou o horário? Corrija aqui antes de subir.' : 'Mudou o horário? Avise quem tem nível Supervisor ou Admin: são eles que corrigem.') + '</div>';
-    if(dia.mudou && pode) h += '<div style="' + AMBAR + '">⚠ ' + esc(dia.mudou.por || 'Alguém') + ' avisou às ' + hora(dia.mudou.em) + ' que o horário de hoje mudou no ML: corrija abaixo. Ao subir, o horário corrigido vale como a conferência de hoje.</div>';
-    else if(corrigindo) h += '<div style="' + AMBAR + '">Corrija o que mudou (pode acrescentar ou tirar coleta). Ao subir, o horário corrigido vale como a conferência de hoje.</div>';
-    if(dia.sem_coleta) h += '<div style="font-size:13px;opacity:.8">Hoje está marcado sem coleta' + (dia.motivo_texto ? ' (' + (dia.motivo === 'feriado' ? 'Feriado: ' : '') + esc(dia.motivo_texto) + ')' : '') + '.</div>';
-    if(!(dia.coletas || []).length && !dia.agencia && !dia.sem_coleta)
-      h += '<div style="' + AMBAR + '">O horário das coletas de hoje ainda não foi lançado: toque em "+ coleta" e lance a janela que o ML mostra, ou marque "Vendas do dia seguinte".</div>';
-    (dia.coletas || []).forEach(function(c, i){ h += linhaColeta(c, i, false); });
-    for(var k = 0; k < novas; k++) h += linhaColeta(null, k, true);
-    /* D5: quem é Operação também acrescenta a coleta nova (só não muda as que existem) */
-    if(!dia.sem_coleta && !dia.mudou && (dia.coletas || []).length + novas < 3 && (pode || !novas))
-      h += '<button type="button" id="saidaMais" style="font:inherit;font-size:12px;margin:2px 0 6px;padding:4px 10px;border-radius:6px;border:1px solid rgba(128,128,128,.5);background:transparent;color:inherit;cursor:pointer">+ coleta</button>';
-    if(pode || dia.agencia) h += '<label style="' + LINHA + '"><input type="radio" name="saidaEsc" value="ag" style="' + RADIO + '"> <b>Agência</b> — entregar até '
-      + '<input type="time" data-ag="1" value="' + esc(dia.agencia ? dia.agencia.fim : '') + '" style="' + CAMPO_ + (pode ? '' : ';opacity:.65;cursor:not-allowed') + '"' + (pode ? '' : ' disabled') + '></label>';
-    if(dia.conferido && !corrigindo) h += '<div style="font-size:12px;opacity:.7;margin-top:4px">Horário de hoje conferido por ' + esc(dia.conferido.por || '?') + ' às ' + hora(dia.conferido.em) + '.</div>';
-    h += LINHA_DS()
-      + '<div style="font-size:12px;opacity:.75;margin-top:4px">Escolher é obrigatório: é o que põe a venda no bloco da coleta certa na Etiqueta de Venda.</div>'
-      + '<div id="saidaErro" style="display:none;' + AMBAR + ';border-color:#c62828;color:#c62828"></div>';
-    el.innerHTML = h; el.style.display = 'block';
-    var mais = document.getElementById('saidaMais');
-    if(mais) mais.onclick = function(){ guardar(); novas++; desenhar(); devolver(); };
-    if(!guardado){ var lv = lembrada(); if(lv){ var rl = el.querySelector('input[name=saidaEsc][value="' + lv + '"]'); if(rl) rl.checked = true; } }
-  }
-  /* o redesenho do "+ coleta" não pode apagar o que a pessoa já mexeu */
-  var guardado = null;
-  function guardar(){
-    guardado = {};
-    el.querySelectorAll('input[type=time]').forEach(function(i){ guardado[i.getAttribute('data-ini') ? 'i' + i.getAttribute('data-ini') : i.getAttribute('data-fim') ? 'f' + i.getAttribute('data-fim') : 'ag'] = i.value; });
-    var r = el.querySelector('input[name=saidaEsc]:checked'); guardado.esc = r ? r.value : null;
-  }
-  function devolver(){
-    if(!guardado) return;
-    el.querySelectorAll('input[type=time]').forEach(function(i){ var k = i.getAttribute('data-ini') ? 'i' + i.getAttribute('data-ini') : i.getAttribute('data-fim') ? 'f' + i.getAttribute('data-fim') : 'ag'; if(guardado[k] != null) i.value = guardado[k]; });
-    if(guardado.esc){ var r = el.querySelector('input[name=saidaEsc][value="' + guardado.esc + '"]'); if(r) r.checked = true; }
-  }
-  async function carregar(){
-    try{
-      var r = await fetch('/api/saidas/dia');
-      if(!r.ok){ if(el){ el.style.display = 'none'; el.innerHTML = ''; } dia = null; return; }
-      dia = await r.json(); novas = 0; corrigindo = false; desenhar();
-    }catch(e){ dia = null; }
-  }
-  function valor(sel){ var i = el.querySelector(sel); return i ? i.value : ''; }
-  function erro(t){ var d = document.getElementById('saidaErro'); if(d){ d.textContent = t; d.style.display = t ? 'block' : 'none'; } }
-
-  async function escolha(){
-    if(!el || !dia) return {};
-    if(dia.precisa_conferir && !corrigindo) throw new Error('Antes de subir: responda no quadro se o horário de hoje está certo.');
-    erro('');
-    var sel = el.querySelector('input[name=saidaEsc]:checked');
-    var esc_ = sel ? sel.value : null;
-    /* "dia seguinte" com a correção do horário em andamento descartaria o que foi
-       digitado: pede para terminar a correção antes (③ REVISÃO) */
-    if(esc_ === 'ds' && dia.pode_editar && (corrigindo || dia.mudou)){ var mc = 'Termine a correção do horário de hoje antes: escolha a coleta e suba, ou recarregue a tela.'; erro(mc); throw new Error(mc); }
-    if(esc_ === 'ds'){ lembrar('ds'); return { dia_seguinte:true }; }
-    /* o dia sem saída para escolher: sobe sem saída (o servidor confere) */
-    if(dia.mudou && !dia.pode_editar) return { sem_saida:true };
-    if(!esc_ && dia.sem_coleta && !dia.agencia) return { sem_saida:true };
-    if(!esc_){ var m = 'Escolha para qual saída são estas vendas (a coleta, a coleta nova, ou "Vendas do dia seguinte").'; erro(m); throw new Error(m); }
-    /* o que mudou nas coletas e na agência */
-    var coletas = [], mudouC = false;
-    (dia.coletas || []).forEach(function(c){
-      var ini = valor('[data-ini="c' + c.id + '"]'), fim = valor('[data-fim="c' + c.id + '"]');
-      if(ini !== c.inicio || fim !== c.fim) mudouC = true;
-      coletas.push({ id:c.id, inicio:ini, fim:fim });
-    });
-    var novasLidas = [];
-    for(var k = 0; k < novas; k++){
-      var ini = valor('[data-ini="n' + k + '"]'), fim = valor('[data-fim="n' + k + '"]');
-      if(ini || fim){ mudouC = true; coletas.push({ inicio:ini, fim:fim }); novasLidas.push({ k:k, inicio:ini }); }
-    }
-    var ag = valor('[data-ag]'), mudouA = ag && (!dia.agencia || dia.agencia.fim !== ag);
-    if(esc_ === 'ag' && !ag) throw new Error('Diga o horário da agência que aparece no Mercado Livre.');
-    if(esc_ && esc_.charAt(0) === 'n' && !novasLidas.some(function(x){ return 'n' + x.k === esc_; })) throw new Error('Preencha o horário da coleta nova escolhida.');
-    var d = dia;
-    /* D5: quem é Operação só ACRESCENTA a coleta nova escolhida, pela porta própria */
-    if(!dia.pode_editar && esc_ && esc_.charAt(0) === 'n'){
-      var nn = novasLidas.filter(function(x){ return 'n' + x.k === esc_; })[0];
-      var fimN = valor('[data-fim="' + esc_ + '"]');
-      var rn = await fetch('/api/saidas/coleta-nova', { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({ inicio:nn.inicio, fim:fimN }) });
-      var jn = {}; try{ jn = await rn.json(); }catch(e){}
-      if(!rn.ok || !jn.coleta){ var mn = jn.erro || 'Não deu para lançar a coleta nova.'; erro(mn); throw new Error(mn); }
-      dia = Object.assign(jn.dia, {}); novas = 0; desenhar(); avisarFaixa();
-      var rr0 = el.querySelector('input[name=saidaEsc][value="c' + jn.coleta.id + '"]'); if(rr0) rr0.checked = true;
-      lembrar('c' + jn.coleta.id);
-      return { saida:jn.coleta.id };
-    }
-    if(!dia.pode_editar){ mudouC = false; mudouA = false; }   // Operação não grava horário: só escolhe
-    else if(corrigindo || dia.mudou) mudouC = true;            // a correção grava mesmo igual: é a conferência do dia
-    if(mudouC || mudouA){
-      var corpo = { data:dia.data, origem:'upload' };
-      if(mudouC) corpo.coletas = coletas;
-      if(mudouA) corpo.agencia = { fim:ag };
-      var r = await fetch('/api/saidas/dia', { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(corpo) });
-      var j = {}; try{ j = await r.json(); }catch(e){}
-      if(!r.ok){ erro(j.erro || 'Não deu para gravar os horários.'); throw new Error(j.erro || 'Não deu para gravar os horários.'); }
-      d = j; corrigindo = false; avisarFaixa();
-    }
-    var id = null;
-    if(esc_ === 'ag') id = d.agencia && d.agencia.id;
-    else if(esc_ && esc_.charAt(0) === 'c') id = +esc_.slice(1);
-    else if(esc_ && esc_.charAt(0) === 'n'){
-      var n = novasLidas.filter(function(x){ return 'n' + x.k === esc_; })[0];
-      var achou = (d.coletas || []).filter(function(c){ return c.inicio === n.inicio; })[0];
-      id = achou ? achou.id : null;
-    }
-    if(d !== dia){ dia = d; novas = 0; desenhar(); if(esc_){ var v = esc_ === 'ag' ? 'ag' : 'c' + id; var rr = el.querySelector('input[name=saidaEsc][value="' + v + '"]'); if(rr) rr.checked = true; } }
-    if(!id){ var mi = 'Não achei a saída escolhida: confira o quadro e escolha de novo.'; erro(mi); throw new Error(mi); }
-    lembrar(esc_ === 'ag' ? 'ag' : 'c' + id);
-    return { saida:id };
+  async function pedir(url, corpo){
+    var r = await fetch(url, corpo === undefined ? undefined : { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(corpo) });
+    var j = {}; try{ j = await r.json(); }catch(e){}
+    return { ok: r.ok && !j.erro, status: r.status, j: j };
   }
 
-  function somar(j){
-    if(!soma) soma = { marcadas:0, outro_dia:0, outra_modalidade:0, sem:0, ds:0, rotulo:'' };
-    var s = j && j.saida; if(!s) return;
-    if(s.sem_saida && s.dia_seguinte) soma.ds += (j.novos || 0);
-    else if(s.sem_saida) soma.sem += (j.novos || 0);
-    else { soma.marcadas += s.marcadas || 0; soma.outro_dia += s.outro_dia || 0; soma.outra_modalidade += s.outra_modalidade || 0; soma.rotulo = s.rotulo || soma.rotulo; }
+  /* ── o que se vê ───────────────────────────────────────────────────── */
+  function zona(alvo, texto){
+    if(P && P.pode_subir === false) return '<div class="nota">Subir o PDF é de quem tem a permissão de subir PDF.</div>';
+    return '<div class="drop" tabindex="0" role="button" data-zona="' + alvo + '">⬇ ' + texto + '<div class="nota" style="margin-top:4px">ou toque para escolher o arquivo</div></div>';
   }
-  function texto(){
-    var s = soma; soma = null;
-    if(!s || !dia) return '';
-    var h = '';
-    if(s.marcadas) h += '<div style="margin-top:8px;font-weight:600">🚚 ' + s.marcadas + ' venda(s) marcada(s) para <b>' + esc(s.rotulo) + '</b>'
-      + (s.outro_dia ? ' · ' + s.outro_dia + ' de outro dia (vão em outra saída)' : '') + '</div>'
-      + (tr ? '<button type="button" data-troca-abrir="1" style="font:inherit;font-size:13px;margin-top:6px;padding:6px 12px;border-radius:8px;border:1px solid #c98a00;background:transparent;color:inherit;cursor:pointer">Marquei a coleta errada → trocar</button>' : '');
-    if(s.outra_modalidade) h += '<div style="' + AMBAR + '">⚠ ' + s.outra_modalidade + ' etiqueta(s) de outra modalidade (agência num PDF de coleta, ou o contrário) ficaram sem a saída. Confira o PDF.</div>';
-    if(s.ds) h += '<div style="margin-top:8px;font-weight:600">📅 ' + s.ds + ' venda(s) nova(s) do dia seguinte: ficam em "Pra despachar depois".</div>';
-    if(s.sem) h += '<div style="' + AMBAR + '">⚠ Sem saída marcada: ' + s.sem + ' venda(s) nova(s) ficam como "sem coleta marcada".</div>';
+  function linhasPdf(lista, deId){
+    return (lista || []).map(function(p){
+      var ops = (P.destinos || []).filter(function(d){ return d.id !== deId; });
+      var sel = p.pode_mover && ops.length
+        ? '<select data-mover="' + esc(p.arquivo) + '" aria-label="Mover este PDF para outra coleta"><option value="">mover para…</option>'
+          + ops.map(function(d){ return '<option value="' + d.id + '">' + esc(d.rotulo) + '</option>'; }).join('') + '</select>' : '';
+      return '<div class="pdf"><span><b>PDF das ' + esc(p.hora || '?') + '</b>' + (p.subiu ? ' · ' + esc(p.subiu) : '')
+        + ' · ' + n(p.vendas, 'venda', 'vendas') + '</span>' + sel
+        + (!p.pode_mover && p.podem_andar && deId !== undefined && ops.length ? '<span class="nota">subido por outra pessoa: para trocar, solte o mesmo PDF na caixa certa</span>' : '') + '</div>';
+    }).join('');
+  }
+  /* por que a caixa ainda não recebe PDF, conforme o estado do dia */
+  function semAceitar(){
+    if(P.mudou) return P.pode_editar ? 'Avisaram que o horário mudou: corrija a janela (✎) e a caixa volta a receber PDF.'
+      : 'Você avisou que o horário mudou. Até quem corrige horário acertar, suba o PDF em "Sem saída marcada".';
+    if(mudouAberto) return 'Corrija a janela (✎) e salve: a caixa volta a receber PDF.';
+    return 'Responda em cima se o horário de hoje está certo para subir o PDF aqui.';
+  }
+  function contagem(c){
+    var u = function(x, a, b){ return '<span><b>' + x + '</b> ' + (x === 1 ? a : b) + '</span>'; };
+    return '<div class="cont">' + u(c.vendas, 'venda', 'vendas') + u(c.impressas, 'impressa', 'impressas') + u(c.entregues, 'entregue', 'entregues') + '</div>';
+  }
+  function caixaColeta(c){
+    var prep = String(P.preparacao_horas == null ? 5 : P.preparacao_horas).replace('.', ',');
+    var chip = c.estado === 'passou' ? '<span class="chip">a janela já passou</span>'
+      : c.estado === 'janela' ? '<span class="chip ok">janela aberta agora</span>' : '';
+    var h = '<div class="caixa coleta' + (c.estado === 'passou' ? ' passou' : '') + '" data-caixa="' + c.id + '">'
+      + '<div class="cab"><span class="nome">Coleta ' + c.ordem + '</span>' + chip + '</div>';
+    if(editando[c.id]){
+      var e = editando[c.id];
+      h += '<div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap"><input type="time" data-ed-ini="' + c.id + '" value="' + esc(e.inicio) + '" aria-label="Início da janela"> às '
+        + '<input type="time" data-ed-fim="' + c.id + '" value="' + esc(e.fim) + '" aria-label="Fim da janela"></div>'
+        + '<div class="nota">O corte é calculado: ' + prep + ' h antes do início.</div>'
+        + '<div style="display:flex;gap:6px;flex-wrap:wrap"><button type="button" class="btn vd pq" data-ed-salvar="' + c.id + '">Salvar horário</button>'
+        + '<button type="button" class="btn pq" data-ed-cancelar="' + c.id + '">Cancelar</button>'
+        + '<button type="button" class="btn pq" data-ed-tirar="' + c.id + '">Tirar esta coleta</button></div>'
+        + (e.erro ? '<div class="erro">' + esc(e.erro) + '</div>' : '');
+    } else {
+      h += '<div class="janela">' + esc(c.inicio) + ' às ' + esc(c.fim) + '</div>'
+        + '<div class="corte">corte ' + esc(c.corte || '?') + (c.corte_vespera ? ' do dia anterior' : '') + ' (' + prep + ' h de preparação)'
+        + (P.pode_editar ? ' · <button type="button" class="btn pq" data-ed-abrir="' + c.id + '" style="margin-left:4px">✎ corrigir horário</button>' : '') + '</div>';
+    }
+    h += contagem(c);
+    if(c.aceita) h += zona(c.id, 'Solte aqui o PDF desta coleta');
+    else if(c.estado === 'passou') h += '<div class="nota">A janela já passou: não recebe PDF.</div>';
+    else h += '<div class="nota">' + esc(semAceitar()) + '</div>';
+    return h + linhasPdf(c.pdfs, c.id) + '</div>';
+  }
+  function caixaAgencia(a){
+    return '<div class="caixa ag"><div class="cab"><span class="nome">Agência</span></div>'
+      + '<div class="janela">até ' + esc(a.fim) + '</div>' + contagem(a)
+      + (a.aceita ? zona('ag', 'Solte aqui o PDF da agência') : '<div class="nota">' + esc(semAceitar()) + '</div>')
+      + linhasPdf(a.pdfs, a.id) + '</div>';
+  }
+  function caixaSemMarca(s){
+    if(!s.vendas) return '';
+    return '<div class="caixa sm"><div class="cab"><span class="nome">Sem coleta marcada</span></div>'
+      + '<div class="nota">Vendas de hoje que ainda não estão em nenhuma coleta. Solte o PDF de novo na caixa da coleta certa, ou use o "mover para…".</div>'
+      + contagem(s) + linhasPdf(s.pdfs, null) + '</div>';
+  }
+  function caixaDiaSeguinte(s){
+    return '<div class="caixa ds"><div class="cab"><span class="nome">Vendas do dia seguinte</span></div>'
+      + '<div class="nota">Para as vendas que o ML ainda não deu horário. Ficam em "Pra despachar depois" e ganham a coleta amanhã.</div>'
+      + zona('ds', 'Solte aqui o PDF do dia seguinte')
+      + (s.vendas ? '<div class="cont"><span><b>' + s.vendas + '</b> vendas subidas hoje</span></div>' : '') + linhasPdf(s.pdfs, null) + '</div>';
+  }
+  function caixaSemSaida(){
+    return '<div class="caixa sm"><div class="cab"><span class="nome">Sem saída marcada</span></div>'
+      + '<div class="nota">' + (P.mudou ? 'Avisaram que o horário de hoje mudou no ML. Até quem tem nível Supervisor ou Admin corrigir, o PDF de hoje sobe aqui, sem saída.'
+        : 'Hoje está marcado sem coleta.') + '</div>' + zona('sem', 'Solte aqui o PDF') + '</div>';
+  }
+  function caixaNova(){
+    var cheia = (P.coletas || []).length >= (P.max_coletas || 3);
+    if(cheia || P.sem_coleta) return '';
+    if(!nova) return '<div class="caixa nova"><div class="cab"><span class="nome">+ Coleta nova</span></div>'
+      + '<div class="nota">O ML abriu uma coleta que não está aqui? Lance a janela que aparece no Envios de hoje.</div>'
+      + '<button type="button" class="btn" data-nova-abrir="1">+ Lançar coleta nova</button></div>';
+    return '<div class="caixa nova"><div class="cab"><span class="nome">Coleta nova</span></div>'
+      + '<div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap"><input type="time" data-nova-ini value="' + esc(nova.inicio) + '" aria-label="Início da janela"> às '
+      + '<input type="time" data-nova-fim value="' + esc(nova.fim) + '" aria-label="Fim da janela"></div>'
+      + '<div class="nota">O corte é calculado. Depois de lançar, solte o PDF na caixa dela.</div>'
+      + '<div style="display:flex;gap:6px;flex-wrap:wrap"><button type="button" class="btn vd pq" data-nova-salvar="1">Lançar</button>'
+      + '<button type="button" class="btn pq" data-nova-cancelar="1">Cancelar</button></div>'
+      + (nova.erro ? '<div class="erro">' + esc(nova.erro) + '</div>' : '') + '</div>';
+  }
+  function topo(){
+    var cs = P.coletas || [];
+    var h = '<div class="topo"><span class="t">Hoje: ' + (P.sem_coleta ? 'sem coleta' : cs.length ? n(cs.length, 'coleta', 'coletas') : 'nenhuma coleta lançada') + '</span>';
+    if(P.conferido) h += '<span class="chip ok">horário conferido por ' + esc(P.conferido.por || '?') + ' às ' + hora(P.conferido.em) + '</span>';
+    else if(P.rascunho) h += '<span class="chip warn">copiado da semana passada: ninguém conferiu</span>';
+    h += '<span class="chip">corte ' + esc(String(P.preparacao_horas == null ? 5 : P.preparacao_horas).replace('.', ',')) + ' h antes do início</span></div>';
+    if(P.precisa_conferir && !mudouAberto)
+      h += '<div class="confere"><b>Antes de subir: o horário de hoje está certo (igual ao do Mercado Livre)?</b>'
+        + '<div class="nota" style="margin:4px 0 8px">Confira no ML → Envios de hoje: quantas coletas e os horários.</div>'
+        + '<button type="button" class="btn vd" data-conf="certo">✓ Está certo</button> '
+        + '<button type="button" class="btn" data-conf="mudou" style="border-color:#c98a00">✗ Mudou</button>'
+        + (P._erroConf ? '<div class="erro" style="margin-top:6px">' + esc(P._erroConf) + '</div>' : '') + '</div>';
+    else if(mudouAberto && P.pode_editar)
+      h += '<div class="aviso warn">Corrija na caixa da coleta (✎) ou tire a que não existe mais' + (cs.length < (P.max_coletas || 3) ? ', ou lance a coleta nova' : '') + '. Ao salvar, o horário vale como a conferência de hoje. <div style="margin-top:6px"><button type="button" class="btn pq" data-conf-voltar="1">Voltar à pergunta</button></div></div>';
+    if(P.mudou && P.pode_editar) h += '<div class="aviso warn">⚠ ' + esc(P.mudou.por || 'Alguém') + ' avisou às ' + hora(P.mudou.em) + ' que o horário de hoje mudou no ML: corrija na caixa da coleta (✎).</div>';
+    if(!cs.length && !P.sem_coleta) h += '<div class="aviso warn">O horário das coletas de hoje ainda não foi lançado: use "+ Coleta nova" com a janela que o ML mostra, ou solte em "Vendas do dia seguinte".</div>';
     return h;
   }
-  /* ── TROCAR A COLETA DE UM PDF DE HOJE (15/12/2026) ────────────────────
-     O PDF marcado na coleta errada volta por aqui: quem subiu troca o dele,
-     quem corrige horário troca qualquer um (o servidor decide quais vêm na
-     lista e recusa os outros). Só as caixas ainda não impressas andam. */
-  var tr = null, trAberto = false, trMsg = '';
-  function trDesenhar(lista){
-    if(!tr) return;
-    var h = '<button type="button" data-troca-abrir="1" style="font:inherit;font-size:13px;padding:6px 12px;border-radius:8px;border:1px solid rgba(128,128,128,.5);background:transparent;color:inherit;cursor:pointer">'
-      + (trAberto ? '▾' : '▸') + ' Marquei a coleta errada: trocar a coleta de um PDF de hoje</button>';
-    if(trMsg) h += '<div style="margin-top:8px;font-weight:600">' + trMsg + '</div>';
-    if(trAberto){
-      if(!lista) h += '<div style="margin-top:8px;opacity:.75">Carregando…</div>';
-      else if(lista.erro) h += '<div style="' + AMBAR + '">' + esc(lista.erro) + '</div>';
-      else if(!lista.pdfs.length) h += '<div style="margin-top:8px;opacity:.8">Nenhum PDF de hoje ' + (lista.pode_editar ? '' : 'subido por você ') + 'está marcado numa coleta.</div>';
-      else {
-        h += '<div style="font-size:12px;opacity:.75;margin-top:8px">Só as caixas ainda não impressas mudam de coleta. As já impressas ficam onde estão.</div>';
-        lista.pdfs.forEach(function(p){
-          var onde = p.coletas.map(function(c){ return esc(c.rotulo) + ': ' + c.nao_impressas + ' sem imprimir' + (c.impressas ? ' · ' + c.impressas + ' já impressa(s)' : ''); }).join(' · ');
-          var ops = lista.coletas.map(function(c){ return '<option value="' + c.id + '">' + esc(c.rotulo) + '</option>'; }).join('');
-          h += '<div style="margin-top:8px;padding:8px 10px;border:1px solid rgba(128,128,128,.35);border-radius:8px">'
-            + '<div><b>PDF das ' + esc(p.hora || '?') + '</b>' + (p.subiu ? ' <span style="opacity:.75">(subido por ' + esc(p.subiu) + ')</span>' : '') + '</div>'
-            + '<div style="font-size:13px;opacity:.85">' + onde + '</div>'
-            + '<div style="margin-top:6px;display:flex;flex-wrap:wrap;gap:6px;align-items:center">Mover para '
-            + '<select data-troca-para="' + esc(p.arquivo) + '" style="font:inherit;padding:4px 6px;border-radius:6px;width:auto">' + ops + '</select>'
-            + '<button type="button" data-troca-pdf="' + esc(p.arquivo) + '" style="' + BOTAO + '#1f6feb;background:#1f6feb;color:#fff;margin:0">Trocar</button></div></div>';
-        });
-      }
-    }
-    tr.innerHTML = h;
+  function pendentesHtml(){
+    return '<div data-pendentes>' + pendentes.map(function(p, i){
+      var de = Object.keys(p.info.de).map(function(k){ return p.info.de[k] + ' em ' + esc(k); }).join(' · ');
+      return '<div class="aviso warn"><b>' + esc(p.nome) + '</b> já tinha subido: ' + n(p.info.caixas, 'venda dele está', 'vendas dele estão') + ' em outra saída (' + de + ')'
+        + (p.info.impressas ? ', ' + n(p.info.impressas, 'já impressa', 'já impressas') : '') + '.'
+        + '<div style="margin-top:8px;display:flex;gap:8px;flex-wrap:wrap">'
+        + '<button type="button" class="btn az" data-rep-mover="' + i + '">Mover ' + (p.info.caixas === 1 ? 'a venda' : 'as ' + p.info.caixas) + ' para a ' + esc(p.info.para) + '</button>'
+        + '<button type="button" class="btn" data-rep-deixar="' + i + '">Deixar onde estão</button></div></div>';
+    }).join('') + '</div>';
   }
-  async function trCarregar(){
-    trDesenhar(null);
-    var lista;
-    try{ var r = await fetch('/api/saidas/pdfs-hoje'); lista = await r.json(); if(!r.ok) lista = { erro: lista.erro || 'Não deu para carregar os PDFs de hoje.' }; }
-    catch(e){ lista = { erro:'Sem conexão: não deu para carregar os PDFs de hoje.' }; }
-    trDesenhar(lista);
-  }
-  document.addEventListener('click', async function(ev){
-    var a = ev.target.closest && ev.target.closest('[data-troca-abrir]');
-    if(a){ trAberto = a.closest('#res') ? true : !trAberto; trMsg = ''; if(trAberto) trCarregar(); else trDesenhar(null);
-      if(a.closest('#res') && tr) tr.scrollIntoView({ block:'nearest' }); return; }
-    var b = ev.target.closest && ev.target.closest('[data-troca-pdf]');
-    if(!b || !tr || !tr.contains(b)) return;
-    var arq = b.getAttribute('data-troca-pdf');
-    var sel = tr.querySelector('select[data-troca-para="' + arq + '"]');
-    b.disabled = true;
-    try{
-      var r = await fetch('/api/saidas/mover-pdf', { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({ arquivo:arq, para:sel ? sel.value : null }) });
-      var j = {}; try{ j = await r.json(); }catch(e){}
-      if(!r.ok || j.erro) trMsg = '<span style="color:#c62828">' + esc(j.erro || 'Não deu para trocar a coleta.') + '</span>';
-      else { trMsg = '✓ ' + j.movidas + ' caixa(s) foram para a ' + esc(j.para) + (j.impressas_ficaram ? ' · ' + j.impressas_ficaram + ' já impressa(s) ficaram onde estavam' : '') + '.'; avisarFaixa(); }
-    }catch(e){ trMsg = '<span style="color:#c62828">Sem conexão: confira a lista antes de tentar de novo (a troca pode ter sido gravada).</span>'; }
-    trCarregar();
-  });
+  function desenhar(){
+    if(!el || !P) return;
+    var h = topo() + '<div data-resultado>' + resultado + '</div>' + pendentesHtml() + '<div class="grade" style="margin-top:8px">';
+    (P.coletas || []).forEach(function(c){ h += caixaColeta(c); });
+    if(P.agencia) h += caixaAgencia(P.agencia);
+    if(P.sem_saida_aceita) h += caixaSemSaida();
+    h += caixaNova() + caixaSemMarca(P.sem_marca) + caixaDiaSeguinte(P.dia_seguinte) + '</div>';
 
-  window.saidaUpload = { montar:function(e){ el = e; if(el){ el.style.display = 'none'; carregar(); } }, escolha:escolha, somar:somar, texto:texto, recarregar:carregar,
-    montarTroca:function(e){ tr = e; if(tr){ trAberto = false; trMsg = ''; trDesenhar(null); } } };
+    var foco = document.activeElement && el.contains(document.activeElement) ? chaveFoco(document.activeElement) : null;
+    el.innerHTML = '<style>' + CSS + '</style><div class="up103">' + h + '</div>';
+    if(foco){ var f = el.querySelector(foco); if(f) f.focus(); }
+  }
+  function chaveFoco(x){
+    var a = ['data-ed-ini', 'data-ed-fim', 'data-nova-ini', 'data-nova-fim'];
+    for(var i = 0; i < a.length; i++) if(x.hasAttribute(a[i])) return '[' + a[i] + (x.getAttribute(a[i]) ? '="' + x.getAttribute(a[i]) + '"' : '') + ']';
+    return null;
+  }
+  /* o redesenho guarda o que a pessoa digitou (§12) */
+  function guardarDigitado(){
+    if(!el) return;
+    el.querySelectorAll('[data-ed-ini]').forEach(function(i){ var id = i.getAttribute('data-ed-ini'); if(editando[id]) editando[id].inicio = i.value; });
+    el.querySelectorAll('[data-ed-fim]').forEach(function(i){ var id = i.getAttribute('data-ed-fim'); if(editando[id]) editando[id].fim = i.value; });
+    var ni = el.querySelector('[data-nova-ini]'), nf = el.querySelector('[data-nova-fim]');
+    if(nova && ni) nova.inicio = ni.value; if(nova && nf) nova.fim = nf.value;
+  }
+  function redesenhar(){ guardarDigitado(); desenhar(); }
+
+  async function carregar(){
+    var r;
+    try{ r = await pedir('/api/saidas/painel-upload'); }catch(e){ if(P){ resultado = '<div class="aviso err">Sem conexão: as caixas podem estar desatualizadas.</div>'; redesenhar(); } return; }
+    if(!r.ok){ if(!P && el) el.innerHTML = ''; return; }
+    var primeira = !P;
+    P = r.j;
+    if(!P.precisa_conferir) mudouAberto = false;
+    if(primeira && op.aoMostrar) op.aoMostrar();
+    redesenhar();
+  }
+  /* atualiza sozinha a cada 30 s, mas não com alguém editando, subindo ou com
+     uma pergunta aberta (§12) */
+  function quieto(){ return !ocupado && !Object.keys(editando).length && !nova && !pendentes.length && !document.hidden; }
+
+  /* ── subir ─────────────────────────────────────────────────────────── */
+  function b64(f){ return new Promise(function(ok, falha){ var fr = new FileReader(); fr.onload = function(){ ok(fr.result); }; fr.onerror = falha; fr.readAsDataURL(f); }); }
+  function corpoDe(alvo){
+    if(alvo === 'ds') return { dia_seguinte:true };
+    if(alvo === 'sem') return { sem_saida:true };
+    if(alvo === 'ag') return { saida: P.agencia && P.agencia.id };
+    return { saida: +alvo };
+  }
+  function nomeAlvo(alvo){
+    if(alvo === 'ds') return 'Vendas do dia seguinte';
+    if(alvo === 'sem') return 'sem saída';
+    if(alvo === 'ag') return 'Agência';
+    var c = (P.coletas || []).filter(function(x){ return String(x.id) === String(alvo); })[0];
+    return c ? 'Coleta ' + c.ordem + ' (' + c.inicio + '–' + c.fim + ')' : 'a coleta';
+  }
+  function motivoUpload(r){
+    if(r.status === 401) return 'a sessão caiu: entre de novo.';
+    if(r.status === 403) return 'você não tem a permissão de subir PDF.';
+    if(r.status === 413) return 'o arquivo é grande demais para subir de uma vez.';
+    var e = (r.j && r.j.erro) || '';
+    if(/invalid pdf|pdf structure|^sem pdf$/i.test(e)) return 'não deu para ler este arquivo como PDF do Mercado Livre.';
+    /* sem resposta que se leia (o servidor ou o caminho até ele falhou): o PDF
+       pode ter sido gravado (③ REVISÃO) */
+    if(!e) return 'o servidor não respondeu direito (' + r.status + '). Confira as caixas antes de subir de novo: ele pode ter sido gravado.';
+    return e;
+  }
+  async function subir(arquivos, alvo){
+    var files = [].slice.call(arquivos || []).filter(function(f){ return /pdf/i.test(f.type) || /\.pdf$/i.test(f.name); });
+    if(!files.length || ocupado) return;
+    ocupado = true;
+    var nov = 0, rep = 0, rel = 0, bloq = 0, okn = 0, qtd = 0, contas = [], marcadas = 0, outroDia = 0, outraMod = 0, falhas = [];
+    try{
+      for(var i = 0; i < files.length; i++){
+        resultado = '<div class="aviso">Lendo ' + (i + 1) + ' de ' + files.length + ' (' + esc(files[i].name) + ') para ' + esc(nomeAlvo(alvo)) + '…</div>'; redesenhar();
+        var dado = await b64(files[i]);
+        var r;
+        try{ r = await pedir('/api/lote/upload', Object.assign({ pdf:dado }, corpoDe(alvo))); }
+        catch(e){ falhas.push(files[i].name + ': sem conexão (confira a caixa antes de subir de novo: ele pode ter sido gravado)'); continue; }
+        if(!r.ok){
+          if(r.j.motivo === 'saida' || r.j.motivo === 'saida_obrigatoria' || r.j.motivo === 'dia_seguinte_com_hoje'){
+            falhas.push(files[i].name + ': ' + motivoUpload(r)); break; }
+          falhas.push(files[i].name + ': ' + motivoUpload(r)); continue;
+        }
+        var j = r.j; okn++;
+        nov += j.novos || 0; rep += j.repetidas || 0; rel += j.religadas || 0; bloq += j.bloqueados || 0; qtd += j.quantidade_duvida || 0;
+        if(j.conta_pdf && !j.conta_pdf.fecha) contas.push(Object.assign({ nome:files[i].name }, j.conta_pdf));
+        if(j.saida && !j.saida.sem_saida){ marcadas += j.saida.marcadas || 0; outroDia += j.saida.outro_dia || 0; outraMod += j.saida.outra_modalidade || 0; }
+        if(j.repetidas_fora && j.repetidas_fora.caixas) pendentes.push({ nome:files[i].name, dado:dado, alvo:alvo, info:j.repetidas_fora });
+      }
+      var h = !okn ? '' : '<div class="aviso ok"><b>' + n(okn, 'PDF', 'PDFs') + '</b> em ' + esc(nomeAlvo(alvo)) + ': ' + n(nov, 'venda nova', 'vendas novas') + ', ' + n(rep, 'repetida', 'repetidas');
+      if(rel) h += ', ' + rel + ' antiga(s) voltaram a ter PDF';
+      if(bloq) h += ', <b style="color:#ffb4ae">' + bloq + ' BLOQUEADAS</b> (SKU fora do cadastro)';
+      if(okn) h += '.';
+      if(okn && marcadas) h += '<div>🚚 ' + n(marcadas, 'venda marcada', 'vendas marcadas') + ' para ' + esc(nomeAlvo(alvo)) + (outroDia ? ' · ' + outroDia + ' de outro dia (vão em outra saída)' : '') + '.</div>';
+      if(okn) h += '</div>';
+      if(outraMod) h += '<div class="aviso warn">⚠ ' + outraMod + ' etiqueta(s) de outra modalidade (agência num PDF de coleta, ou o contrário) ficaram sem a saída. Confira o PDF.</div>';
+      if(falhas.length) h += '<div class="aviso err">' + falhas.map(esc).join('<br>') + '</div>';
+      if(op.aviso) h += op.aviso(qtd, contas);
+      resultado = h;
+    } finally { ocupado = false; }
+    avisarFaixa();
+    await carregar();
+    if(op.depois) try{ op.depois(); }catch(e){}
+  }
+  async function moverRepetidas(i){
+    var p = pendentes[i]; if(!p || ocupado) return;
+    ocupado = true; resultado = '<div class="aviso">Movendo as vendas de ' + esc(p.nome) + '…</div>'; redesenhar();
+    try{
+      var r = await pedir('/api/lote/upload', Object.assign({ pdf:p.dado, mover_repetidas:true }, corpoDe(p.alvo)));
+      var m = r.j && r.j.repetidas_movidas;
+      if(!r.ok) resultado = '<div class="aviso err">' + esc(r.j.erro || 'Não deu para mover.') + '</div>';
+      else if(!m || m.erro) resultado = '<div class="aviso err">' + esc((m && m.erro) || 'Não deu para mover as vendas.') + '</div>';
+      else resultado = '<div class="aviso ok">✓ ' + n(m.movidas, 'venda foi', 'vendas foram') + ' para a ' + esc(m.para)
+        + (m.impressas ? ' (' + n(m.impressas, 'já impressa', 'já impressas') + ': a caixa não muda, só a coleta)' : '')
+        + (m.ficaram ? ' · ' + n(m.ficaram, 'já tinha saído e ficou', 'já tinham saído e ficaram') : '') + (m.presas ? ' · ' + n(m.presas, 'conferida para a coleta que já passou ficou no carrinho dela', 'conferidas para a coleta que já passou ficaram no carrinho delas') : '') + '.</div>';
+      pendentes.splice(i, 1);
+    }catch(e){ resultado = '<div class="aviso err">Sem conexão: confira as caixas antes de tentar de novo (pode ter sido gravado).</div>'; }
+    finally{ ocupado = false; }
+    avisarFaixa(); await carregar();
+  }
+  async function moverPdf(arq, para, sel){
+    if(ocupado) return;
+    ocupado = true; if(sel) sel.disabled = true;
+    try{
+      var r = await pedir('/api/saidas/mover-pdf', { arquivo:arq, para:+para });
+      if(!r.ok) resultado = '<div class="aviso err">' + esc(r.j.erro || 'Não deu para trocar a coleta.') + '</div>';
+      else resultado = '<div class="aviso ok">✓ ' + n(r.j.movidas, 'venda foi', 'vendas foram') + ' para a ' + esc(r.j.para)
+        + (r.j.ficaram ? ' · ' + n(r.j.ficaram, 'já tinha saído e ficou onde estava', 'já tinham saído e ficaram onde estavam') : '') + (r.j.presas ? ' · ' + n(r.j.presas, 'conferida para a coleta que já passou ficou no carrinho dela', 'conferidas para a coleta que já passou ficaram no carrinho delas') : '') + '.</div>';
+    }catch(e){ resultado = '<div class="aviso err">Sem conexão: confira as caixas antes de tentar de novo (pode ter sido gravado).</div>'; }
+    finally{ ocupado = false; }
+    avisarFaixa(); await carregar();
+  }
+
+  /* ── o horário (quem corrige) e a coleta nova ─────────────────────────── */
+  async function gravarColetas(coletas){
+    return pedir('/api/saidas/dia', { data:P.data, origem:'upload', coletas:coletas });
+  }
+  async function salvarEdicao(id, tirar){
+    guardarDigitado();
+    var e = editando[id]; if(!e && !tirar) return;
+    var cs = (P.coletas || []).filter(function(c){ return !(tirar && String(c.id) === String(id)); }).map(function(c){
+      var ed = String(c.id) === String(id) ? e : null;
+      return { id:c.id, inicio: ed ? ed.inicio : c.inicio, fim: ed ? ed.fim : c.fim };
+    });
+    if(tirar){
+      var c = (P.coletas || []).filter(function(x){ return String(x.id) === String(id); })[0];
+      if(c && c.na_fabrica && !confirm('A Coleta ' + c.ordem + ' tem ' + n(c.na_fabrica, 'venda', 'vendas') + ' na fábrica. Ao tirar, elas ficam "sem coleta marcada" até você mover. Tirar mesmo assim?')) return;
+    }
+    var r = await gravarColetas(cs);
+    if(!r.ok){ if(editando[id]) editando[id].erro = r.j.erro || 'Não deu para gravar o horário.'; else resultado = '<div class="aviso err">' + esc(r.j.erro || 'Não deu para gravar.') + '</div>'; redesenhar(); return; }
+    delete editando[id]; mudouAberto = false; avisarFaixa(); await carregar();
+  }
+  async function salvarNova(){
+    guardarDigitado();
+    if(!nova) return;
+    var r;
+    if(P.pode_editar){
+      var cs = (P.coletas || []).map(function(c){ return { id:c.id, inicio:c.inicio, fim:c.fim }; });
+      cs.push({ inicio:nova.inicio, fim:nova.fim });
+      r = await gravarColetas(cs);
+    } else r = await pedir('/api/saidas/coleta-nova', { inicio:nova.inicio, fim:nova.fim });
+    if(!r.ok){ nova.erro = String(r.j.erro || 'Não deu para lançar a coleta nova.').replace(/^Coleta \d+:/, 'Coleta nova:'); redesenhar(); return; }
+    nova = null; mudouAberto = false; avisarFaixa(); await carregar();
+  }
+  async function conferir(resp){
+    var temOnde = (P.coletas || []).some(function(c){ return c.estado !== 'passou'; }) || (P.coletas || []).length < (P.max_coletas || 3);
+    if(resp === 'mudou' && P.pode_editar && temOnde){ mudouAberto = true; (P.coletas || []).forEach(function(c){ if(c.estado !== 'passou') editando[c.id] = editando[c.id] || { inicio:c.inicio, fim:c.fim }; }); redesenhar(); return; }
+    var r = await pedir('/api/saidas/conferir', { resposta:resp });
+    if(!r.ok){ P._erroConf = r.j.erro || 'Não deu para gravar a resposta.'; redesenhar(); return; }
+    avisarFaixa(); await carregar();
+  }
+
+  /* ── os cliques ────────────────────────────────────────────────────── */
+  /* O SELETOR DE ARQUIVO MORA FORA DO QUE SE REDESENHA (③ REVISÃO): com ele
+     dentro, o redesenho de 30 s trocava o campo enquanto o seletor do sistema
+     estava aberto, e o PDF escolhido não subia, calado. */
+  var alvoArquivo = null, arquivo = null;
+  function abrirArquivo(alvo){
+    if(!arquivo){
+      arquivo = document.createElement('input');
+      arquivo.type = 'file'; arquivo.accept = 'application/pdf'; arquivo.multiple = true; arquivo.style.display = 'none';
+      arquivo.setAttribute('data-arquivo', '1');
+      arquivo.addEventListener('change', function(){ var a = alvoArquivo; alvoArquivo = null; if(a) subir(arquivo.files, a); });
+      document.body.appendChild(arquivo);
+    }
+    alvoArquivo = alvo; arquivo.value = ''; arquivo.click();
+  }
+  function ligar(){
+    el.addEventListener('click', function(ev){
+      var t = ev.target.closest && ev.target.closest('[data-zona],[data-conf],[data-conf-voltar],[data-ed-abrir],[data-ed-cancelar],[data-ed-salvar],[data-ed-tirar],[data-nova-abrir],[data-nova-cancelar],[data-nova-salvar],[data-rep-mover],[data-rep-deixar]');
+      if(!t || ocupado) return;
+      if(t.hasAttribute('data-zona')) return abrirArquivo(t.getAttribute('data-zona'));
+      if(t.hasAttribute('data-conf')) return conferir(t.getAttribute('data-conf'));
+      if(t.hasAttribute('data-conf-voltar')){ guardarDigitado(); mudouAberto = false; editando = {}; nova = null; return desenhar(); }
+      if(t.hasAttribute('data-ed-abrir')){ var c = (P.coletas || []).filter(function(x){ return String(x.id) === t.getAttribute('data-ed-abrir'); })[0];
+        if(c){ guardarDigitado(); editando[c.id] = { inicio:c.inicio, fim:c.fim }; desenhar(); var f = el.querySelector('[data-ed-ini="' + c.id + '"]'); if(f) f.focus(); } return; }
+      if(t.hasAttribute('data-ed-cancelar')){ guardarDigitado(); delete editando[t.getAttribute('data-ed-cancelar')]; if(!Object.keys(editando).length) mudouAberto = false; return desenhar(); }
+      if(t.hasAttribute('data-ed-salvar')) return salvarEdicao(t.getAttribute('data-ed-salvar'), false);
+      if(t.hasAttribute('data-ed-tirar')) return salvarEdicao(t.getAttribute('data-ed-tirar'), true);
+      if(t.hasAttribute('data-nova-abrir')){ guardarDigitado(); nova = { inicio:'', fim:'' }; desenhar(); var ni = el.querySelector('[data-nova-ini]'); if(ni) ni.focus(); return; }
+      if(t.hasAttribute('data-nova-cancelar')){ guardarDigitado(); nova = null; return desenhar(); }
+      if(t.hasAttribute('data-nova-salvar')) return salvarNova();
+      if(t.hasAttribute('data-rep-mover')) return moverRepetidas(+t.getAttribute('data-rep-mover'));
+      if(t.hasAttribute('data-rep-deixar')){ guardarDigitado(); pendentes.splice(+t.getAttribute('data-rep-deixar'), 1);
+        resultado = '<div class="aviso ok">As vendas ficaram onde estavam.</div>'; return desenhar(); }
+    });
+    el.addEventListener('keydown', function(ev){
+      var z = ev.target.closest && ev.target.closest('[data-zona]');
+      if(z && (ev.key === 'Enter' || ev.key === ' ')){ ev.preventDefault(); abrirArquivo(z.getAttribute('data-zona')); }
+    });
+    el.addEventListener('change', function(ev){
+      var t = ev.target;
+      if(t.hasAttribute && t.hasAttribute('data-mover') && t.value) moverPdf(t.getAttribute('data-mover'), t.value, t);
+    });
+    el.addEventListener('dragover', function(ev){ var z = ev.target.closest && ev.target.closest('[data-zona]'); if(!z) return; ev.preventDefault(); z.classList.add('sobre'); });
+    el.addEventListener('dragleave', function(ev){ var z = ev.target.closest && ev.target.closest('[data-zona]'); if(z) z.classList.remove('sobre'); });
+    el.addEventListener('drop', function(ev){
+      var z = ev.target.closest && ev.target.closest('[data-zona]'); if(!z) return;
+      ev.preventDefault(); z.classList.remove('sobre');
+      if(!ocupado) subir(ev.dataTransfer && ev.dataTransfer.files, z.getAttribute('data-zona'));
+    });
+  }
+
+  window.saidaUpload = {
+    montar: function(e, opcoes){
+      el = e; op = opcoes || {}; if(!el) return;
+      ligar(); carregar();
+      if(timer) clearInterval(timer);
+      timer = setInterval(function(){ if(quieto()) carregar(); }, 30000);
+    },
+    recarregar: carregar
+  };
 })();

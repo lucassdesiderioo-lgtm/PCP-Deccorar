@@ -116,16 +116,15 @@ a.corLink{color:#58a6ff;text-decoration:none} a.corLink:hover{text-decoration:un
   <!-- PRODUÇÃO -->
   <div id="v-prod">
 <div id="boxUp" style="display:none;margin-bottom:16px">
-  <div id="upTit" style="cursor:pointer;background:#161b22;border:1px solid #262d37;border-radius:12px;padding:12px 16px;font-weight:700;font-size:14px">Subir PDFs do Mercado Livre</div>
-  <div id="upCorpo" style="display:none;background:#161b22;border:1px solid #262d37;border-top:0;border-radius:0 0 12px 12px;padding:16px">
-    <div id="saidaQuadro" style="display:none;margin-bottom:12px;padding:10px 12px;border:1px solid #262d37;border-radius:10px"></div>
-    <div id="drop" style="border:2px dashed #3a4351;border-radius:12px;padding:26px;text-align:center;cursor:pointer;color:#8b97a5">Clique ou solte os PDFs aqui
-      <input type="file" id="file" accept="application/pdf" multiple style="display:none"></div>
-    <div id="res" style="margin-top:12px;font-size:14px"></div>
-    <div id="trocaPdf" style="margin-top:12px;font-size:14px"></div>
-    <div id="cruz" style="margin-top:12px"></div>
+  <div id="upTit" style="background:#161b22;border:1px solid #262d37;border-radius:12px 12px 0 0;padding:12px 16px;font-weight:700;font-size:14px">Subir PDFs do Mercado Livre: solte cada PDF na caixa da coleta dele</div>
+  <div id="upCorpo" style="background:#161b22;border:1px solid #262d37;border-top:0;border-radius:0 0 12px 12px;padding:16px">
+    <!-- as caixas das coletas de hoje (saida_upload.js, 15/12/2026) -->
+    <div id="saidaQuadro"></div>
   </div>
 </div>
+<!-- o cruzamento (@admin) fica FORA do bloco do upload: quem abre a 103 sem
+     subir PDF (producao.lancar) ainda o vê (③ REVISÃO, 15/12/2026) -->
+<div id="cruz" style="margin-bottom:16px"></div>
 
     <!-- A lista de lançar produção à mão SAIU em 05/11/2026 (spec
          PRODUCAO-SO-DO-PDF, "não usamos mais"): a ordem do dia nasce da
@@ -3053,18 +3052,13 @@ window.scrollTo(0,0);
 });
 if(naTela('blq')){ setInterval(carregarBloq,30000); carregarBloq(); }
 
-fetch('/api/auth/eu').then(function(r){return r.json();}).then(function(u){
-  if(!u.logado) return;
-  var pode = u.areas.indexOf('expedicao')>=0 || u.areas.indexOf('admin')>=0;
-  if(pode){ document.getElementById('boxUp').style.display='block'; saidaUpload.montar(document.getElementById('saidaQuadro')); saidaUpload.montarTroca(document.getElementById('trocaPdf')); }
+/* AS CAIXAS DAS COLETAS (15/12/2026): o quadro aparece para quem o servidor
+   deixa ver (pdf.subir ou coleta.horario), e não mais pela área. */
+if(naTela('prod') && document.getElementById('saidaQuadro')) saidaUpload.montar(document.getElementById('saidaQuadro'), {
+  aoMostrar:function(){ document.getElementById('boxUp').style.display='block'; },
+  aviso:function(q,c){ return avisoQuantidade(q,c); },
+  depois:function(){ verCruz(); }
 });
-document.getElementById('upTit').onclick=function(){
-  var c=document.getElementById('upCorpo');
-  c.style.display = c.style.display==='none' ? 'block' : 'none';
-};
-document.getElementById('drop').onclick=function(){ document.getElementById('file').click(); };
-document.getElementById('file').onchange=function(e){ upMany(e.target.files); e.target.value=''; };
-function b64(f){ return new Promise(function(r){ var fr=new FileReader(); fr.onload=function(){r(fr.result);}; fr.readAsDataURL(f); }); }
 function avisoQuantidade(qtd,contas){
   /* A conferencia da quantidade (spec CONFERENCIA-DA-QUANTIDADE): caixa retida
      porque as leituras da folha discordam, e PDF cuja conta de persianas nao
@@ -3088,29 +3082,6 @@ function avisoQuantidade(qtd,contas){
       +'. Alguma caixa pode estar com peça a menos (ou a mais) — confira antes de imprimir.');
   });
   return h;
-}
-async function upMany(fl){
-  var files=[].slice.call(fl).filter(function(f){ return /pdf/i.test(f.type)||/\.pdf$/i.test(f.name); });
-  if(!files.length) return;
-  /* a saida das vendas (HORARIOS-DE-COLETA, D4) */
-  var saida=null;
-  try{ saida=await saidaUpload.escolha(); }catch(e){ document.getElementById('res').innerHTML='<b style="color:#ff6b6b">'+e.message+'</b>'; return; }
-  var nov=0,rep=0,rel=0,bloq=0,ok=0,totQtd=0,contas=[];
-  for(var i=0;i<files.length;i++){
-    document.getElementById('res').innerHTML='Lendo '+(i+1)+' de '+files.length+'...';
-    try{
-      /* a saída é obrigatória (COLETA-EM-SEQUENCIA): {saida} · {dia_seguinte} · {sem_saida} */
-      var j=await (await fetch('/api/lote/upload',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(Object.assign({pdf:await b64(files[i])}, saida||{}))})).json();
-      if(j.erro){ if(j.motivo==='saida'||j.motivo==='saida_obrigatoria'||j.motivo==='dia_seguinte_com_hoje'){ document.getElementById('res').innerHTML='<b style="color:#ff6b6b">'+j.erro+'</b>'; return; } continue; }
-      saidaUpload.somar(j);
-      nov+=j.novos; rep+=j.repetidas; rel+=(j.religadas||0); bloq+=(j.bloqueados||0); totQtd+=j.quantidade_duvida||0; if(j.conta_pdf&&!j.conta_pdf.fecha) contas.push(Object.assign({nome:files[i].name},j.conta_pdf)); ok++;
-    }catch(e){}
-  }
-  var msg='<b>'+ok+' PDF(s)</b> - '+nov+' vendas novas, '+rep+' repetidas';
-  if(rel>0) msg+=', '+rel+' antiga(s) voltaram a ter PDF (já dá pra reimprimir)';
-  if(bloq>0) msg+=', <b style="color:#ff6b6b">'+bloq+' BLOQUEADAS</b> (SKU fora do cadastro)';
-  document.getElementById('res').innerHTML=msg+avisoQuantidade(totQtd,contas)+saidaUpload.texto();
-  verCruz();
 }
 async function verCruz(){
   var l=[]; try{ l=await (await fetch('/api/cruzamento')).json(); }catch(e){}

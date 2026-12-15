@@ -10,8 +10,8 @@
  *   POST /api/saidas/semana/confirmar  "Confirmar semana" (fase 3)            coleta.horario
  *   POST /api/saidas/preparacao    o tempo de preparação (COLETA-EM-SEQUENCIA)  coleta.horario
  *   POST /api/saidas/coleta-nova   a coleta nova que o upload acrescenta (D5)   pdf.subir ou coleta.horario
- *   GET  /api/saidas/pdfs-hoje     os PDFs de hoje que a pessoa pode trocar de coleta   pdf.subir ou coleta.horario
- *   POST /api/saidas/mover-pdf     trocar a coleta de um PDF de hoje (só as não impressas)   idem
+ *   GET  /api/saidas/painel-upload as caixas da 103: uma por saída de hoje, com os PDFs   pdf.subir ou coleta.horario
+ *   POST /api/saidas/mover-pdf     trocar a coleta de um PDF de hoje (as caixas ainda na fábrica)   idem
  *
  * Toda leitura chama o `garantirSemana`: a semana nasce copiada como rascunho
  * no primeiro pedido de segunda a sábado (R-HCO-12), sem cron.
@@ -61,8 +61,12 @@ module.exports = function(app, db){
       dia: Object.assign(D.dia(db, R.hoje()), { pode_editar: podeEditar(req) }) }; }));
   /* TROCAR A COLETA DE UM PDF (15/12/2026): quem subiu o PDF troca o dele;
      quem corrige horário (coleta.horario) troca qualquer um. */
-  app.get('/api/saidas/pdfs-hoje', (req, res) => responder(res, () =>
-    Object.assign(D.pdfsDeHoje(db, QUEM.pessoa(req), podeEditar(req)), { pode_editar: podeEditar(req) })));
+  app.get('/api/saidas/painel-upload', (req, res) => responder(res, () => { sem();
+    let sobe = false;
+    try{ const ac = app.locals.acesso; sobe = !!(ac && ac.podePermissao && ac.podePermissao(req.usuario, 'pdf.subir')); }catch(e){}
+    /* `pode_subir`: quem só corrige horário (coleta.horario) abre a 103 e não
+       sobe PDF — a tela não lhe desenha a área de soltar (③ REVISÃO) */
+    return Object.assign(D.painelUpload(db, QUEM.pessoa(req), podeEditar(req)), { pode_subir: sobe }); }));
   app.post('/api/saidas/mover-pdf', (req, res) => responder(res, () => {
     const b = req.body || {};
     return D.moverPdf(db, b.arquivo, b.para, Object.assign({ origem:'upload' }, QUEM.pessoa(req)), podeEditar(req));
