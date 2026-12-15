@@ -170,6 +170,15 @@ function editar(id,dados,usuario){
   exigir(r,'revenda_inexistente','Revenda nao encontrada.');
   recusarLimitePeloEditar(dados);
   const campos=camposComuns(dados,r.tabela_id);
+  /* ③ REVISAO: reativar a revenda numa tabela desativada desfaria a regra
+     do desativar (T5: tabela desativada nao tem revenda ativa). Reativa
+     trocando a tabela no mesmo envio, ou depois de reativar a tabela. */
+  if(campos.ativo===1&&!r.ativo){
+    const tabId=campos.tabela_id!==undefined?campos.tabela_id:r.tabela_id;
+    const t=tabId!=null?d.tabela(tabId):null;
+    exigir(!t||t.ativo,'tabela_inativa',
+      'A tabela '+(t&&t.nome)+' desta revenda esta desativada. Escolha uma tabela ativa junto, ou reative a tabela antes.');
+  }
   if(campos.nome_fantasia&&campos.nome_fantasia.toLowerCase()!==r.nome_fantasia.toLowerCase()){
     exigir(!d.porNome(campos.nome_fantasia),'nome_repetido',
       'Ja existe uma revenda chamada "'+campos.nome_fantasia+'".');

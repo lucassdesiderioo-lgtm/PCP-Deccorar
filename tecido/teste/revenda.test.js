@@ -26,7 +26,6 @@ const limpar=db=>{
   db.prepare('DELETE FROM sm_revenda_contato').run();
   db.prepare('DELETE FROM sm_revenda').run();
   db.prepare("DELETE FROM sm_preco_historico WHERE alvo IN ('tabela','revenda')").run();
-  db.prepare("DELETE FROM sm_preco_historico WHERE alvo='tabela'").run();
   /* As tabelas criadas pelos casos abaixo saem; A, B e C voltam ao que eram.
      Uma tabela citada por pedido de outro caso fica, desativada (nunca se
      apaga em producao, e aqui so se apaga a solta). */
@@ -275,6 +274,7 @@ module.exports=[
   igual(revenda.editarTabela(t.id,{nome:'PARCEIRO'},{nome:'Lucas'}).nome,'PARCEIRO','trocar so a maiuscula da propria pode');
   const a=revenda.tabelas().find(x=>x.nome==='A');
   igual(revenda.editarTabela(a.id,{nome:'Varejo'},{nome:'Lucas'}).nome,'Varejo','A, B e C tambem se renomeiam (P5)');
+  revenda.editarTabela(a.id,{nome:'A'},{nome:'Lucas'});  // volta: os casos seguintes procuram a A
   igual(revenda.historicoTabela(t.id).length,3,'criar + duas trocas de desconto; o nome nao entra no historico de preco');
 }},
 
@@ -305,6 +305,21 @@ module.exports=[
   recusa(()=>nova({nome_fantasia:'Terceira',razao_social:'T LTDA',tabela_id:t.id}),'tabela_inativa','a nova tambem nao');
   revenda.editar(fica.id,{tabela_id:t.id,observacao:'oi'},{nome:'Lucas'});
   igual(revenda.porId(fica.id).observacao,'oi','quem ja esta nela salva sem trocar');
+}},
+
+{nome:'③ reativar a revenda numa tabela desativada e recusado, a menos que troque a tabela junto',
+ executar({igual,recusa,db}){
+  limpar(db);
+  const t=revenda.criarTabela({nome:'D',desconto_centesimos:1000},{nome:'Lucas'});
+  const r=nova({tabela_id:t.id});
+  revenda.editar(r.id,{ativo:false},{nome:'Lucas'});
+  revenda.ativarTabela(t.id,false,{nome:'Lucas'});
+  recusa(()=>revenda.editar(r.id,{ativo:true},{nome:'Lucas'}),'tabela_inativa',
+    'revenda ativa numa tabela desativada desfaria a regra do desativar');
+  igual(revenda.porId(r.id).ativo,0,'nada gravou');
+  const b=revenda.tabelas().find(x=>x.nome==='B');
+  revenda.editar(r.id,{ativo:true,tabela_id:b.id},{nome:'Lucas'});
+  igual(revenda.porId(r.id).ativo+'|'+revenda.porId(r.id).tabela_nome,'1|B','trocando a tabela junto, reativa');
 }},
 
 // ── Enderecos e contatos ─────────────────────────────────────────────────

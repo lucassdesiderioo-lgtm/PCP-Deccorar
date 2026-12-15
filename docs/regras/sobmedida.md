@@ -249,7 +249,7 @@
 - **Regra:** quem tem `catalogo.editar` cria tabela (nome obrigatório, único sem diferença de maiúscula, até 30 letras, sem "Tabela" na frente; desconto opcional — sem ele nasce **vazia**, R-SMR-02), renomeia (A, B e C também), muda o desconto e desativa/reativa. **Campo ausente não é campo vazio**; vazio de propósito no desconto volta a "falta lançar". **Desativar com revenda ATIVA na tabela é recusado**, nomeando as revendas. A tabela desativada não se escolhe na ficha da revenda, mas a revenda que já está nela salva o resto. A criação e o desconto vão para o histórico de preço; o nome e o estado, para a auditoria do sob medida.
 - **Por quê:** decisão do dono (15/12/2026, spec `SOBMEDIDA-TABELAS-DE-DESCONTO`): *"precisa ser possível escrever novas tabelas de desconto"*. Apagar deixaria revenda e histórico apontando para o nada; desativar a tabela de uma revenda ativa faria o preço dela virar "falta lançar" de repente.
 - **Exceções:** nenhuma. O pedido já enviado não muda (R-SMP-01).
-- **Teste que trava:** `tecido/teste/revenda.test.js` (sem a recusa do desativar reprova 1; o ausente apagando o desconto reprova 1).
+- **Teste que trava:** `tecido/teste/revenda.test.js` (sem a recusa do desativar reprova 1; o ausente apagando o desconto reprova 1; reativar a revenda numa tabela desativada reprova 1) · `tecido/teste/pedido.test.js` (renomear não muda o pedido enviado).
 - **Status:** construído em 15/12/2026, falta subir.
 
 ---
