@@ -32,3 +32,4 @@ parametros:
 - 15/12/2026 — A escolha do PDF anterior do dia deixou de vir marcada: cada PDF vai na caixa da coleta em que é solto.
 - 15/12/2026 — Cada caixa diz o que o Mercado Livre manda: "N vendas nesta coleta" e quantas estão marcadas ali; cada PDF diz quantas vendas tinha, quantas eram novas e onde estão as outras agora, e o PDF subido de novo aparece com "enviado de novo". Subir de novo o PDF da coleta traz também as vendas sem coleta de outros dias (as de "Vendas do dia seguinte" de ontem), que aparecem em "Sem coleta, de dias anteriores".
 - 15/12/2026 — no ar: a conta do PDF em cada caixa e o PDF subido de novo trazendo as vendas sem coleta de outros dias passaram a valer na fábrica.
+- 15/12/2026 — conferido na fábrica: o PDF da segunda coleta subido de novo na caixa dela trouxe as vendas sem coleta do dia anterior, e a conta da caixa fechou com o Mercado Livre.

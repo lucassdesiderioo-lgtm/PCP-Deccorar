@@ -25,7 +25,8 @@
 > vendas nesta coleta · M marcadas aqui" e cada PDF a conta do arquivo; o PDF
 > subido de novo traz a venda sem coleta de qualquer dia (antes, só a de hoje),
 > e a 103 mostra as de dias anteriores numa linha própria. No ar desde
-> 15/12/2026 (PR #394, o dono fez o deploy).
+> 15/12/2026 (PR #394, o dono fez o deploy), e provado com dado real no mesmo
+> dia: o PDF da Coleta 2 subido de novo trouxe as vendas sem coleta de 14/12.
 >
 > **O que mudou na construção** (vale o que está aqui):
 > - **a adiantada impressa hoje e não bipada não trava a próxima adiantada**:

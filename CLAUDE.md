@@ -3075,10 +3075,11 @@ foi desenhada num protótipo antes da regra. O que parece bug e não é:
   ✅ **A 103 em caixas e a troca ampliada estão no ar desde 15/12/2026** (PR
   #393): o dono fez o deploy e subiu PDFs nas caixas. ✅ **A conta do PDF e o
   PDF como prova estão no ar desde 15/12/2026** (PR #394): o dono fez o backup,
-  o deploy e o teste de segurança (telas 302, API 401, `/login` 200). ⚠️ Ainda
-  não provado com dado real: o PDF da Coleta 2 de 15/12 subido de novo na caixa
-  dela trazendo as 23 vendas de 14/12 sem coleta. Ainda não provado com dado real: o primeiro "mover para…" e a conta
-  de um PDF fechando com o que o ML mostra.
+  o deploy e o teste de segurança (telas 302, API 401, `/login` 200). ✅ **Provado com dado real
+  em 15/12/2026:** o dono subiu de novo o PDF da Coleta 2 na caixa dela, tocou
+  "Mover", e a caixa trouxe as vendas de 14/12 sem coleta, com a conta do PDF
+  fechando com o que o ML mostra — *"deu bom"*. ⚠️ Ainda não provado com dado
+  real: o primeiro "mover para…" pela linha do PDF.
 
 **Rode `node teste_coleta_sequencia.js` (171) ao mexer no `coleta_horario.js`
 (preparação, coleta nova, blocos, as caixas da 103, a troca), no `trava_dominio.js`, na `/api/embalar`, no
