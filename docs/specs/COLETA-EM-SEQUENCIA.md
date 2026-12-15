@@ -24,8 +24,8 @@
 > dono; REGRA, linha em `docs/DECISOES.md`): cada caixa diz "Mercado Livre: N
 > vendas nesta coleta · M marcadas aqui" e cada PDF a conta do arquivo; o PDF
 > subido de novo traz a venda sem coleta de qualquer dia (antes, só a de hoje),
-> e a 103 mostra as de dias anteriores numa linha própria. Construído, falta
-> subir.
+> e a 103 mostra as de dias anteriores numa linha própria. No ar desde
+> 15/12/2026 (PR #394, o dono fez o deploy).
 >
 > **O que mudou na construção** (vale o que está aqui):
 > - **a adiantada impressa hoje e não bipada não trava a próxima adiantada**:

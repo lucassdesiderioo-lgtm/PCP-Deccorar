@@ -3073,10 +3073,11 @@ foi desenhada num protótipo antes da regra. O que parece bug e não é:
     (só lê; sem arquivo, o mais novo de `lotes/`) diz, venda a venda, onde está,
     por qual PDF entrou e se trocaria de coleta.
   ✅ **A 103 em caixas e a troca ampliada estão no ar desde 15/12/2026** (PR
-  #393): o dono fez o deploy e subiu PDFs nas caixas. ⚠️ **A conta do PDF e o
-  PDF como prova: construídos, falta subir.** Depois do deploy, o PDF da Coleta
-  2 de 15/12 subido de novo na caixa dela traz as 23 vendas de 14/12 sem
-  coleta. Ainda não provado com dado real: o primeiro "mover para…" e a conta
+  #393): o dono fez o deploy e subiu PDFs nas caixas. ✅ **A conta do PDF e o
+  PDF como prova estão no ar desde 15/12/2026** (PR #394): o dono fez o backup,
+  o deploy e o teste de segurança (telas 302, API 401, `/login` 200). ⚠️ Ainda
+  não provado com dado real: o PDF da Coleta 2 de 15/12 subido de novo na caixa
+  dela trazendo as 23 vendas de 14/12 sem coleta. Ainda não provado com dado real: o primeiro "mover para…" e a conta
   de um PDF fechando com o que o ML mostra.
 
 **Rode `node teste_coleta_sequencia.js` (171) ao mexer no `coleta_horario.js`
