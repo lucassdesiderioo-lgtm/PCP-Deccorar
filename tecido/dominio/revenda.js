@@ -108,7 +108,7 @@ function camposComuns(dados,tabelaAtual){
          esta nela salva o resto da ficha sem trocar (spec
          SOBMEDIDA-TABELAS-DE-DESCONTO, §3). */
       exigir(t.ativo||Number(dados.tabela_id)===Number(tabelaAtual),'tabela_inativa',
-        'A tabela '+t.nome+' esta desativada. Escolha uma tabela ativa, ou reative-a no card Tabelas de desconto.');
+        'A tabela '+t.nome+' está desativada. Escolha uma tabela ativa, ou reative-a no card Tabelas de desconto.');
       fora.tabela_id=Number(dados.tabela_id);
     }
   }
@@ -177,7 +177,7 @@ function editar(id,dados,usuario){
     const tabId=campos.tabela_id!==undefined?campos.tabela_id:r.tabela_id;
     const t=tabId!=null?d.tabela(tabId):null;
     exigir(!t||t.ativo,'tabela_inativa',
-      'A tabela '+(t&&t.nome)+' desta revenda esta desativada. Escolha uma tabela ativa junto, ou reative a tabela antes.');
+      'A tabela '+(t&&t.nome)+' desta revenda está desativada. Escolha uma tabela ativa junto, ou reative a tabela antes.');
   }
   if(campos.nome_fantasia&&campos.nome_fantasia.toLowerCase()!==r.nome_fantasia.toLowerCase()){
     exigir(!d.porNome(campos.nome_fantasia),'nome_repetido',
@@ -302,11 +302,11 @@ function definirDescontoTabela(id,valor,usuario){
 const NOME_MAX=30;
 function nomeTabela(valor){
   const n=valor==null?'':String(valor).replace(/\s+/g,' ').trim();
-  exigir(n,'nome_obrigatorio','De um nome para a tabela (por exemplo "D" ou "Atacado").');
+  exigir(n,'nome_obrigatorio','Dê um nome para a tabela (por exemplo "D" ou "Atacado").');
   exigir(n.length<=NOME_MAX,'nome_longo',
-    'O nome da tabela vai ate '+NOME_MAX+' letras, e veio com '+n.length+'.');
+    'O nome da tabela vai até '+NOME_MAX+' letras, e veio com '+n.length+'.');
   exigir(!/^tabela\s/i.test(n),'nome_com_tabela',
-    'Escreva so o nome, sem "Tabela" na frente: a tela ja escreve "Tabela '+n.replace(/^tabela\s+/i,'')+'".');
+    'Escreva só o nome, sem "Tabela" na frente: a tela já escreve "Tabela '+n.replace(/^tabela\s+/i,'')+'".');
   return n;
 }
 const descontoOpcional=(valor,oque)=>
@@ -317,7 +317,7 @@ function criarTabela(dados,usuario){
   const nome=nomeTabela(dados.nome);
   const desc=descontoOpcional(dados.desconto_centesimos,'o desconto da tabela '+nome);
   const ja=d.tabelaPorNome(nome);
-  exigir(!ja,'nome_repetido','Ja existe a tabela '+(ja&&ja.nome)+
+  exigir(!ja,'nome_repetido','Já existe a tabela '+(ja&&ja.nome)+
     (ja&&!ja.ativo?' (desativada — reative-a em vez de criar outra)':'')+'.');
   const id=d.transacao(()=>{
     const novo=d.criarTabela(nome,desc);
@@ -340,7 +340,7 @@ function editarTabela(id,dados,usuario){
     nome=nomeTabela(dados.nome);
     if(nome.toLowerCase()!==t.nome.toLowerCase()){
       const ja=d.tabelaPorNome(nome);
-      exigir(!ja,'nome_repetido','Ja existe a tabela '+(ja&&ja.nome)+'.');
+      exigir(!ja,'nome_repetido','Já existe a tabela '+(ja&&ja.nome)+'.');
     }
   }
   if(dados.desconto_centesimos!==undefined)
@@ -363,7 +363,7 @@ function editarTabela(id,dados,usuario){
    preco delas viraria "falta lancar" de repente. */
 function ativarTabela(id,ativo,usuario){
   const t=d.tabela(id);
-  exigir(t,'tabela_inexistente','Esta tabela de preco nao existe.');
+  exigir(t,'tabela_inexistente','Esta tabela de preço não existe.');
   exigir(ativo===true||ativo===false||ativo===1||ativo===0,'ativo_invalido',
     'Diga se a tabela fica ativa (true) ou desativada (false).');
   const quer=ativo?1:0;
@@ -372,7 +372,7 @@ function ativarTabela(id,ativo,usuario){
     const presas=d.revendasAtivasDaTabela(id);
     if(presas.length){
       throw new ErroDeRegra('tabela_em_uso',
-        'A tabela '+t.nome+' e de '+presas.length+(presas.length===1?' revenda ativa':' revendas ativas')+': '+
+        'A tabela '+t.nome+' é de '+presas.length+(presas.length===1?' revenda ativa':' revendas ativas')+': '+
         presas.map(r=>r.nome_fantasia).join(', ')+'. Troque a tabela delas antes de desativar.');
     }
   }

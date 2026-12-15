@@ -478,7 +478,9 @@ function desTabelas(){
       const at=el('button',{class:'bt',type:'button'},[tb.ativo?'Desativar':'Reativar']);
       at.onclick=async()=>{
         try{ await api('/api/tabelas/'+tb.id+'/ativo',{metodo:'PUT',corpo:{ativo:!tb.ativo},silencioso:true});
-             if(abertaId==='tabela'+tb.id) abertaId=null;
+             /* A recusa de um desativar anterior não fica ao lado do sucesso deste
+                (③ REVISÃO, testador de tela). */
+             if(abertaId==='tabela'+tb.id||String(abertaId).startsWith('ativo')){ abertaId=null; erro=null; }
              banner('Tabela '+tb.nome+(tb.ativo?' desativada.':' reativada.')); await carregar(); }
         catch(e){ abertaId='ativo'+tb.id; erro=e.message; desenhar(); }
       };
