@@ -3022,8 +3022,8 @@ foi desenhada num protótipo antes da regra. O que parece bug e não é:
     --para ID` simula e `--aplicar` grava com backup. A troca fica na história
     da 206.
   ⚠️ **Construído, falta subir** (a 103 em caixas e a troca ampliada). A
-  primeira versão da troca (só as não impressas, PR #392) está mesclada, e o
-  deploy dela não foi confirmado. Ainda não provado com dado real: o primeiro
+  primeira versão da troca (só as não impressas, PR #392) está no ar desde
+  15/12/2026 (o dono fez o deploy). Ainda não provado com dado real: o primeiro
   PDF solto na caixa da coleta, o primeiro "mover para…" e o primeiro PDF
   subido de novo na caixa certa.
 

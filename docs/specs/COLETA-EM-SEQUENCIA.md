@@ -10,7 +10,7 @@
 > errada, e não havia volta): o "Marquei a coleta errada" na 103 e o
 > `trocar_coleta_pdf.js` movem as caixas ainda não impressas de um PDF de hoje
 > para outra coleta de hoje. Quem subiu troca o dele; quem corrige horário,
-> qualquer um. Mesclada (PR #392); o deploy não foi confirmado.
+> qualquer um. No ar desde 15/12/2026 (PR #392, o dono fez o deploy).
 >
 > **15/12/2026 — a 103 em caixas** (protótipo aprovado pelo dono): uma caixa
 > por coleta de hoje, soltar o PDF na caixa é a escolha da saída; o PDF na
