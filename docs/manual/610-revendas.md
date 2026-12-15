@@ -26,3 +26,4 @@ parametros:
 - 12/12/2026 — O canal também não se troca quando a revenda já teve um pedido enviado, mesmo que ele tenha sido cancelado depois.
 - 12/12/2026 — no ar: a venda do Mercado Livre ligada ao pedido do sob medida (fase 1) passou a valer na fábrica
 - 15/12/2026 — O card das tabelas virou "Tabelas de desconto": dá para criar tabela nova, mudar o nome e o desconto, e desativar ou reativar. Tabela nunca se apaga, e não se desativa enquanto uma revenda ativa a usa. A ficha da revenda só oferece as tabelas ativas.
+- 15/12/2026 — Reativar uma revenda cuja tabela está desativada é recusado: escolha uma tabela ativa junto, ou reative a tabela antes.
