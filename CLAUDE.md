@@ -2626,8 +2626,9 @@ Spec `docs/specs/HORARIOS-DE-COLETA.md` (fases 1 e 2), linha em
   próxima, de segunda a sábado; o dia passado é só registro.
 - **No upload** — que desde 05/11/2026 é **só na 103 Subir PDF de vendas** (antes "Lançar produção") (bloco
   abaixo) —, o quadro *"Para qual saída são estas
-  vendas?"* (`public/saida_upload.js`) grava o horário mudado (origem `upload`)
-  e manda a saída; a venda nova de **hoje** e da **mesma modalidade** ganha
+  vendas?"* grava o horário mudado (origem `upload`)
+  e manda a saída (~~o quadro~~ — **desde 15/12/2026 a 103 é uma caixa por
+  coleta**, `public/saida_upload.js`, §8-B); a venda nova de **hoje** e da **mesma modalidade** ganha
   `lote.horario_id`. Sem escolha, passa (D1) e fica "sem coleta marcada".
 - **A faixa da próxima coleta** (`nav.js`, `GET /api/saidas/status`) conta até o
   **início** da janela e diz as caixas por imprimir e por conferir **daquela**
@@ -2694,7 +2695,7 @@ por três portas — a 201 Etiqueta de Venda, a 203 Subir PDF e a 103 —, e o q
 da saída teria de ser conferido em três lugares.
 
 - **A 103 Subir PDF de vendas (antes "Lançar produção") é o lugar único.** Ela abre com `producao.lancar`
-  **ou** `pdf.subir`, e por isso passou a ser de **nível Operação**; herdou da
+  **ou** `pdf.subir` (e, desde 15/12/2026, `coleta.horario`, §8-B), e por isso passou a ser de **nível Operação**; herdou da
   203 a área de chegada `expedicao` e o lugar dela na ordem de chegada. Quem só
   tem `pdf.subir` vê o bloco de upload; a lista "Lançar para produção" continua
   escondida (data-perm `producao.lancar`), e o cruzamento (`@admin`) fica vazio.
@@ -3020,6 +3021,11 @@ foi desenhada num protótipo antes da regra. O que parece bug e não é:
     aberta (§12). O terminal: `node trocar_coleta_pdf.js` lista, `--pdf ARQ
     --para ID` simula e `--aplicar` grava com backup. A troca fica na história
     da 206.
+  ⚠️ **Construído, falta subir** (a 103 em caixas e a troca ampliada). A
+  primeira versão da troca (só as não impressas, PR #392) está mesclada, e o
+  deploy dela não foi confirmado. Ainda não provado com dado real: o primeiro
+  PDF solto na caixa da coleta, o primeiro "mover para…" e o primeiro PDF
+  subido de novo na caixa certa.
 
 **Rode `node teste_coleta_sequencia.js` (137) ao mexer no `coleta_horario.js`
 (preparação, coleta nova, blocos, as caixas da 103, a troca), no `trava_dominio.js`, na `/api/embalar`, no
