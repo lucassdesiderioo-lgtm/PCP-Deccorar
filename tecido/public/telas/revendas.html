@@ -39,7 +39,7 @@ table.lista tr.inativa td{opacity:.55}
 <div class="corpo">
   <div class="cartao" id="cCarteiras"><h2>Carteiras</h2><div id="carteiras"></div></div>
   <div class="cartao" id="cRevendas"><h2>Revendas</h2><div id="revendas"></div></div>
-  <div class="cartao" id="cTabelas"><h2>Tabelas A / B / C</h2><div id="tabelas"></div></div>
+  <div class="cartao" id="cTabelas"><h2>Tabelas de desconto</h2><div id="tabelas"></div></div>
   <div class="cartao" id="cPrazo"><h2>Calendário e prazo</h2><div id="prazo"></div></div>
 </div>
 
@@ -216,9 +216,13 @@ function desRevendas(){
   c.appendChild(rolaH(t));
 }
 
-const opcoesTabela=()=>[{valor:'',texto:'— sem tabela —'}].concat(
-  dados.tabelas.map(t=>({valor:t.id,texto:'Tabela '+t.nome+
-    (t.desconto_centesimos==null?' (sem percentual)':' · '+emPct(t.desconto_centesimos)+'%')})));
+/* Só as tabelas ATIVAS se escolhem; a que a revenda já tem aparece mesmo
+   desativada, marcada, para não sumir calada da ficha (spec
+   SOBMEDIDA-TABELAS-DE-DESCONTO, §3). */
+const opcoesTabela=atual=>[{valor:'',texto:'— sem tabela —'}].concat(
+  dados.tabelas.filter(t=>t.ativo||String(t.id)===String(atual)).map(t=>({valor:t.id,texto:'Tabela '+t.nome+
+    (t.desconto_centesimos==null?' (sem percentual)':' · '+emPct(t.desconto_centesimos)+'%')+
+    (t.ativo?'':' — desativada')})));
 const opcoesForma=()=>[{valor:'',texto:'— não definida —'}].concat(
   dados.formas.map(f=>({valor:f.id,texto:f.nome})));
 const opcoesPessoa=()=>[{valor:'',texto:'— sem vendedor —'}].concat(
@@ -322,7 +326,7 @@ function ficha(r){
       {chave:'cnpj',rotulo:'CNPJ',valor:r.cnpj},
       {chave:'fiscal_cidade',rotulo:'Cidade',valor:r.fiscal_cidade},
       {chave:'fiscal_uf',rotulo:'UF',valor:r.fiscal_uf},
-      {chave:'tabela_id',rotulo:'Tabela',valor:r.tabela_id,opcoes:opcoesTabela()},
+      {chave:'tabela_id',rotulo:'Tabela',valor:r.tabela_id,opcoes:opcoesTabela(r.tabela_id)},
       {chave:'desconto_centesimos',rotulo:'Desconto (%)',
        valor:emPct(r.desconto_centesimos),dica:'5,00'},
       {chave:'forma_pagamento_id',rotulo:'Pagamento',valor:r.forma_pagamento_id,opcoes:opcoesForma()},
@@ -448,43 +452,107 @@ function listaFilha(r,qual,chaveNome,texto,campos){
   return box;
 }
 
-// ── Tabelas A/B/C ─────────────────────────────────────────────────────────
+// ── Tabelas de desconto ───────────────────────────────────────────────────
+/* Criar, renomear e desativar (spec SOBMEDIDA-TABELAS-DE-DESCONTO). Nunca se
+   apaga. ⚠️ A RECUSA FICA NA LINHA E O DIGITADO FICA NO CAMPO (§12):
+   `tabRascunho` guarda o que a pessoa escreveu, e o redesenho o devolve. */
+let tabRascunho=null, verInativas=false;
 function desTabelas(){
   const c=limpar($('#tabelas'));
+  const podeMexer=posso('catalogo.editar');
   c.appendChild(el('p',{class:'nota'},[
     'O percentual da tabela desconta o preço Deccorar, e o desconto da revenda desconta '+
     'em cima do que sobrou — nessa ordem. Tabela sem percentual não é "sem desconto": '+
     'enquanto estiver em branco, o simulador não mostra o preço daquela revenda, e diz por quê.']));
-  const t=el('table',{class:'lista'});
-  t.appendChild(el('tr',{},['Tabela','Desconto',''].map(h=>el('th',{},[h]))));
-  dados.tabelas.forEach(tb=>{
+  const linhaTabela=(t,tb)=>{
     const tr=el('tr');
-    tr.appendChild(el('td',{},[el('b',{},['Tabela '+tb.nome])]));
+    tr.appendChild(el('td',{},[el('b',{},['Tabela '+tb.nome]),
+      tb.ativo?'':el('span',{class:'nota'},[' · desativada'])]));
     tr.appendChild(el('td',{class:'n'},[tb.desconto_centesimos==null
       ? el('span',{class:'falta'},['em branco'])
       : emPct(tb.desconto_centesimos)+'%']));
-    if(posso('catalogo.editar')){
-      const bt=el('button',{class:'bt',type:'button'},['Definir']);
-      bt.onclick=()=>{ abertaId='tabela'+tb.id; erro=null; desenhar(); };
-      tr.appendChild(el('td',{},[bt]));
-    }else tr.appendChild(el('td'));
+    const acoes=el('td');
+    if(podeMexer){
+      const bt=el('button',{class:'bt',type:'button'},['Editar']);
+      bt.onclick=()=>{ abertaId='tabela'+tb.id; erro=null; tabRascunho=null; desenhar(); };
+      const at=el('button',{class:'bt',type:'button'},[tb.ativo?'Desativar':'Reativar']);
+      at.onclick=async()=>{
+        try{ await api('/api/tabelas/'+tb.id+'/ativo',{metodo:'PUT',corpo:{ativo:!tb.ativo},silencioso:true});
+             if(abertaId==='tabela'+tb.id) abertaId=null;
+             banner('Tabela '+tb.nome+(tb.ativo?' desativada.':' reativada.')); await carregar(); }
+        catch(e){ abertaId='ativo'+tb.id; erro=e.message; desenhar(); }
+      };
+      acoes.appendChild(bt); acoes.appendChild(document.createTextNode(' ')); acoes.appendChild(at);
+    }
+    tr.appendChild(acoes);
     t.appendChild(tr);
+    if(abertaId==='ativo'+tb.id&&erro){
+      t.appendChild(el('tr',{},[el('td',{colspan:'3'},[el('p',{class:'erro-linha'},[erro])])]));
+    }
     if(abertaId==='tabela'+tb.id){
+      const r=tabRascunho||{nome:tb.nome,desconto_centesimos:emPct(tb.desconto_centesimos)};
       const td=el('td',{colspan:'3'});
-      td.appendChild(editor([{chave:'desconto_centesimos',rotulo:'Desconto (%)',
-        valor:emPct(tb.desconto_centesimos),dica:'10,00'}], async v=>{
-        erro=null;
-        const pct=paraCentavos(v.desconto_centesimos);
-        if(pct===null||isNaN(pct)){ erro='O percentual se escreve como 10,00.'; return desenhar(); }
-        try{ await api('/api/tabelas/'+tb.id+'/desconto',
-               {metodo:'PUT',corpo:{desconto_centesimos:pct},silencioso:true});
-             abertaId=null; banner('Tabela '+tb.nome+' atualizada.'); await carregar(); }
+      td.appendChild(editor([
+        {chave:'nome',rotulo:'Nome (sem "Tabela")',valor:r.nome,dica:'D'},
+        {chave:'desconto_centesimos',rotulo:'Desconto (%) — em branco = falta lançar',
+         valor:r.desconto_centesimos,dica:'10,00'}], async v=>{
+        erro=null; tabRascunho=v;
+        const corpo={nome:v.nome};
+        if(v.desconto_centesimos==='') corpo.desconto_centesimos=null;
+        else{
+          const pct=paraCentavos(v.desconto_centesimos);
+          if(pct===null||isNaN(pct)){ erro='O percentual se escreve como 10,00, ou em branco.'; return desenhar(); }
+          corpo.desconto_centesimos=pct;
+        }
+        try{ await api('/api/tabelas/'+tb.id,{metodo:'PUT',corpo,silencioso:true});
+             abertaId=null; tabRascunho=null; banner('Tabela '+v.nome+' salva.'); await carregar(); }
         catch(e){ erro=e.message; desenhar(); }
-      }, ()=>{ abertaId=null; aberta=null; erro=null; desenhar(); }));
+      }, ()=>{ abertaId=null; aberta=null; erro=null; tabRascunho=null; desenhar(); }));
       t.appendChild(el('tr',{},[td]));
     }
-  });
+  };
+  const ativas=dados.tabelas.filter(x=>x.ativo), inativas=dados.tabelas.filter(x=>!x.ativo);
+  const t=el('table',{class:'lista'});
+  t.appendChild(el('tr',{},['Tabela','Desconto',''].map(h=>el('th',{},[h]))));
+  ativas.forEach(tb=>linhaTabela(t,tb));
   c.appendChild(rolaH(t));
+  if(inativas.length){
+    const bt=el('button',{class:'bt',type:'button'},[(verInativas?'▾ ':'▸ ')+'Desativadas ('+inativas.length+')']);
+    bt.onclick=()=>{ verInativas=!verInativas; desenhar(); };
+    c.appendChild(el('p',{},[bt]));
+    if(verInativas){
+      const ti=el('table',{class:'lista'});
+      ti.appendChild(el('tr',{},['Tabela','Desconto',''].map(h=>el('th',{},[h]))));
+      inativas.forEach(tb=>linhaTabela(ti,tb));
+      c.appendChild(rolaH(ti));
+    }
+  }
+  /* A linha de criar fica EMBAIXO da lista: o uso raro não empurra a lista. */
+  if(podeMexer){
+    if(abertaId==='novaTabela'){
+      const r=tabRascunho||{nome:'',desconto_centesimos:''};
+      c.appendChild(el('p',{class:'subtitulo'},['Nova tabela']));
+      c.appendChild(editor([
+        {chave:'nome',rotulo:'Nome (sem "Tabela")',valor:r.nome,dica:'D'},
+        {chave:'desconto_centesimos',rotulo:'Desconto (%) — opcional',valor:r.desconto_centesimos,dica:'10,00'}],
+        async v=>{
+          erro=null; tabRascunho=v;
+          const corpo={nome:v.nome};
+          if(v.desconto_centesimos!==''){
+            const pct=paraCentavos(v.desconto_centesimos);
+            if(pct===null||isNaN(pct)){ erro='O percentual se escreve como 10,00, ou em branco.'; return desenhar(); }
+            corpo.desconto_centesimos=pct;
+          }
+          try{ await api('/api/tabelas',{metodo:'POST',corpo,silencioso:true});
+               abertaId=null; tabRascunho=null; banner('Tabela '+v.nome+' criada.'); await carregar(); }
+          catch(e){ erro=e.message; desenhar(); }
+        }, ()=>{ abertaId=null; erro=null; tabRascunho=null; desenhar(); }));
+    }else{
+      const nb=el('button',{class:'bt',type:'button'},['+ Nova tabela']);
+      nb.onclick=()=>{ abertaId='novaTabela'; erro=null; tabRascunho=null; desenhar(); };
+      c.appendChild(el('p',{},[nb]));
+    }
+  }
 }
 
 // ── Calendário e prazo ────────────────────────────────────────────────────

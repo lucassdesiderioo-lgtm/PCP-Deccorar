@@ -1,7 +1,13 @@
-> **STATUS · 15/12/2026 — RASCUNHO, AGUARDANDO O DONO** · nasceu do pedido do
-> dono: *"Precisa ser possível escrever novas tabelas de desconto."* Nada
-> construído. `NOVIDADE` 🟡 (preço da revenda, cálculo exibido; não mexe em
-> estoque, etiqueta, NF nem acesso). Cinco perguntas na §8, à espera de resposta.
+> **STATUS · 15/12/2026 — APROVADA PELO DONO ("aprovado como está") · CONSTRUÍDA, FALTA SUBIR** ·
+> as perguntas P1 a P5 da §8 ficaram com as sugestões. Cartão **R-SMR-07** em
+> `docs/regras/sobmedida.md`; `tecido/teste/revenda.test.js` (6 casos novos).
+> **Mudou na construção:** a recusa do T5 é **400** (`tabela_em_uso`), e não 409 —
+> o registro do sob medida devolve 400 a toda recusa de regra; o histórico de
+> preço guarda a criação e o desconto, e **o nome e o estado vão para a
+> auditoria** do sob medida (a `sm_preco_historico` só guarda número); e a ficha
+> da revenda **recusa no servidor** (`tabela_inativa`) escolher tabela
+> desativada, não só na tela. ·
+> ~~**STATUS · 15/12/2026 — RASCUNHO, AGUARDANDO O DONO**~~ (história).
 
 # Tabelas de desconto da revenda — criar, renomear e desativar
 

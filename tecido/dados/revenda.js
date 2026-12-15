@@ -122,6 +122,23 @@ const tabelas=()=>db.prepare('SELECT * FROM sm_tabela_preco ORDER BY ordem, nome
 const tabela=id=>db.prepare('SELECT * FROM sm_tabela_preco WHERE id=?').get(id);
 const gravarDescontoTabela=(id,v)=>db.prepare(
   'UPDATE sm_tabela_preco SET desconto_centesimos=? WHERE id=?').run(v,id);
+const tabelaPorNome=nome=>db.prepare(
+  'SELECT * FROM sm_tabela_preco WHERE nome=? COLLATE NOCASE').get(nome);
+/* A nova vai para o fim (T6 da spec SOBMEDIDA-TABELAS-DE-DESCONTO). */
+const criarTabela=(nome,desconto)=>db.prepare(
+  'INSERT INTO sm_tabela_preco(nome,desconto_centesimos,ordem,ativo) '+
+  'VALUES(?,?,(SELECT COALESCE(MAX(ordem),0)+1 FROM sm_tabela_preco),1)')
+  .run(nome,desconto).lastInsertRowid;
+const gravarNomeTabela=(id,nome)=>db.prepare(
+  'UPDATE sm_tabela_preco SET nome=? WHERE id=?').run(nome,id);
+const gravarAtivoTabela=(id,ativo)=>db.prepare(
+  'UPDATE sm_tabela_preco SET ativo=? WHERE id=?').run(ativo?1:0,id);
+/* As revendas ATIVAS que apontam para a tabela — as que seguram o desativar
+   (T5). A inativa nao segura. */
+const revendasAtivasDaTabela=id=>db.prepare(
+  'SELECT id, nome_fantasia FROM sm_revenda WHERE tabela_id=? AND ativo=1 '+
+  'ORDER BY nome_fantasia').all(id);
+const transacao=fn=>db.transaction(fn)();
 
 const formasPagamento=()=>db.prepare('SELECT * FROM sm_forma_pagamento ORDER BY ordem, nome').all();
 const formaPagamento=id=>db.prepare('SELECT * FROM sm_forma_pagamento WHERE id=?').get(id);
@@ -144,4 +161,5 @@ module.exports={temPedido,listar,porId,porNome,criar,atualizar,vencidos,
   enderecos,endereco,enderecoPorApelido,criarEndereco,atualizarEndereco,apagarEndereco,tirarPadrao,
   contatos,contato,criarContato,atualizarContato,apagarContato,
   tabelas,tabela,gravarDescontoTabela,formasPagamento,formaPagamento,
-  registrarPreco,historico};
+  registrarPreco,historico,
+  tabelaPorNome,criarTabela,gravarNomeTabela,gravarAtivoTabela,revendasAtivasDaTabela,transacao};

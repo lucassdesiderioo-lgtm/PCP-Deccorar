@@ -83,7 +83,7 @@ const ehMl=r=>!!r&&r.canal==='mercado_livre';
 const LIVRES=['razao_social','fiscal_cep','fiscal_logradouro','fiscal_numero',
   'fiscal_complemento','fiscal_bairro','fiscal_cidade','fiscal_uf','observacao'];
 
-function camposComuns(dados){
+function camposComuns(dados,tabelaAtual){
   const fora={};
   for(const c of LIVRES) if(dados[c]!==undefined) fora[c]=texto(dados[c]);
   if(dados.nome_fantasia!==undefined){
@@ -102,7 +102,13 @@ function camposComuns(dados){
   if(dados.tabela_id!==undefined){
     if(dados.tabela_id===null||dados.tabela_id==='') fora.tabela_id=null;
     else{
-      exigir(d.tabela(dados.tabela_id),'tabela_inexistente','Esta tabela de preco nao existe.');
+      const t=d.tabela(dados.tabela_id);
+      exigir(t,'tabela_inexistente','Esta tabela de preco nao existe.');
+      /* A tabela desativada nao se escolhe de novo, mas a revenda que ja
+         esta nela salva o resto da ficha sem trocar (spec
+         SOBMEDIDA-TABELAS-DE-DESCONTO, §3). */
+      exigir(t.ativo||Number(dados.tabela_id)===Number(tabelaAtual),'tabela_inativa',
+        'A tabela '+t.nome+' esta desativada. Escolha uma tabela ativa, ou reative-a no card Tabelas de desconto.');
       fora.tabela_id=Number(dados.tabela_id);
     }
   }
@@ -163,7 +169,7 @@ function editar(id,dados,usuario){
   const r=d.porId(id);
   exigir(r,'revenda_inexistente','Revenda nao encontrada.');
   recusarLimitePeloEditar(dados);
-  const campos=camposComuns(dados);
+  const campos=camposComuns(dados,r.tabela_id);
   if(campos.nome_fantasia&&campos.nome_fantasia.toLowerCase()!==r.nome_fantasia.toLowerCase()){
     exigir(!d.porNome(campos.nome_fantasia),'nome_repetido',
       'Ja existe uma revenda chamada "'+campos.nome_fantasia+'".');
@@ -279,6 +285,92 @@ function definirDescontoTabela(id,valor,usuario){
   return Object.assign({},d.tabela(id),{mudou:true,desconto_anterior:t.desconto_centesimos});
 }
 
+/* ── CRIAR, RENOMEAR E DESATIVAR (spec SOBMEDIDA-TABELAS-DE-DESCONTO) ─────
+   ⚠️ NUNCA SE APAGA: revenda e historico de preco apontam para a tabela.
+   ⚠️ O NOME E SO O QUE VEM DEPOIS DE "Tabela " na tela ("D", "Atacado").
+   ⚠️ A sm_preco_historico guarda NUMERO: a criacao e o desconto vao para la;
+   o nome e o ativo vao para a auditoria do sob medida (o `detalhe` da rota). */
+const NOME_MAX=30;
+function nomeTabela(valor){
+  const n=valor==null?'':String(valor).replace(/\s+/g,' ').trim();
+  exigir(n,'nome_obrigatorio','De um nome para a tabela (por exemplo "D" ou "Atacado").');
+  exigir(n.length<=NOME_MAX,'nome_longo',
+    'O nome da tabela vai ate '+NOME_MAX+' letras, e veio com '+n.length+'.');
+  exigir(!/^tabela\s/i.test(n),'nome_com_tabela',
+    'Escreva so o nome, sem "Tabela" na frente: a tela ja escreve "Tabela '+n.replace(/^tabela\s+/i,'')+'".');
+  return n;
+}
+const descontoOpcional=(valor,oque)=>
+  (valor===null||valor===undefined||String(valor).trim()==='') ? null : centesimos(valor,oque);
+
+function criarTabela(dados,usuario){
+  dados=dados||{};
+  const nome=nomeTabela(dados.nome);
+  const desc=descontoOpcional(dados.desconto_centesimos,'o desconto da tabela '+nome);
+  const ja=d.tabelaPorNome(nome);
+  exigir(!ja,'nome_repetido','Ja existe a tabela '+(ja&&ja.nome)+
+    (ja&&!ja.ativo?' (desativada — reative-a em vez de criar outra)':'')+'.');
+  const id=d.transacao(()=>{
+    const novo=d.criarTabela(nome,desc);
+    d.registrarPreco({alvo:'tabela',alvo_id:novo,de:null,para:desc,
+      usuario_nome:usuario&&usuario.nome});
+    return novo;
+  });
+  return Object.assign({},d.tabela(id),{criada:true});
+}
+
+/* Nome e desconto. CAMPO AUSENTE NAO E CAMPO VAZIO: mandar so o nome nao
+   apaga o desconto. Vazio de proposito no desconto apaga (volta a "falta
+   lancar", R-SMR-02). Nada grava antes de validar tudo. */
+function editarTabela(id,dados,usuario){
+  dados=dados||{};
+  const t=d.tabela(id);
+  exigir(t,'tabela_inexistente','Esta tabela de preco nao existe.');
+  let nome=t.nome, desc=t.desconto_centesimos;
+  if(dados.nome!==undefined){
+    nome=nomeTabela(dados.nome);
+    if(nome.toLowerCase()!==t.nome.toLowerCase()){
+      const ja=d.tabelaPorNome(nome);
+      exigir(!ja,'nome_repetido','Ja existe a tabela '+(ja&&ja.nome)+'.');
+    }
+  }
+  if(dados.desconto_centesimos!==undefined)
+    desc=descontoOpcional(dados.desconto_centesimos,'o desconto da tabela '+nome);
+  const mudouNome=nome!==t.nome, mudouDesc=desc!==t.desconto_centesimos;
+  if(mudouNome||mudouDesc) d.transacao(()=>{
+    if(mudouNome) d.gravarNomeTabela(id,nome);
+    if(mudouDesc){
+      d.gravarDescontoTabela(id,desc);
+      d.registrarPreco({alvo:'tabela',alvo_id:Number(id),de:t.desconto_centesimos,para:desc,
+        usuario_nome:usuario&&usuario.nome});
+    }
+  });
+  return Object.assign({},d.tabela(id),{mudou:mudouNome||mudouDesc,
+    nome_anterior:mudouNome?t.nome:undefined,
+    desconto_mudou:mudouDesc, desconto_anterior:t.desconto_centesimos});
+}
+
+/* Desativar com revenda ATIVA na tabela e recusado (T5), dizendo quais: o
+   preco delas viraria "falta lancar" de repente. */
+function ativarTabela(id,ativo,usuario){
+  const t=d.tabela(id);
+  exigir(t,'tabela_inexistente','Esta tabela de preco nao existe.');
+  exigir(ativo===true||ativo===false||ativo===1||ativo===0,'ativo_invalido',
+    'Diga se a tabela fica ativa (true) ou desativada (false).');
+  const quer=ativo?1:0;
+  if(quer===t.ativo) return Object.assign({},t,{mudou:false});
+  if(!quer){
+    const presas=d.revendasAtivasDaTabela(id);
+    if(presas.length){
+      throw new ErroDeRegra('tabela_em_uso',
+        'A tabela '+t.nome+' e de '+presas.length+(presas.length===1?' revenda ativa':' revendas ativas')+': '+
+        presas.map(r=>r.nome_fantasia).join(', ')+'. Troque a tabela delas antes de desativar.');
+    }
+  }
+  d.gravarAtivoTabela(id,quer);
+  return Object.assign({},d.tabela(id),{mudou:true});
+}
+
 const formasPagamento=()=>d.formasPagamento();
 
 // ── Enderecos ─────────────────────────────────────────────────────────────
@@ -375,6 +467,7 @@ module.exports={CANAIS,ehMl,listar,porId,criar,editar,
   definirVendedor,carteiras,
   definirLimite,revisarLimite,limitesVencidos,historicoLimite,
   tabelas,definirDescontoTabela,historicoTabela,formasPagamento,
+  criarTabela,editarTabela,ativarTabela,
   criarEndereco,editarEndereco,apagarEndereco,
   criarContato,editarContato,apagarContato,
   cnpjValido,centesimos};

@@ -26,7 +26,15 @@ const limpar=db=>{
   db.prepare('DELETE FROM sm_revenda_contato').run();
   db.prepare('DELETE FROM sm_revenda').run();
   db.prepare("DELETE FROM sm_preco_historico WHERE alvo IN ('tabela','revenda')").run();
-  db.prepare('UPDATE sm_tabela_preco SET desconto_centesimos=NULL').run();
+  db.prepare("DELETE FROM sm_preco_historico WHERE alvo='tabela'").run();
+  /* As tabelas criadas pelos casos abaixo saem; A, B e C voltam ao que eram.
+     Uma tabela citada por pedido de outro caso fica, desativada (nunca se
+     apaga em producao, e aqui so se apaga a solta). */
+  for(const t of db.prepare("SELECT id FROM sm_tabela_preco WHERE nome NOT IN ('A','B','C')").all()){
+    try{ db.prepare('DELETE FROM sm_tabela_preco WHERE id=?').run(t.id); }
+    catch(e){ db.prepare("UPDATE sm_tabela_preco SET ativo=0, nome='zz'||id WHERE id=?").run(t.id); }
+  }
+  db.prepare('UPDATE sm_tabela_preco SET desconto_centesimos=NULL, ativo=1').run();
   pessoas.ligar(()=>DO_PCP);
 };
 
@@ -219,6 +227,84 @@ module.exports=[
   recusa(()=>revenda.editar(r.id,{tabela_id:999}),'tabela_inexistente','tabela inventada');
   revenda.editar(r.id,{tabela_id:a.id});
   igual(revenda.porId(r.id).tabela_nome,'A','a tela le o nome, nao o id');
+}},
+
+// ── Criar, renomear e desativar (spec SOBMEDIDA-TABELAS-DE-DESCONTO) ─────
+{nome:'a tabela nova nasce ATIVA, no fim, e SEM percentual quando nao vem desconto (R-SMR-02)',
+ executar({igual,db}){
+  limpar(db);
+  const t=revenda.criarTabela({nome:'D'},{nome:'Lucas'});
+  igual(t.nome+'|'+t.ativo+'|'+t.desconto_centesimos,'D|1|null','vazia, nunca zero');
+  igual(revenda.tabelas().filter(x=>x.ativo).map(x=>x.nome).join(''),'ABCD','a nova vai para o fim');
+  const h=revenda.historicoTabela(t.id);
+  igual(h.length+'|'+h[0].de+'|'+h[0].para+'|'+h[0].usuario_nome,'1|null|null|Lucas',
+    'a criacao entra no historico de preco, com quem');
+  const z=revenda.criarTabela({nome:'Atacado',desconto_centesimos:'2000'},{nome:'Lucas'});
+  igual(z.desconto_centesimos,2000,'o desconto pode vir ja na criacao');
+}},
+
+{nome:'o nome da tabela e obrigatorio, unico sem diferenca de maiuscula, e sem "Tabela" na frente',
+ executar({recusa,db}){
+  limpar(db);
+  recusa(()=>revenda.criarTabela({nome:'  '},{nome:'Lucas'}),'nome_obrigatorio','vazio');
+  recusa(()=>revenda.criarTabela({nome:'a'},{nome:'Lucas'}),'nome_repetido','"a" e a tabela A');
+  recusa(()=>revenda.criarTabela({nome:'Tabela D'},{nome:'Lucas'}),'nome_com_tabela','a tela ja escreve "Tabela"');
+  recusa(()=>revenda.criarTabela({nome:'x'.repeat(31)},{nome:'Lucas'}),'nome_longo','mais de 30 letras');
+  recusa(()=>revenda.criarTabela({nome:'D',desconto_centesimos:-5},{nome:'Lucas'}),'desconto_invalido','negativo recusado, nunca clampado');
+  recusa(()=>revenda.criarTabela({nome:'D',desconto_centesimos:10001},{nome:'Lucas'}),'desconto_invalido','acima de 100%');
+}},
+
+{nome:'nada nasce quando a criacao e recusada',
+ executar({igual,recusa,db}){
+  limpar(db);
+  recusa(()=>revenda.criarTabela({nome:'D',desconto_centesimos:'abc'},{nome:'Lucas'}),'desconto_invalido','texto');
+  igual(revenda.tabelas().length,3,'continua A, B e C');
+}},
+
+{nome:'editar a tabela: CAMPO AUSENTE NAO E CAMPO VAZIO, e vazio de proposito apaga o desconto',
+ executar({igual,recusa,db}){
+  limpar(db);
+  const t=revenda.criarTabela({nome:'D',desconto_centesimos:1500},{nome:'Lucas'});
+  const r1=revenda.editarTabela(t.id,{nome:'Parceiro'},{nome:'Lucas'});
+  igual(r1.nome+'|'+r1.desconto_centesimos,'Parceiro|1500','so o nome: o desconto fica');
+  const r2=revenda.editarTabela(t.id,{desconto_centesimos:1800},{nome:'Lucas'});
+  igual(r2.nome+'|'+r2.desconto_centesimos,'Parceiro|1800','so o desconto: o nome fica');
+  const r3=revenda.editarTabela(t.id,{desconto_centesimos:''},{nome:'Lucas'});
+  igual(r3.desconto_centesimos,null,'vazio de proposito volta a "falta lancar"');
+  recusa(()=>revenda.editarTabela(t.id,{nome:'b'},{nome:'Lucas'}),'nome_repetido','nao vira o nome de outra');
+  igual(revenda.editarTabela(t.id,{nome:'PARCEIRO'},{nome:'Lucas'}).nome,'PARCEIRO','trocar so a maiuscula da propria pode');
+  const a=revenda.tabelas().find(x=>x.nome==='A');
+  igual(revenda.editarTabela(a.id,{nome:'Varejo'},{nome:'Lucas'}).nome,'Varejo','A, B e C tambem se renomeiam (P5)');
+  igual(revenda.historicoTabela(t.id).length,3,'criar + duas trocas de desconto; o nome nao entra no historico de preco');
+}},
+
+{nome:'desativar com revenda ATIVA na tabela e recusado, dizendo quais; a inativa nao segura',
+ executar({igual,recusa,db}){
+  limpar(db);
+  const t=revenda.criarTabela({nome:'D',desconto_centesimos:1000},{nome:'Lucas'});
+  const r=nova({tabela_id:t.id});
+  let msg='';
+  try{ revenda.ativarTabela(t.id,false,{nome:'Lucas'}); }catch(e){ msg=e.motivo+'|'+e.mensagem; }
+  igual(/^tabela_em_uso\|.*Casa das Cortinas/.test(msg),true,'recusa nomeando a revenda');
+  revenda.editar(r.id,{ativo:false},{nome:'Lucas'});
+  igual(revenda.ativarTabela(t.id,false,{nome:'Lucas'}).ativo,0,'com a revenda inativa, desativa');
+  igual(revenda.tabelas().some(x=>x.id===t.id),true,'nunca se apaga: continua na lista, inativa');
+  recusa(()=>revenda.ativarTabela(t.id,'talvez',{nome:'Lucas'}),'ativo_invalido','so true ou false');
+  igual(revenda.ativarTabela(t.id,true,{nome:'Lucas'}).ativo,1,'reativa');
+}},
+
+{nome:'a tabela desativada nao se escolhe, mas a revenda que ja esta nela salva a ficha',
+ executar({igual,recusa,db}){
+  limpar(db);
+  const t=revenda.criarTabela({nome:'D'},{nome:'Lucas'});
+  const fica=nova({tabela_id:t.id});
+  revenda.editar(fica.id,{ativo:false},{nome:'Lucas'});
+  revenda.ativarTabela(t.id,false,{nome:'Lucas'});
+  const outra=nova({nome_fantasia:'Outra Casa',razao_social:'Outra LTDA'});
+  recusa(()=>revenda.editar(outra.id,{tabela_id:t.id},{nome:'Lucas'}),'tabela_inativa','a outra nao entra na inativa');
+  recusa(()=>nova({nome_fantasia:'Terceira',razao_social:'T LTDA',tabela_id:t.id}),'tabela_inativa','a nova tambem nao');
+  revenda.editar(fica.id,{tabela_id:t.id,observacao:'oi'},{nome:'Lucas'});
+  igual(revenda.porId(fica.id).observacao,'oi','quem ja esta nela salva sem trocar');
 }},
 
 // ── Enderecos e contatos ─────────────────────────────────────────────────

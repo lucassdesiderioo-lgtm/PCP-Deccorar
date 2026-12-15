@@ -5491,6 +5491,7 @@ A fábrica tem **duas operações**: a medida padrão (tudo até a §18, banco
 | R-SMR-04 | O vendedor tem setor próprio, de chaves `operacao` |
 | R-SMR-05 | O vendedor é gente do PCP; a porta de pessoas só passa id e nome |
 | R-SMR-06 | Dinheiro se chama `preco_*` ou `valor_*` (a poda é por nome) |
+| R-SMR-07 | As tabelas de desconto se criam, renomeiam e desativam na 610; nunca se apagam; desativar com revenda ativa é recusado (15/12/2026) |
 | R-SMP-01 | Congelado é congelado: preço no envio, ficha na aprovação |
 | R-SMP-02 | Aprovado não se altera; corrige-se cancelando a peça |
 | R-SMP-03 | O número nasce no envio, nunca volta ao bolo e nunca desce |
