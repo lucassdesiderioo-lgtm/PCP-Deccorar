@@ -533,7 +533,7 @@ module.exports=function(app,db){
          dele (③ REVISÃO). */
       try{
         SAIDAS.registrarUpload(db, fname, saida, QUEM.pessoa(req), { vendas:[...novosIds, ...repIds], novas:novos, no_arquivo:orders.length,
-          confirmacao: !!(req.body && req.body.mover_repetidas===true) });
+          confirmacao: !!(req.body && req.body.mover_repetidas===true), pergunta: req.body && req.body.arquivo_pergunta });
       }catch(e){ console.error('[upload] registrar quem subiu: '+e.message); }
       /* a conta do arquivo, depois de mover: onde está cada venda dele agora */
       let noPdf=null;

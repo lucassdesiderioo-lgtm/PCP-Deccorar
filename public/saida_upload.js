@@ -332,7 +332,7 @@
         if(j.conta_pdf && !j.conta_pdf.fecha) contas.push(Object.assign({ nome:files[i].name }, j.conta_pdf));
         if(j.saida && !j.saida.sem_saida){ marcadas += j.saida.marcadas || 0; outroDia += j.saida.outro_dia || 0; outraMod += j.saida.outra_modalidade || 0; }
         if(j.no_pdf) arquivos.push(linhaConta(j.no_pdf, alvo));
-        if(j.repetidas_fora && j.repetidas_fora.caixas) pendentes.push({ nome:files[i].name, dado:dado, alvo:alvo, info:j.repetidas_fora });
+        if(j.repetidas_fora && j.repetidas_fora.caixas) pendentes.push({ nome:files[i].name, dado:dado, alvo:alvo, info:j.repetidas_fora, arquivo: j.saida && j.saida.arquivo });
       }
       var h = !okn ? '' : '<div class="aviso ok"><b>' + n(okn, 'PDF', 'PDFs') + '</b> em ' + esc(nomeAlvo(alvo)) + ': ' + n(nov, 'venda nova', 'vendas novas') + ', ' + n(rep, 'repetida', 'repetidas');
       if(rel) h += ', ' + rel + ' antiga(s) voltaram a ter PDF';
@@ -354,7 +354,7 @@
     var p = pendentes[i]; if(!p || ocupado) return;
     ocupado = true; resultado = '<div class="aviso">Movendo as vendas de ' + esc(p.nome) + '…</div>'; redesenhar();
     try{
-      var r = await pedir('/api/lote/upload', Object.assign({ pdf:p.dado, mover_repetidas:true }, corpoDe(p.alvo)));
+      var r = await pedir('/api/lote/upload', Object.assign({ pdf:p.dado, mover_repetidas:true, arquivo_pergunta:p.arquivo }, corpoDe(p.alvo)));
       var m = r.j && r.j.repetidas_movidas;
       if(!r.ok) resultado = '<div class="aviso err">' + esc(r.j.erro || 'Não deu para mover.') + '</div>';
       else if(!m || m.erro) resultado = '<div class="aviso err">' + esc((m && m.erro) || 'Não deu para mover as vendas.') + '</div>';

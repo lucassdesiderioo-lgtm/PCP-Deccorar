@@ -622,7 +622,7 @@ const corteDe = (data, inicio) => (H.dia(db, data).coletas.find(c => c.inicio ==
     const kB3 = pa.coletas.find(c => c.id === c3.id);
     ok('③B ...e, sem a pessoa confirmar, a coleta errada não reivindica as vendas (nem o "mover para…" dele as leva)', !kB3.ml && kB3.pdfs.every(p => !p.pode_mover), JSON.stringify(kB3));
     const kB2 = pa.coletas.find(c => c.id === c2.id);
-    ok('③B ...e a coleta certa continua dizendo que são dela', kB2.ml && kB2.ml.aqui === 2 || !kB2.ml, JSON.stringify(kB2.ml));
+    ok('③B ...e a coleta errada não aparece como dona em lugar nenhum', !kB2.ml && !pa.coletas.some(c => c.ml), JSON.stringify(pa.coletas.map(c => c.ml)));
     /* ③ rodada 2: o PDF de "vendas do dia seguinte" que traz uma venda já numa coleta não a tira da conta dela */
     limparLote(); db.prepare('DELETE FROM saida_upload').run();
     const dz1 = ins({ horario:c2.id, despacho:ontem }), dz2 = ins({ horario:c2.id, despacho:ontem });
@@ -659,11 +659,59 @@ const corteDe = (data, inicio) => (H.dia(db, data).coletas.find(c => c.inicio ==
     proximos = [venda(mc1), venda(mc2), venda(mc1, { packId:'NOVOMC' })];
     r = await chamar('POST /api/lote/upload', { pdf:pdf64, saida:c2.id }, BETO);
     ok('③T o envio com venda nova e repetidas fora pergunta', r.novos === 1 && r.repetidas_fora && r.repetidas_fora.caixas === 2, JSON.stringify(r.repetidas_fora));
-    r = await chamar('POST /api/lote/upload', { pdf:pdf64, saida:c2.id, mover_repetidas:true }, BETO);
+    r = await chamar('POST /api/lote/upload', { pdf:pdf64, saida:c2.id, mover_repetidas:true, arquivo_pergunta:r.saida.arquivo }, BETO);
     pa = H.painelUpload(db, BETO, false);
     const kT = pa.coletas.find(c => c.id === c2.id);
     ok('③T ...confirmado, a caixa mostra UM PDF, com as 3 vendas do arquivo e nenhum "enviado de novo"',
        kT.pdfs.length === 1 && !kT.pdfs[0].de_novo && kT.pdfs[0].novas === 1 && kT.pdfs[0].conta.aqui === 3 && kT.ml && kT.ml.aqui === 3, JSON.stringify(kT.pdfs));
+    /* ③ rodada 3 */
+    limparLote(); db.prepare('DELETE FROM saida_upload').run();
+    /* 1. a confirmação completa EXATAMENTE o envio que perguntou (o nome do arquivo vem da resposta) */
+    const f1a = ins({ horario:c3.id }), f1b = ins({ horario:c3.id });
+    proximos = [venda(f1a), venda(f1b), venda(f1a, { packId:'NOVOF1' })];
+    let rq = await chamar('POST /api/lote/upload', { pdf:pdf64, saida:c2.id }, BETO);
+    const f1n = db.prepare("SELECT id FROM lote WHERE packId='NOVOF1'").get().id;
+    proximos = [venda(f1n)];   // o PDF da manhã, só com a venda nova, no mesmo envio
+    const rq2 = await chamar('POST /api/lote/upload', { pdf:pdf64, saida:c2.id }, BETO);
+    proximos = [venda(f1a), venda(f1b), venda(f1n)];
+    r = await chamar('POST /api/lote/upload', { pdf:pdf64, saida:c2.id, mover_repetidas:true, arquivo_pergunta:rq.saida.arquivo }, BETO);
+    const regF2 = db.prepare('SELECT * FROM saida_upload WHERE arquivo=?').get(rq2.saida.arquivo);
+    const regF1 = db.prepare('SELECT * FROM saida_upload WHERE arquivo=?').get(rq.saida.arquivo);
+    ok('③3 a confirmação completa o envio que perguntou, e não outro PDF da mesma pessoa', regF2.no_arquivo === 1 && JSON.parse(regF1.proprias).length === 3
+       && db.prepare('SELECT COUNT(*) n FROM saida_upload').get().n === 2, JSON.stringify({ regF1, regF2 }));
+    /* 2. a confirmação vale como agora: o PDF subido entre a pergunta e a confirmação não fica dono */
+    limparLote(); db.prepare('DELETE FROM saida_upload').run();
+    const vv = ins({ horario:c3.id });
+    proximos = [venda(vv)];
+    H.registrarUpload(db, caminho('1765800000050.pdf'), c3, ANA, { vendas:[vv], novas:1, no_arquivo:1 });
+    db.prepare('UPDATE saida_upload SET em=? WHERE arquivo=?').run(hojeSql+' 09:00:00', '1765800000050.pdf');
+    rq = await chamar('POST /api/lote/upload', { pdf:pdf64, saida:c2.id }, BETO);
+    db.prepare('UPDATE saida_upload SET em=? WHERE arquivo=?').run(hojeSql+' 10:00:00', rq.saida.arquivo);
+    H.registrarUpload(db, caminho('1765800000051.pdf'), c3, ANA, { vendas:[vv], novas:0, no_arquivo:1 });
+    db.prepare('UPDATE saida_upload SET em=? WHERE arquivo=?').run(hojeSql+' 10:05:00', '1765800000051.pdf');
+    r = await chamar('POST /api/lote/upload', { pdf:pdf64, saida:c2.id, mover_repetidas:true, arquivo_pergunta:rq.saida.arquivo }, BETO);
+    pa = H.painelUpload(db, ANA, false);
+    ok('③3 a venda trocada pela confirmação é da coleta certa, e a de antes não oferece trazê-la de volta',
+       horario(vv) === c2.id && pa.coletas.find(c => c.id === c2.id).ml && !(pa.coletas.find(c => c.id === c3.id).ml || {}).podem_vir,
+       JSON.stringify(pa.coletas.map(c => c.ml)));
+    /* 3. o botão do topo diz o que o clique move */
+    limparLote(); db.prepare('DELETE FROM saida_upload').run();
+    const s1x = ins({ horario:null }), s2x = ins({ horario:null });
+    H.registrarUpload(db, caminho('1765800000052.pdf'), c2, ANA, { vendas:[s1x], novas:0, no_arquivo:1 });
+    H.registrarUpload(db, caminho('1765800000053.pdf'), c2, ANA, { vendas:[s2x], novas:0, no_arquivo:1 });
+    pa = H.painelUpload(db, ANA, false);
+    const mlx = pa.coletas.find(c => c.id === c2.id).ml;
+    r = await chamar('POST /api/saidas/mover-pdf', { arquivo:mlx.arquivo, para:c2.id }, ANA);
+    ok('③3 o número do botão "trazer" é o que o clique move', mlx.podem_vir === r.movidas, JSON.stringify({ mlx, r }));
+    /* 4. a venda que já saiu continua na conta do PDF movido */
+    limparLote(); db.prepare('DELETE FROM saida_upload').run();
+    const x1 = insPdf('1765800000054.pdf', { horario:c3.id }), x2 = insPdf('1765800000054.pdf', { horario:c3.id, estagio:'carregado', conferido:hojeSql+' 09:00:00' });
+    db.prepare('UPDATE lote SET saiu_em=? WHERE id=?').run(hojeSql+' 10:00:00', x2);
+    H.registrarUpload(db, caminho('1765800000054.pdf'), c3, ANA, { vendas:[x1, x2], novas:2, no_arquivo:2 });
+    r = await chamar('POST /api/saidas/mover-pdf', { arquivo:'1765800000054.pdf', para:c2.id }, ANA);
+    pa = H.painelUpload(db, ANA, false);
+    const mx = pa.coletas.find(c => c.id === c2.id).ml;
+    ok('③3 o PDF movido leva a conta inteira para a caixa nova (a que já saiu também conta)', r.movidas === 1 && mx && mx.no_arquivo === 2, JSON.stringify(mx));
     const t2 = fs.readFileSync(path.join(__dirname, 'public', 'saida_upload.js'), 'utf8');
     ok('a tela escreve "vendas nesta coleta", o "enviado de novo" e a linha de dias anteriores',
        /vendas nesta coleta/.test(t2) && /enviado de novo/.test(t2) && /anteriores/.test(t2) && /antes desta melhoria/.test(t2));

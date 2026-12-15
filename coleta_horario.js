@@ -628,14 +628,18 @@ function registrarUpload(db, caminho, saida, pessoa, conta){
        que perguntou (o último da mesma pessoa, na mesma saída, hoje, com vendas
        contidas nestas), em vez de virar um "enviado de novo" que ninguém
        enviou (③ REVISÃO, testador de tela) */
-    if(ids && conta.confirmacao){
-      const ant = db.prepare(`SELECT * FROM saida_upload WHERE horario_id IS ? AND usuario_id IS ? AND date(em)=?
-          AND vendas IS NOT NULL AND arquivo<>? ORDER BY em DESC, arquivo DESC LIMIT 1`)
-        .get(hid, (pessoa && pessoa.id) || null, R.hoje(), arq);
-      const doAnt = idsDoUpload(ant);
-      if(ant && doAnt && doAnt.every(i => ids.includes(i))){
-        db.prepare('UPDATE saida_upload SET vendas=?, no_arquivo=?, proprias=? WHERE arquivo=?')
-          .run(JSON.stringify(ids), conta.no_arquivo != null ? conta.no_arquivo : ant.no_arquivo, JSON.stringify(marcadasAqui(ids)), ant.arquivo);
+    /* o envio que perguntou é o que a tela diz (`pergunta`, o nome que a
+       resposta da pergunta trouxe), da mesma pessoa e na mesma saída. A
+       confirmação vale como AGORA (`em`): é ela que trocou as vendas, e o PDF
+       subido entre a pergunta e a confirmação não fica dono delas (③ REVISÃO,
+       rodada 3). Sem o nome (a página antiga em cache), vira uma linha nova. */
+    if(ids && conta.confirmacao && ARQ.test(String(conta.pergunta || ''))){
+      const ant = db.prepare('SELECT * FROM saida_upload WHERE arquivo=? AND horario_id IS ? AND usuario_id IS ? AND arquivo<>?')
+        .get(conta.pergunta, hid, (pessoa && pessoa.id) || null, arq);
+      if(ant){
+        const todos = [...new Set([...(idsDoUpload(ant) || []), ...ids])].sort((a, b) => a - b);
+        db.prepare("UPDATE saida_upload SET vendas=?, no_arquivo=?, proprias=?, em=datetime('now','localtime') WHERE arquivo=?")
+          .run(JSON.stringify(todos), conta.no_arquivo != null ? conta.no_arquivo : ant.no_arquivo, JSON.stringify(marcadasAqui(todos)), ant.arquivo);
         return;
       }
     }
@@ -749,7 +753,9 @@ function mover(db, cands, para, pessoa, extra){
       /* o PDF movido passa a ser o dono das vendas que levou */
       const u = db.prepare('SELECT proprias FROM saida_upload WHERE arquivo=?').get(extra.arquivo);
       const ja = (u && idsDoUpload({ vendas:u.proprias })) || [];
-      const dn = [...new Set([...ja.filter(i => !andam.some(c => c.id === i) ? cands.some(c => c.id === i && c.horario_id === para.id) : true), ...andam.map(c => c.id)])].sort((a, b) => a - b);
+      /* as que já eram dele continuam (a que saiu e a presa também: são a
+         conta dele), e as que andaram passam a ser dele */
+      const dn = [...new Set([...ja, ...andam.map(c => c.id)])].sort((a, b) => a - b);
       db.prepare('UPDATE saida_upload SET horario_id=?, proprias=? WHERE arquivo=?').run(para.id, JSON.stringify(dn), extra.arquivo);
     }
     db.prepare("INSERT INTO saida_horario_evento (data,antes,depois,origem,usuario_id,usuario_nome,acao) VALUES (?,?,?,?,?,?,'mover_pdf')")
@@ -952,10 +958,12 @@ function painelUpload(db, pessoa, qualquer){
     const k = contaDoPdf(db, todos, id, ctx);
     const arqs = [...porArq.keys()].sort((a, b) => String(upPor.get(a).em).localeCompare(String(upPor.get(b).em)) || a.localeCompare(b));
     const ult = upPor.get(arqs[arqs.length - 1]);
-    const leva = arqs.map(a => ({ u:upPor.get(a), n:contaDoPdf(db, porArq.get(a), id, ctx).podem_vir }))
-      .filter(x => x.n > 0).sort((a, b) => b.n - a.n)[0] || null;
+    /* o botão "trazer" é o "mover para…" de UM PDF: o número dele é o que
+       aquele PDF leva (③ REVISÃO, rodada 3); depois do clique, o próximo */
+    const leva = arqs.map(a => ({ u:upPor.get(a), k:contaDoPdf(db, porArq.get(a), id, ctx) }))
+      .filter(x => x.k.podem_vir > 0).sort((a, b) => b.k.podem_vir - a.k.podem_vir)[0] || null;
     return { arquivo: leva ? leva.u.arquivo : ult.arquivo, hora:horaDe(ult.arquivo), pdfs:arqs.length,
-      no_arquivo:todos.length, aqui:k.aqui, sem_coleta:k.sem_coleta, podem_vir:k.podem_vir,
+      no_arquivo:todos.length, aqui:k.aqui, sem_coleta: leva ? leva.k.sem_coleta : 0, podem_vir: leva ? leva.k.podem_vir : 0,
       pode_trazer: !!leva && (qualquer || !!(pessoa && pessoa.id && leva.u.usuario_id === pessoa.id)) };
   };
   const coletas = d.coletas.map(c => {
