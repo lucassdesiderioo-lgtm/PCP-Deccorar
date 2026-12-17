@@ -679,16 +679,18 @@ const corteDe = (data, inicio) => (H.dia(db, data).coletas.find(c => c.inicio ==
     const regF1 = db.prepare('SELECT * FROM saida_upload WHERE arquivo=?').get(rq.saida.arquivo);
     ok('③3 a confirmação completa o envio que perguntou, e não outro PDF da mesma pessoa', regF2.no_arquivo === 1 && JSON.parse(regF1.proprias).length === 3
        && db.prepare('SELECT COUNT(*) n FROM saida_upload').get().n === 2, JSON.stringify({ regF1, regF2 }));
-    /* 2. a confirmação vale como agora: o PDF subido entre a pergunta e a confirmação não fica dono */
+    /* 2. a confirmação vale como agora: o PDF subido entre a pergunta e a confirmação não fica dono.
+       As horas contam para trás a partir do relógio de verdade, porque a confirmação grava a hora
+       real: com horas fixas (09:00, 10:00, 10:05) o caso reprovava antes das 10:05 (17/12/2026). */
     limparLote(); db.prepare('DELETE FROM saida_upload').run();
     const vv = ins({ horario:c3.id });
     proximos = [venda(vv)];
     H.registrarUpload(db, caminho('1765800000050.pdf'), c3, ANA, { vendas:[vv], novas:1, no_arquivo:1 });
-    db.prepare('UPDATE saida_upload SET em=? WHERE arquivo=?').run(hojeSql+' 09:00:00', '1765800000050.pdf');
+    db.prepare("UPDATE saida_upload SET em=datetime('now','localtime','-3 minutes') WHERE arquivo=?").run('1765800000050.pdf');
     rq = await chamar('POST /api/lote/upload', { pdf:pdf64, saida:c2.id }, BETO);
-    db.prepare('UPDATE saida_upload SET em=? WHERE arquivo=?').run(hojeSql+' 10:00:00', rq.saida.arquivo);
+    db.prepare("UPDATE saida_upload SET em=datetime('now','localtime','-2 minutes') WHERE arquivo=?").run(rq.saida.arquivo);
     H.registrarUpload(db, caminho('1765800000051.pdf'), c3, ANA, { vendas:[vv], novas:0, no_arquivo:1 });
-    db.prepare('UPDATE saida_upload SET em=? WHERE arquivo=?').run(hojeSql+' 10:05:00', '1765800000051.pdf');
+    db.prepare("UPDATE saida_upload SET em=datetime('now','localtime','-1 minutes') WHERE arquivo=?").run('1765800000051.pdf');
     r = await chamar('POST /api/lote/upload', { pdf:pdf64, saida:c2.id, mover_repetidas:true, arquivo_pergunta:rq.saida.arquivo }, BETO);
     pa = H.painelUpload(db, ANA, false);
     ok('③3 a venda trocada pela confirmação é da coleta certa, e a de antes não oferece trazê-la de volta',
