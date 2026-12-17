@@ -1,4 +1,8 @@
-> **STATUS · 15/12/2026 — APROVADA PELO DONO ("aprovado como está") · CONSTRUÍDA, FALTA SUBIR** ·
+> **STATUS · 17/12/2026 — CONCLUÍDA · NO AR DESDE 17/12/2026** (PR #397): o dono fez o
+> deploy e disse *"deu tudo certo no deploy"*. A spec foi para `docs/arquivo/`.
+> ⚠️ **Ainda não provado com dado real:** a primeira tabela criada na 610 por
+> alguém da fábrica e uma revenda apontada para ela. ·
+> ~~**STATUS · 15/12/2026 — APROVADA PELO DONO ("aprovado como está") · CONSTRUÍDA, FALTA SUBIR**~~ ·
 > as perguntas P1 a P5 da §8 ficaram com as sugestões. Cartão **R-SMR-07** em
 > `docs/regras/sobmedida.md`; `tecido/teste/revenda.test.js` (6 casos novos).
 > **Mudou na construção:** a recusa do T5 é **400** (`tabela_em_uso`), e não 409 —

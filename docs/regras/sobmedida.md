@@ -250,7 +250,7 @@
 - **Por quê:** decisão do dono (15/12/2026, spec `SOBMEDIDA-TABELAS-DE-DESCONTO`): *"precisa ser possível escrever novas tabelas de desconto"*. Apagar deixaria revenda e histórico apontando para o nada; desativar a tabela de uma revenda ativa faria o preço dela virar "falta lançar" de repente.
 - **Exceções:** nenhuma. O pedido já enviado não muda (R-SMP-01).
 - **Teste que trava:** `tecido/teste/revenda.test.js` (sem a recusa do desativar reprova 1; o ausente apagando o desconto reprova 1; reativar a revenda numa tabela desativada reprova 1) · `tecido/teste/pedido.test.js` (renomear não muda o pedido enviado).
-- **Status:** construído em 15/12/2026, falta subir.
+- **Status:** no ar desde 17/12/2026 (PR #397).
 
 ---
 

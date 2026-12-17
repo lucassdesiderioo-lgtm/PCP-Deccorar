@@ -311,7 +311,7 @@
   "R-SMR-04": "3b54b0a2a79e29b5",
   "R-SMR-05": "f6b178c05f742ec4",
   "R-SMR-06": "c854b0655f276804",
-  "R-SMR-07": "eb3a8d1cfbb5c490",
+  "R-SMR-07": "1d2db2d562fd46f9",
   "R-SMS-01": "57c9d4010220dec6",
   "R-SMS-02": "0226b070366f6722",
   "R-SMS-03": "c3046be43a4d419e",
@@ -894,7 +894,8 @@
     "12/12/2026 — O canal também não se troca quando a revenda já teve um pedido enviado, mesmo que ele tenha sido cancelado depois.",
     "12/12/2026 — no ar: a venda do Mercado Livre ligada ao pedido do sob medida (fase 1) passou a valer na fábrica",
     "15/12/2026 — O card das tabelas virou \"Tabelas de desconto\": dá para criar tabela nova, mudar o nome e o desconto, e desativar ou reativar. Tabela nunca se apaga, e não se desativa enquanto uma revenda ativa a usa. A ficha da revenda só oferece as tabelas ativas.",
-    "15/12/2026 — Reativar uma revenda cuja tabela está desativada é recusado: escolha uma tabela ativa junto, ou reative a tabela antes."
+    "15/12/2026 — Reativar uma revenda cuja tabela está desativada é recusado: escolha uma tabela ativa junto, ou reative a tabela antes.",
+    "17/12/2026 — no ar: criar, renomear, desativar e reativar tabela de desconto passou a valer na fábrica"
    ],
    "situacao": "rascunho"
   },
