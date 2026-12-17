@@ -96,6 +96,23 @@ module.exports={rotas:[
    detalhe:(req,d)=>d&&d.mudou?('tabela '+d.nome+': '+
      (d.desconto_anterior==null?'sem percentual':d.desconto_anterior)+' → '+
      d.desconto_centesimos+' centesimos de %'):null},
+  /* Criar, renomear e desativar (spec SOBMEDIDA-TABELAS-DE-DESCONTO): a
+     mesma chave do percentual, sem chave nova. Nunca se apaga. O `detalhe`
+     le o resultado com guarda (§19 do CLAUDE.md). */
+  {metodo:'POST', caminho:'/api/tabelas', permissao:PRECO,
+   manipulador:({corpo,usuario})=>revenda.criarTabela(corpo,usuario),
+   detalhe:(req,d)=>d&&d.nome?('criou a tabela '+d.nome+' ('+
+     (d.desconto_centesimos==null?'sem percentual':d.desconto_centesimos+' centesimos de %')+')'):null},
+  {metodo:'PUT', caminho:'/api/tabelas/:id', permissao:PRECO,
+   manipulador:({params,corpo,usuario})=>revenda.editarTabela(params.id,corpo,usuario),
+   detalhe:(req,d)=>{ if(!d||!d.mudou) return null; const p=[];
+     if(d.nome_anterior) p.push('nome '+d.nome_anterior+' → '+d.nome);
+     if(d.desconto_mudou) p.push('desconto '+(d.desconto_anterior==null?'sem percentual':d.desconto_anterior)+
+       ' → '+(d.desconto_centesimos==null?'sem percentual':d.desconto_centesimos)+' centesimos de %');
+     return 'tabela '+d.nome+': '+p.join('; '); }},
+  {metodo:'PUT', caminho:'/api/tabelas/:id/ativo', permissao:PRECO,
+   manipulador:({params,corpo,usuario})=>revenda.ativarTabela(params.id,corpo&&corpo.ativo,usuario),
+   detalhe:(req,d)=>d&&d.mudou?((d.ativo?'reativou':'desativou')+' a tabela '+d.nome):null},
   {metodo:'GET', caminho:'/api/tabelas/:id/historico', permissao:'preco.ver',
    manipulador:({params})=>revenda.historicoTabela(params.id)},
 

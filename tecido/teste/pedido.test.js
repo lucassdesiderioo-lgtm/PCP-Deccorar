@@ -197,11 +197,15 @@ module.exports=[
   catalogo.definirPrecoColecao(b.c1.id,20000,DIRETOR);
   revendas.definirDescontoTabela(revendas.tabelas()[0].id,5000,DIRETOR);
   revendas.editar(rev.id,{desconto_centesimos:0},DIRETOR);
+  const nomeAntes=revendas.tabelas()[0].nome;
+  revendas.editarTabela(revendas.tabelas()[0].id,{nome:'Renomeada'},DIRETOR);  // SOBMEDIDA-TABELAS-DE-DESCONTO, T8
 
   const depois=pedido.porId(p.id);
   igual(depois.preco.valor_total_centavos,20900,'o subtotal Deccorar e o do envio');
   igual(depois.preco.valor_revenda_centavos,17870,'e o da revenda tambem');
   igual(depois.preco.tabela.desconto_centesimos,1000,'a tabela gravada e a daquele dia');
+  igual(depois.preco.tabela.nome,nomeAntes,'renomear a tabela depois nao muda o nome no pedido enviado');
+  revendas.editarTabela(revendas.tabelas()[0].id,{nome:nomeAntes},DIRETOR);
   catalogo.definirPrecoColecao(b.c1.id,11000,DIRETOR);
 }},
 

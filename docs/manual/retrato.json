@@ -306,11 +306,12 @@
   "R-SMQ-04": "36b1365d540bbf7b",
   "R-SMQ-05": "24392e1a9f266280",
   "R-SMR-01": "9117af5adcd67691",
-  "R-SMR-02": "5110242204089e72",
+  "R-SMR-02": "87894719ab3da407",
   "R-SMR-03": "123a64cdce438cc2",
   "R-SMR-04": "3b54b0a2a79e29b5",
   "R-SMR-05": "f6b178c05f742ec4",
   "R-SMR-06": "c854b0655f276804",
+  "R-SMR-07": "eb3a8d1cfbb5c490",
   "R-SMS-01": "57c9d4010220dec6",
   "R-SMS-02": "0226b070366f6722",
   "R-SMS-03": "c3046be43a4d419e",
@@ -874,7 +875,8 @@
    ],
    "corpo": "da39a3ee5e6b4b0d",
    "linhas": [
-    "21/11/2026 — ficha criada em rascunho"
+    "21/11/2026 — ficha criada em rascunho",
+    "15/12/2026 — As tabelas de desconto da revenda agora se criam na 610, além de A, B e C. A tabela nova sem desconto aparece como \"falta lançar\" no preço da revenda, como as outras."
    ],
    "situacao": "rascunho"
   },
@@ -890,7 +892,9 @@
     "12/12/2026 — A revenda ganhou o campo Canal: \"Revenda\" ou \"Mercado Livre\". A do Mercado Livre não tem limite de crédito nem boleto, e o canal não se troca depois de um pedido enviado.",
     "12/12/2026 — A revenda do Mercado Livre não mostra crédito nem o campo de limite, e o canal também não se troca quando um rascunho já tem a venda do ML.",
     "12/12/2026 — O canal também não se troca quando a revenda já teve um pedido enviado, mesmo que ele tenha sido cancelado depois.",
-    "12/12/2026 — no ar: a venda do Mercado Livre ligada ao pedido do sob medida (fase 1) passou a valer na fábrica"
+    "12/12/2026 — no ar: a venda do Mercado Livre ligada ao pedido do sob medida (fase 1) passou a valer na fábrica",
+    "15/12/2026 — O card das tabelas virou \"Tabelas de desconto\": dá para criar tabela nova, mudar o nome e o desconto, e desativar ou reativar. Tabela nunca se apaga, e não se desativa enquanto uma revenda ativa a usa. A ficha da revenda só oferece as tabelas ativas.",
+    "15/12/2026 — Reativar uma revenda cuja tabela está desativada é recusado: escolha uma tabela ativa junto, ou reative a tabela antes."
    ],
    "situacao": "rascunho"
   },
