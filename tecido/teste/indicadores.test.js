@@ -28,6 +28,20 @@ const tecido=require('../dominio/tecido');
 const config=require('../nucleo/config');
 const pessoas=require('../nucleo/pessoas');
 
+/* AS DATAS DOS CASOS ANDAM COM O CALENDÁRIO (17/12/2026). Elas foram escritas
+   em setembro e outubro de 2026, e o painel só olha os últimos 90 dias: no 90º
+   dia o caso da mediana começou a reprovar, e os outros iriam atrás. `D()` leva
+   cada data para perto de hoje, sempre um número inteiro de SEMANAS para trás
+   (o dia da semana não muda: a sexta continua sexta), com a mais nova
+   (20/10) nunca depois de hoje. */
+const D=(()=>{
+  const hoje=new Date(); const h=Date.UTC(hoje.getFullYear(),hoje.getMonth(),hoje.getDate());
+  const semanas=Math.floor((h-Date.UTC(2026,9,20))/86400000/7);
+  const desloca=semanas*7*86400000;
+  return t=>t.replace(/(\d{4})-(\d{2})-(\d{2})/g,(_,a,m,d)=>
+    new Date(Date.UTC(+a,+m-1,+d)+desloca).toISOString().slice(0,10));
+})();
+
 /* Funcao que ainda nao existe da VERMELHO, nunca derruba a rodada: suite que
    morre no meio faz o defeito aparecer como "travou" em vez de falhar, e os
    casos de baixo nunca rodam (§7-B do CLAUDE.md, armadilha #33). */
@@ -108,7 +122,7 @@ function aprovado(pecas,quem,vendedorId){
   const b=cena();
   const p=pedido.criar({revenda_id:revendaCom(vendedorId).id, tipo:'pedido'},DIRETOR);
   (pecas||[{}]).forEach(x=>pedido.acrescentarItem(p.id,peca(b,x),DIRETOR));
-  pedido.enviar(p.id,DIRETOR,'2026-09-22 10:00');
+  pedido.enviar(p.id,DIRETOR,D('2026-09-22 10:00'));
   return pedido.aprovar(p.id,quem||RENATO);
 }
 
@@ -156,7 +170,7 @@ const horasAtras=(db,h)=>db.prepare(
 
 // Meia hora em cada uma das seis etiquetas da persiana, num dia so.
 function meiaHoraEmTudo(db,p,n,dia){
-  const d=dia||'2026-09-23';
+  const d=dia||D('2026-09-23');
   let h=8;
   for(const c of ['tubo','base','tecido','montagem','revisao','embalagem']){
     const codigo=cod(p,c,n);
@@ -200,7 +214,7 @@ module.exports=[
   const p=aprovado(); ateOFim(p,1);
   meiaHoraEmTudo(db,p,1);
   // A montagem "levou" tres horas: e o exemplo escrito na propria §4.17.
-  dur(db,cod(p,'montagem'),'2026-09-23 11:00:00','2026-09-23 14:00:00');
+  dur(db,cod(p,'montagem'),D('2026-09-23 11:00:00'),D('2026-09-23 14:00:00'));
 
   const r=ind('painel',{});
   const esf=bloco(r,'esforco'), m2=bloco(r,'porM2'), pr=bloco(r,'produtividade');
@@ -217,7 +231,7 @@ module.exports=[
   limpar(db);
   const p=aprovado(); ateOFim(p,1);
   meiaHoraEmTudo(db,p,1);
-  dur(db,cod(p,'montagem'),'2026-09-23 11:00:00','2026-09-23 14:00:00');
+  dur(db,cod(p,'montagem'),D('2026-09-23 11:00:00'),D('2026-09-23 14:00:00'));
 
   const s=bloco(ind('painel',{}),'suspeitos');
   igual(s.lista.length,1,'um so');
@@ -260,7 +274,7 @@ module.exports=[
   limpar(db);
   const p=aprovado(); ateOFim(p,1);
   meiaHoraEmTudo(db,p,1);
-  dur(db,cod(p,'montagem'),'2026-09-23 11:00:00','2026-09-23 14:00:00');
+  dur(db,cod(p,'montagem'),D('2026-09-23 11:00:00'),D('2026-09-23 14:00:00'));
   igual(bloco(ind('painel',{}),'suspeitos').lista.length,1,'com 2 h de limite, as 3 h sao suspeitas');
   config.gravar('bipeAbertoMaxHoras','4','teste');
   igual(bloco(ind('painel',{}),'suspeitos').lista.length,0,'com 4 h, nao sao mais');
@@ -298,7 +312,7 @@ module.exports=[
   ateOFim(p,1); ateOFim(p,2);
   meiaHoraEmTudo(db,p,1); meiaHoraEmTudo(db,p,2);
   // So a peca 2 tem um bipe estourado.
-  dur(db,cod(p,'montagem',2),'2026-09-23 11:00:00','2026-09-23 14:00:00');
+  dur(db,cod(p,'montagem',2),D('2026-09-23 11:00:00'),D('2026-09-23 14:00:00'));
   const e=bloco(ind('painel',{}),'esforco');
   igual(e.pecas_completas,1,'so a peca 1 conta');
   igual(e.pecas_incompletas,1,'e a outra e dita, nao escondida');
@@ -428,8 +442,8 @@ module.exports=[
   // Quatro de uma hora, e um enviado na sexta 18h aprovado na segunda 9h.
   const horas=[1,1,1,1,63];
   ps.forEach((p,i)=>db.prepare(
-    "UPDATE sm_pedido SET enviado_em='2026-09-18 09:00:00', "+
-    "aprovado_em=datetime('2026-09-18 09:00:00','+'||?||' hours') WHERE id=?")
+    D("UPDATE sm_pedido SET enviado_em='2026-09-18 09:00:00', ")+
+    D("aprovado_em=datetime('2026-09-18 09:00:00','+'||?||' hours') WHERE id=?"))
     .run(String(horas[i]),p.id));
 
   const a=bloco(ind('painel',{}),'aprovacao');
@@ -446,10 +460,10 @@ module.exports=[
   limpar(db);
   const a1=aprovado(null,RENATO,7);
   const a2=aprovado(null,CARLA,8);
-  db.prepare("UPDATE sm_pedido SET enviado_em='2026-09-18 09:00:00', "+
-    "aprovado_em=datetime('2026-09-18 09:00:00','+2 hours') WHERE id=?").run(a1.id);
-  db.prepare("UPDATE sm_pedido SET enviado_em='2026-09-18 09:00:00', "+
-    "aprovado_em=datetime('2026-09-18 09:00:00','+8 hours') WHERE id=?").run(a2.id);
+  db.prepare(D("UPDATE sm_pedido SET enviado_em='2026-09-18 09:00:00', ")+
+    D("aprovado_em=datetime('2026-09-18 09:00:00','+2 hours') WHERE id=?")).run(a1.id);
+  db.prepare(D("UPDATE sm_pedido SET enviado_em='2026-09-18 09:00:00', ")+
+    D("aprovado_em=datetime('2026-09-18 09:00:00','+8 hours') WHERE id=?")).run(a2.id);
   const a=bloco(ind('painel',{}),'aprovacao');
   perto(acha(a.vendedores,'vendedor','Renato').horas_mediana,2,'o Renato',0.01);
   perto(acha(a.vendedores,'vendedor','Carla').horas_mediana,8,'a Carla',0.01);
@@ -461,7 +475,7 @@ module.exports=[
   const b=cena();
   const p=pedido.criar({revenda_id:revendaCom().id, tipo:'pedido'},DIRETOR);
   pedido.acrescentarItem(p.id,peca(b),DIRETOR);
-  pedido.enviar(p.id,DIRETOR,'2026-09-22 10:00');
+  pedido.enviar(p.id,DIRETOR,D('2026-09-22 10:00'));
   const a=bloco(ind('painel',{}),'aprovacao');
   igual((a.vendedores||[]).length,0,'quem ainda nao aprovou nao tem tempo de aprovacao — tem espera');
   igual(a.nada,'nunca','e a tela diz que nao ha nenhum, em vez de escrever zero hora');
@@ -476,7 +490,7 @@ module.exports=[
   aprovado();                                     // este ja andou
   const p=pedido.criar({revenda_id:revendaCom().id, tipo:'pedido'},DIRETOR);
   pedido.acrescentarItem(p.id,peca(b),DIRETOR);
-  pedido.enviar(p.id,DIRETOR,'2026-09-22 10:00');
+  pedido.enviar(p.id,DIRETOR,D('2026-09-22 10:00'));
 
   const par=bloco(ind('painel',{}),'parados');
   igual(par.lista.length,1,'so o que espera aprovacao');
@@ -490,8 +504,8 @@ module.exports=[
   const b=cena();
   const p=pedido.criar({revenda_id:revendaCom().id, tipo:'pedido'},DIRETOR);
   pedido.acrescentarItem(p.id,peca(b),DIRETOR);
-  pedido.enviar(p.id,DIRETOR,'2026-09-22 10:00');
-  db.prepare("UPDATE sm_pedido SET prazo_atual='2026-01-05' WHERE id=?").run(p.id);
+  pedido.enviar(p.id,DIRETOR,D('2026-09-22 10:00'));
+  db.prepare(D("UPDATE sm_pedido SET prazo_atual='2026-01-05' WHERE id=?")).run(p.id);
   const l=bloco(ind('painel',{}),'parados').lista[0];
   /* Zerar apagaria o sinal e deixaria o atrasado com a mesma cara de quem
      vence hoje — o MAX(0,…) do saldo do PCP pela porta do prazo. */
@@ -507,8 +521,8 @@ module.exports=[
   /* Prometido para o dia 1, negociado para o 20, pronto no 10: cumpriu o
      negociado e furou o prometido. Um numero so esconderia metade — e e
      sempre a metade ruim (§4.9). */
-  db.prepare("UPDATE sm_pedido SET prazo_prometido='2026-10-01', prazo_atual='2026-10-20', "+
-    "pronto_em='2026-10-10 15:00:00' WHERE id=?").run(p.id);
+  db.prepare(D("UPDATE sm_pedido SET prazo_prometido='2026-10-01', prazo_atual='2026-10-20', ")+
+    D("pronto_em='2026-10-10 15:00:00' WHERE id=?")).run(p.id);
   const pz=bloco(ind('painel',{}),'prazo');
   igual(pz.prontos,1,'um pedido pronto');
   igual(pz.cumpriu_prometido,0,'furou o prometido');
@@ -529,8 +543,8 @@ module.exports=[
  executar({igual,db}){
   limpar(db);
   const p=aprovado(); ateOFim(p,1);
-  db.prepare("UPDATE sm_pedido SET prazo_prometido='2026-10-20', prazo_atual='2026-10-20', "+
-    "pronto_em='2026-10-10 15:00:00' WHERE id=?").run(p.id);
+  db.prepare(D("UPDATE sm_pedido SET prazo_prometido='2026-10-20', prazo_atual='2026-10-20', ")+
+    D("pronto_em='2026-10-10 15:00:00' WHERE id=?")).run(p.id);
   const pz=bloco(ind('painel',{}),'prazo');
   igual(pz.cumpriu_prometido,1,'prometido');
   igual(pz.cumpriu_negociado,1,'negociado');
