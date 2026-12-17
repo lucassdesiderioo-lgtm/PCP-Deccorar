@@ -367,7 +367,7 @@ module.exports=function(app,db){
          simples de trocar a coleta dele. Aqui só se guarda QUAIS caixas já
          existiam — com a mesma régua do religar (pack e venda batendo) —; o
          upload pergunta antes de mover, e só move com `mover_repetidas`. */
-      const repIds=new Set();
+      const repIds=new Set(), novosIds=[];
       function guardarRepetida(o){
         const e=chaveEnvio(o);
         for(const v of achaRepetida.all(o.packId||null,o.packId||null,o.venda||null,o.venda||null,e,e,e?'%"'+e+'"%':null)){
@@ -488,7 +488,7 @@ module.exports=function(app,db){
         if(!o.sku) semsku++;
         if(o.modalidade==='coleta') coleta++;
         const modGravada=(o.modalidade==='agencia'||o.modalidade==='coleta')?o.modalidade:null;
-        const r=ins.run(sku||null,o.cor,o.buyer,o.city,o.nf,o.packId,o.venda,JSON.stringify(o.codes||[]),fname,o.labelPage,o.danfePage,est,motivo,o.descricao||null,o.despacharEm||null,modGravada,o.envio||null); novos++;
+        const r=ins.run(sku||null,o.cor,o.buyer,o.city,o.nf,o.packId,o.venda,JSON.stringify(o.codes||[]),fname,o.labelPage,o.danfePage,est,motivo,o.descricao||null,o.despacharEm||null,modGravada,o.envio||null); novos++; novosIds.push(Number(r.lastInsertRowid));
         if(saida){
           const m=SAIDAS.motivoSemMarca(saida,{despacharEm:o.despacharEm||null, modalidade:modGravada});
           if(m) marca[m]++; else { marcar.run(saida.id, r.lastInsertRowid); marca.marcadas++; }
@@ -512,8 +512,9 @@ module.exports=function(app,db){
          por fora, sem conferencia e com o saldo 1 acima. */
       /* quem subiu este PDF numa saída: é quem pode trocar a coleta dele depois
          (coleta_horario.moverPdf). Falhar aqui não derruba o upload. */
-      if(novos){ try{ SAIDAS.registrarUpload(db, fname, saida, QUEM.pessoa(req)); }
-        catch(e){ console.error('[upload] registrar quem subiu: '+e.message); } }
+      /* desde 15/12/2026 TODO PDF fica registrado, também o que não trouxe venda
+         nova (o mesmo PDF subido de novo), com as vendas que ele trazia: é a
+         conta do arquivo que a 103 mostra ("N vendas nesta coleta"). */
       /* as repetidas que estão em outra coleta: pergunta (`repetidas_fora`), ou
          move, se a pessoa já confirmou (`mover_repetidas`). Falhar aqui não
          derruba o upload: a resposta diz o motivo. */
@@ -525,6 +526,20 @@ module.exports=function(app,db){
           else repetidasFora=SAIDAS.repetidasFora(db,[...repIds],saida);
         }catch(e){ repetidasMovidas={erro:e.message}; }
       }
+      /* desde 15/12/2026 TODO PDF fica registrado, também o que não trouxe venda
+         nova (o mesmo PDF subido de novo), com as vendas que ele trazia: é a
+         conta do arquivo que a 103 mostra ("N vendas nesta coleta"). De quem é
+         cada venda (as `proprias`) o registro decide pelo que ficou na saída
+         dele (③ REVISÃO). */
+      try{
+        SAIDAS.registrarUpload(db, fname, saida, QUEM.pessoa(req), { vendas:[...novosIds, ...repIds], novas:novos, no_arquivo:orders.length,
+          confirmacao: !!(req.body && req.body.mover_repetidas===true), pergunta: req.body && req.body.arquivo_pergunta });
+      }catch(e){ console.error('[upload] registrar quem subiu: '+e.message); }
+      /* a conta do arquivo, depois de mover: onde está cada venda dele agora */
+      let noPdf=null;
+      try{ noPdf=Object.assign({no_arquivo:orders.length, novas:novos},
+        SAIDAS.contaDoPdf(db,[...novosIds,...repIds], saida ? saida.id : null)); }
+      catch(e){ console.error('[upload] a conta do arquivo: '+e.message); }
       const se=gravarSemEtiqueta((orders.conta&&orders.conta.semEtiqueta)||[], fname);
       /* E A CONTA QUE NAO FECHA SEM EXPLICACAO TAMBEM FICA (central de
          pendencias, fase 2): o aviso do upload aparecia uma vez e sumia. */
@@ -556,7 +571,7 @@ module.exports=function(app,db){
                 saida: saida ? Object.assign({id:saida.id, tipo:saida.tipo, rotulo:SAIDAS.rotulo(saida),
                          arquivo:require('path').basename(fname)}, marca)
                      : {sem_saida:true, dia_seguinte:diaSeguinte},
-                repetidas_fora:repetidasFora, repetidas_movidas:repetidasMovidas,
+                repetidas_fora:repetidasFora, repetidas_movidas:repetidasMovidas, no_pdf:noPdf,
                 desconhecidos:Object.keys(desconhecidos).map(k=>({sku:k,qtd:desconhecidos[k]}))});
     }catch(e){ console.error(e); res.status(500).json({erro:String(e.message||e)}); }
   });
