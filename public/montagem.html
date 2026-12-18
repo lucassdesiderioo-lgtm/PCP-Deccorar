@@ -31,7 +31,20 @@
   .steps{display:flex;justify-content:center;gap:10px;margin-top:14px}
   .chip{font-size:13px;padding:6px 12px;border-radius:20px;border:1px solid var(--line);color:var(--muted)}
   .chip.done{background:#e7f5eb;border-color:#a9d8b4;color:#2e7d32}
-  #scan{position:absolute;left:-9999px;opacity:0}
+  /* O CAMPO DO BIPE FICA VISIVEL (CONSERTO de 18/12/2026, armadilha do §12
+       "campo invisivel no iPad"): fora da tela, o Safari do iPad pode tirar o
+       foco dele e o bipe do leitor nao chega a lugar nenhum. Nesse dia a 102 nao
+       comecava a embalagem no tablet, e no computador sim. Ele mora no CABECALHO,
+       e nao em cima do banner: no iPad deitado (1024 x 768) os botoes do aviso
+       "fora da prioridade" e a observacao da "Peca com defeito" ja terminavam
+       rente ao fim da tela, e um campo a mais em cima deles os empurrava para
+       fora (achado do testador de tela). Fonte de 17 px: abaixo de 16 o iPad da
+       zoom ao focar. */
+  header{flex-wrap:wrap}
+  #scan{flex:1 1 180px;min-width:160px;max-width:340px;height:38px;padding:0 12px;box-sizing:border-box;
+        font-size:17px;font-family:ui-monospace,monospace;text-align:center;letter-spacing:1px;
+        background:var(--panel);border:2px solid var(--line);border-radius:10px;color:var(--txt)}
+  #scan:focus{outline:none;border-color:#b26a00}
   .stats{font-size:13px;color:var(--muted);text-align:center;margin-top:10px}.stats b{color:var(--txt)}
   .fila{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:14px;margin-top:16px}
   .ft{font-size:12px;color:var(--muted);text-transform:uppercase;letter-spacing:.5px;margin-bottom:10px}
@@ -77,6 +90,8 @@
   .fora .bd1{border:0;background:var(--red);color:#fff}.fora .bd2{border:1px solid #c9d1db;background:#fff;color:#3b4552;font-weight:700}
 </style></head><body>
 <header><div class="mark">M</div><div><h1>Embalagem</h1><div class="sub">Bipa SKU · bipa kit · bipa SKU pra finalizar</div></div>
+  <input id="scan" autocomplete="off" autocorrect="off" autocapitalize="characters"
+   spellcheck="false" inputmode="text" placeholder="bipe aqui" aria-label="Bipe o código do SKU ou do kit">
 <div class="links"><a class="link" href="/embalagem">Etiqueta de Venda</a><a class="link" href="/painel">Painel</a></div></header>
 <div class="wrap">
   <div class="banner" id="banner"></div>
@@ -86,7 +101,6 @@
   <!-- PECA COM DEFEITO (EMBALAGEM-DEFEITO-VOLTA, R-EMB-11, 21/11/2026): so persiana.
        Quem embala decide sozinho, com motivo; a peca volta para a Revisao. -->
   <div id="defPainel" style="display:none;border:1px solid #efb1ad;background:#fbe9e8;border-radius:14px;padding:18px;margin:0 0 14px"></div>
-  <input id="scan" autocomplete="off">
   <div class="stats" id="stats"></div>
   <div id="foraPainel" class="fora" style="display:none"></div>
   <div id="faixa"></div>
@@ -581,7 +595,8 @@ const scan=$('#scan');
 const keep=()=>{ var a=document.activeElement; if(a && a.id==='defObs') return; if(a!==scan) scan.focus({preventScroll:true}); };
 scan.addEventListener('blur',()=>setTimeout(keep,50));
 document.addEventListener('click',e=>{ if(!e.target.closest('button,a,input')) keep(); });
-scan.addEventListener('keydown',e=>{ if(e.key==='Enter'){ e.preventDefault(); const v=scan.value.trim(); scan.value=''; handle(v); } });
+/* Enter ou Tab: alguns leitores terminam o codigo com Tab (§12) */
+scan.addEventListener('keydown',e=>{ if(e.key==='Enter'||e.key==='Tab'){ e.preventDefault(); const v=scan.value.trim(); scan.value=''; handle(v); } });
 scan.focus();
 function beep(ok){ try{const a=new (window.AudioContext||window.webkitAudioContext)();const o=a.createOscillator(),g=a.createGain();o.connect(g);g.connect(a.destination);o.frequency.value=ok?820:240;g.gain.value=.05;o.start();setTimeout(()=>{o.stop();a.close();},ok?100:220);}catch(e){} }
 load(); setInterval(()=>{ if(!emb) load(); },4000);
