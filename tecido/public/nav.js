@@ -158,6 +158,12 @@ fetch(BASE+'/api/eu',{credentials:'same-origin'})
   if(typeof window!=='undefined' && window.__pendCaixa) return;
   var sc=document.createElement('script'); sc.src='/pendencias_aviso.js'; document.head.appendChild(sc);
 })();
+/* A SESSÃO QUE CAI SEM USO (LOGIN-PESSOAL fase 2): o mesmo sessao_aviso.js da
+   medida padrão — o aviso de toque, o "vai encerrar em 1 minuto" e a volta ao PIN. */
+(function(){
+  if(typeof window!=='undefined' && window.__sessaoAviso) return;
+  var sc=document.createElement('script'); sc.src='/sessao_aviso.js'; document.head.appendChild(sc);
+})();
 /* O "?" DE TODA TELA (spec MANUAL-DO-SISTEMA, fase 1, 21/11/2026): o mesmo
    manual_ajuda.js da medida padrão. Ele acha a barra daqui (`.sessao .menuBt`)
    e pergunta a ficha pela rota /sobmedida/...; sem `manual.ler`, nada nasce. */

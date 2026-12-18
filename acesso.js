@@ -206,6 +206,14 @@ module.exports = function(app, db){
     const cu = db.prepare("SELECT name FROM pragma_table_info('usuarios')").all().map(c => c.name);
     if(cu.length && cu.indexOf('nivel') < 0) db.exec("ALTER TABLE usuarios ADD COLUMN nivel TEXT");
   }catch(e){ console.log('[acesso] coluna usuarios.nivel falhou: '+e.message); }
+  /* As duas marcas da sessao (LOGIN-PESSOAL fase 2): o dono e o auth.js; o ALTER
+     guardado repete aqui pela mesma razao do nivel (a rota da 901 mora aqui). */
+  ['sessao_sem_corte','sessao_sem_inativo'].forEach(col => {
+    try{
+      const cu = db.prepare("SELECT name FROM pragma_table_info('usuarios')").all().map(c => c.name);
+      if(cu.length && cu.indexOf(col) < 0) db.exec('ALTER TABLE usuarios ADD COLUMN '+col+' INTEGER');
+    }catch(e){ console.log('[acesso] coluna usuarios.'+col+' falhou: '+e.message); }
+  });
 
   // Auditoria (Fase 4): registra o que MUDA coisas. Nunca lanca (log nao pode
   // derrubar a acao). IP e nome ficam junto do id (sobrevive a desativacao).
@@ -597,7 +605,9 @@ module.exports = function(app, db){
     const setores = db.prepare(`SELECT s.nome, s.nivel FROM usuario_setor us
       JOIN setores s ON s.id=us.setor_id WHERE us.usuario_id=? ORDER BY s.nome`).all(uid);
     const nv = db.prepare('SELECT nivel FROM usuarios WHERE id=?').get(uid);
-    res.json({ usuario_id:uid, setores, permissoes:[...permissoesDe(uid)].sort(), nivel:(nv && nv.nivel) || 'operacao' });
+    let ss = null; try{ ss = db.prepare('SELECT sessao_sem_corte, sessao_sem_inativo FROM usuarios WHERE id=?').get(uid); }catch(e){}
+    res.json({ usuario_id:uid, setores, permissoes:[...permissoesDe(uid)].sort(), nivel:(nv && nv.nivel) || 'operacao',
+      sessao:{ sem_corte:!!(ss && ss.sessao_sem_corte), sem_inativo:!!(ss && ss.sessao_sem_inativo) } });
   });
 
   // ══════════════ FASE 2 — tela de cadastro (le o registro) ══════════════
@@ -1289,6 +1299,10 @@ module.exports = function(app, db){
     /* Os dois tempos minimos da bancada (906, AJUSTE de 24/11/2026): ler e
        mudar sao do nivel Admin, como o segundo bipe. */
     if(eq('/api/config/tempos-minimos')) return '@admin';
+    /* A hora do corte da sessao e os minutos sem uso (906, LOGIN-PESSOAL fase
+       2): ler, quem e nivel Admin; mudar, so o Admin Geral (sao de seguranca). */
+    if(M !== 'GET' && eq('/api/config/sessao')) return '@ag';
+    if(eq('/api/config/sessao')) return '@admin';
     /* Os dias da etiqueta de producao parada (PRODUCAO-MAPA-E-MOTOR v7,
        §14.3): le quem imprime ou corrige; muda quem corrige, na 906. */
     if(M !== 'GET' && eq('/api/config/etiqueta-parada')) return 'producao.corrigir';
@@ -1507,6 +1521,30 @@ module.exports = function(app, db){
     sincronizarAreas(uid);
     auditar(req, 'sistema', 'usuario_nivel', String(uid), (u.nivel || '—') + ' → ' + nivel + ' (' + u.nome + ')');
     res.json({ ok:true, nivel });
+  });
+
+  /* AS DUAS MARCAS DE QUEM NAO CAI (LOGIN-PESSOAL fase 2, 18/12/2026, decisao
+     do dono): "nao cai no corte diario" e "nao cai por falta de uso". A TV
+     ("Painel da fabrica") ganha as duas. SO O ADMIN GERAL MARCA, como o nivel
+     (sao de seguranca: tirar a pessoa da regra e deixar o tablet aberto no nome
+     dela). Campo ausente fica como estava; o antes e o depois vao a auditoria. */
+  app.post('/api/acesso/usuario/:id/sessao', (req, res) => {
+    if(!soAdmin(req, res)) return;
+    if(!req.usuario || !ehAdminGeral(req.usuario.id)) return res.status(403).json({ erro:'Só o Admin Geral marca quem não cai da sessão.' });
+    const uid = +req.params.id;
+    let u;
+    try{ u = db.prepare('SELECT id,nome,sessao_sem_corte,sessao_sem_inativo FROM usuarios WHERE id=?').get(uid); }
+    catch(e){ return res.status(500).json({ erro:'As marcas da sessão não existem neste banco.' }); }
+    if(!u) return res.status(404).json({ erro:'pessoa não encontrada' });
+    const b = req.body || {};
+    for(const k of ['sem_corte','sem_inativo']) if(b[k] !== undefined && typeof b[k] !== 'boolean')
+      return res.status(400).json({ erro:'Marque ou desmarque (verdadeiro ou falso): '+k+'.' });
+    const novo = { sem_corte: b.sem_corte === undefined ? !!u.sessao_sem_corte : b.sem_corte,
+                   sem_inativo: b.sem_inativo === undefined ? !!u.sessao_sem_inativo : b.sem_inativo };
+    db.prepare('UPDATE usuarios SET sessao_sem_corte=?, sessao_sem_inativo=? WHERE id=?').run(novo.sem_corte?1:0, novo.sem_inativo?1:0, uid);
+    const t = (a, z) => (a?'sim':'não')+' → '+(z?'sim':'não');
+    auditar(req, 'sistema', 'usuario_sessao', String(uid), u.nome+': não cai no corte '+t(!!u.sessao_sem_corte, novo.sem_corte)+' · não cai por falta de uso '+t(!!u.sessao_sem_inativo, novo.sem_inativo));
+    res.json({ ok:true, sessao:novo });
   });
 
   function sincronizarAreas(uid){

@@ -2,6 +2,9 @@ const crypto=require('crypto'), fs=require('fs'), path=require('path');
 // Para onde a pessoa vai (login, /setor e as duas barras): dono unico.
 const {destino}=require('./destino');
 const QUEM=require('./quem');
+/* O relogio da sessao (LOGIN-PESSOAL fase 2): em producao e so o relogio do
+   servidor; os testes trocam a hora para o corte das 05:00 e os minutos sem uso. */
+const RELOGIO=require('./relogio');
 
 const AREAS=[
   {id:'admin',       nome:'Admin (controle geral)'},
@@ -101,7 +104,7 @@ const API_ADMIN=['/api/teste','/api/usuarios','/api/estoque','/api/alvo','/api/b
 const LIVRE=['/login','/login.html','/nav.js','/favicon.ico'];
 
 module.exports=function(app, db){
-  db.exec("CREATE TABLE IF NOT EXISTS usuarios(id INTEGER PRIMARY KEY AUTOINCREMENT, nome TEXT NOT NULL, salt TEXT NOT NULL, pin_hash TEXT NOT NULL, areas TEXT NOT NULL DEFAULT '', ativo INTEGER NOT NULL DEFAULT 1, criado_em TEXT DEFAULT (datetime('now','localtime')), pin_curto INTEGER NOT NULL DEFAULT 1, fora_rodizio INTEGER DEFAULT 0, nivel TEXT, pin_trocado_em TEXT)");
+  db.exec("CREATE TABLE IF NOT EXISTS usuarios(id INTEGER PRIMARY KEY AUTOINCREMENT, nome TEXT NOT NULL, salt TEXT NOT NULL, pin_hash TEXT NOT NULL, areas TEXT NOT NULL DEFAULT '', ativo INTEGER NOT NULL DEFAULT 1, criado_em TEXT DEFAULT (datetime('now','localtime')), pin_curto INTEGER NOT NULL DEFAULT 1, fora_rodizio INTEGER DEFAULT 0, nivel TEXT, pin_trocado_em TEXT, sessao_sem_corte INTEGER, sessao_sem_inativo INTEGER)");
   /* PIN DE 6 DIGITOS (ACESSOS-UNIFICADOS fase 5-A, 21/10/2026). `pin_curto=1`
      quer dizer "esta pessoa ainda entra com o PIN de 4 e tem que trocar". O
      hash nao diz o tamanho do PIN, entao a marca e uma coluna: quem ja estava
@@ -146,7 +149,7 @@ module.exports=function(app, db){
   db.exec(`CREATE TABLE IF NOT EXISTS sessao (
       id INTEGER PRIMARY KEY AUTOINCREMENT, usuario_id INTEGER NOT NULL, usuario_nome TEXT,
       entrou_em TEXT DEFAULT (datetime('now','localtime')), saiu_em TEXT, como_saiu TEXT,
-      ip TEXT, aparelho TEXT, derrubada INTEGER);
+      ip TEXT, aparelho TEXT, derrubada INTEGER, ultima_acao TEXT);
     CREATE INDEX IF NOT EXISTS idx_sessao_aberta ON sessao(saiu_em);
     CREATE TABLE IF NOT EXISTS sessao_evento (
       id INTEGER PRIMARY KEY AUTOINCREMENT, sessao_id INTEGER, usuario_id INTEGER, usuario_nome TEXT,
@@ -156,6 +159,89 @@ module.exports=function(app, db){
      toda linha da pessoa, aberta OU fechada (③ REVISAO: a fechada pelo
      bloqueio ou pelo "Sair" voltava a valer depois da troca). No fim (§17). */
   try{ if(db.prepare("SELECT name FROM pragma_table_info('sessao')").all().every(c=>c.name!=='derrubada')) db.exec("ALTER TABLE sessao ADD COLUMN derrubada INTEGER"); }catch(e){ console.log('[auth] coluna derrubada falhou: '+e.message); }
+  /* O CORTE DAS 05:00 E OS MINUTOS SEM USO (LOGIN-PESSOAL fase 2, 18/12/2026).
+     A sessao de todo mundo cai todo dia no corte (config.sessao_corte_hora,
+     05:00) e depois de config.sessao_inatividade_min (15) minutos sem a pessoa
+     fazer nada. "Fazer" e escrever (bipe, salvar) ou o aviso de toque/tecla da
+     tela (POST /api/auth/ativo): a tela que se atualiza sozinha NAO conta, senao
+     o tablet esquecido nunca cairia.
+       - sessao.ultima_acao: a hora da ultima acao (vazia ate a primeira);
+       - usuarios.sessao_sem_corte / sessao_sem_inativo: as duas marcas que so o
+         Admin Geral poe, na 901 (a TV "Painel da fabrica" ganha as duas);
+       - config.sessao_regra_desde: a hora do deploy, gravada UMA vez. O login
+         aberto antes dela vale ate o primeiro corte DEPOIS dela, e nao cai por
+         falta de uso: nenhum tablet cai na hora do deploy.
+     Todas no fim, como o SQLite acrescenta (§17). */
+  try{ if(db.prepare("SELECT name FROM pragma_table_info('sessao')").all().every(c=>c.name!=='ultima_acao')) db.exec("ALTER TABLE sessao ADD COLUMN ultima_acao TEXT"); }catch(e){ console.log('[auth] coluna ultima_acao falhou: '+e.message); }
+  ['sessao_sem_corte','sessao_sem_inativo'].forEach(function(col){
+    try{ if(db.prepare("SELECT name FROM pragma_table_info('usuarios')").all().every(c=>c.name!==col)) db.exec('ALTER TABLE usuarios ADD COLUMN '+col+' INTEGER'); }catch(e){ console.log('[auth] coluna '+col+' falhou: '+e.message); }
+  });
+  /* O auth.js sobe antes de quem cria o `config` (mont_route): cria aqui, com o
+     mesmo schema, senao a marca do deploy nao grava, calada (§10, #28). */
+  db.exec('CREATE TABLE IF NOT EXISTS config (chave TEXT PRIMARY KEY, valor TEXT)');
+  const lerCfg=k=>{ try{ const r=db.prepare('SELECT valor FROM config WHERE chave=?').get(k); return r?r.valor:null; }catch(e){ return null; } };
+  try{ db.prepare("INSERT OR IGNORE INTO config (chave,valor) VALUES ('sessao_regra_desde',?)").run(RELOGIO.agora()); }catch(e){ console.log('[auth] marca da regra da sessao falhou: '+e.message); }
+  const REGRA_DESDE=lerCfg('sessao_regra_desde')||RELOGIO.agora();
+  /* No minimo 3 minutos (③ REVISAO): o aviso de toque sai no maximo um por
+     minuto, e com 1 minuto a sessao caia com a pessoa mexendo na tela. */
+  const CORTE_PADRAO='05:00', INATIVO_PADRAO=15, INATIVO_MIN=3, INATIVO_MAX=480;
+  const HORA_OK=/^([01][0-9]|2[0-3]):[0-5][0-9]$/;
+  /* Valor gravado impossivel vale como o padrao: nunca desliga a regra. */
+  const horaCorte=()=>{ const v=lerCfg('sessao_corte_hora'); return HORA_OK.test(String(v||''))?v:CORTE_PADRAO; };
+  const minutosSemUso=()=>{ const v=Number(lerCfg('sessao_inatividade_min')); return Number.isInteger(v)&&v>=INATIVO_MIN&&v<=INATIVO_MAX?v:INATIVO_PADRAO; };
+  const paraData=t=>{ const [a,m,d]=t.slice(0,10).split('-').map(Number), [h,mi,se]=t.slice(11,19).split(':').map(Number); return new Date(a,m-1,d,h,mi,se||0); };
+  const somarSeg=(t,seg)=>RELOGIO.formatar(new Date(paraData(t).getTime()+seg*1000));
+  /* O ultimo corte que ja passou: hoje no horario, ou ontem se ainda nao chegou. */
+  function ultimoCorte(agora){
+    const c=agora.slice(0,10)+' '+horaCorte()+':00';
+    return agora>=c?c:RELOGIO.somarDias(agora.slice(0,10),-1)+' '+horaCorte()+':00';
+  }
+  /* Por que esta sessao caiu agora (ou null). `ls` e a linha dela; sem linha, e
+     o cookie de antes (sem numero), que so o corte derruba. */
+  /* O corte so derruba quem esta dentro se ele aconteceu DEPOIS do deploy e
+     depois da ultima troca da hora na 906 (③ REVISAO: mudar para uma hora que
+     ja passou hoje derrubava a fabrica inteira no meio do turno). A hora nova
+     vale do proximo corte em diante. */
+  /* O corte que vale agora (ou null): o ultimo na hora de hoje, se ja aconteceu
+     depois da ultima troca da hora; e o ultimo da hora ANTIGA, guardado na
+     troca (③ REVISAO, 2a rodada: sem ele, a sessao que devia ter caido no corte
+     da hora antiga, e o cookie sem numero, voltavam a valer ate o proximo corte
+     na hora nova). Antes do deploy, corte nenhum. */
+  function corteVigente(agora){
+    const mudou=lerCfg('sessao_corte_desde'), novo=ultimoCorte(agora);
+    let c=(!mudou||novo>mudou)?novo:null;
+    const ant=lerCfg('sessao_corte_anterior');
+    if(ant&&(!c||ant>c)) c=ant;
+    return c&&c>REGRA_DESDE?c:null;
+  }
+  function venceu(u,ls,agora){
+    const corte=corteVigente(agora);
+    if(corte){
+      /* O cookie de antes, sem numero, cai no primeiro corte depois do deploy
+         para todo mundo (R-LOG-02), marcado ou nao: ele nao tem linha onde
+         contar o uso, e ficaria aberto para sempre. */
+      if(!ls) return 'corte_diario';
+      if(!u.sessao_sem_corte && (!ls.entrou_em || ls.entrou_em<corte)) return 'corte_diario';
+    }
+    const lim=prazoSemUso(u,ls);
+    if(lim && agora>lim) return 'inativo';
+    return null;
+  }
+  /* A hora em que a sessao cai sem uso, ou null (marcada, ou aberta antes do deploy). */
+  function prazoSemUso(u,ls){
+    if(u.sessao_sem_inativo || !ls || !ls.entrou_em) return null;
+    /* O login de antes do deploy nao cai por falta de uso: cai no corte. Quem
+       so "nao cai no corte" nao teria corte nenhum, entao para ele o uso conta
+       desde o deploy (③ REVISAO: senao ficava aberto para sempre). */
+    let base=ls.entrou_em;
+    if(ls.entrou_em<REGRA_DESDE){ if(!u.sessao_sem_corte) return null; base=REGRA_DESDE; }
+    if(ls.ultima_acao&&ls.ultima_acao>base) base=ls.ultima_acao;
+    return somarSeg(base,minutosSemUso()*60);
+  }
+  function restamSeg(u,ls){
+    const lim=prazoSemUso(u,ls); if(!lim) return null;
+    return Math.max(0,Math.round((paraData(lim)-paraData(RELOGIO.agora()))/1000));
+  }
   const ipDe=req=>String((req&&req.headers&&req.headers['x-forwarded-for'])||(req&&req.socket&&req.socket.remoteAddress)||'').split(',')[0].trim()||null;
   const aparelhoDe=req=>{ const a=String((req&&req.headers&&req.headers['user-agent'])||'').slice(0,200); return a||null; };
   /* Registrar NUNCA derruba o login: o registro e historia, a entrada e o
@@ -214,6 +300,24 @@ module.exports=function(app, db){
     console.log('[auth] usuario inicial: Administrador / PIN 1234 - TROQUE ASSIM QUE ENTRAR');
   }
 
+  /* Por que a sessao deste pedido caiu: so os motivos que a tela de PIN explica. */
+  const MOTIVOS=['inativo','corte_diario','troca_pin','pin_zerado'];
+  function caiu(req,como){ if(req&&MOTIVOS.indexOf(como)>=0) req.sessaoCaiu=como; }
+  /* Derruba a sessao pela regra da fase 2: marca (o cookie nao volta a valer) e
+     fecha a linha UMA vez, com o motivo. */
+  function derrubar(sid,como,u,req){
+    try{
+      db.prepare('UPDATE sessao SET derrubada=1 WHERE id=?').run(sid);
+      const r=db.prepare('UPDATE sessao SET saiu_em=?, como_saiu=? WHERE id=? AND saiu_em IS NULL').run(RELOGIO.agora(),como,sid);
+      if(r.changes) sessEvento(sid,u,como,null,req);
+    }catch(e){ console.log('[auth] derrubar sessao falhou: '+e.message); }
+  }
+  /* A acao da pessoa: a escrita e o aviso de toque. So a sessao com numero. */
+  function marcarAcao(u){
+    if(!u||!u.sessao) return;
+    try{ db.prepare('UPDATE sessao SET ultima_acao=? WHERE id=?').run(RELOGIO.agora(),u.sessao); }
+    catch(e){ console.log('[auth] marcar acao falhou: '+e.message); }
+  }
   function lerSessao(req){
     const raw=req.headers.cookie||'';
     const par=raw.split(';').map(s=>s.trim()).find(s=>s.startsWith('sess='));
@@ -225,7 +329,9 @@ module.exports=function(app, db){
     if(assina(corpo)!==sig) return null;
     try{
       const o=JSON.parse(Buffer.from(corpo,'base64').toString('utf8'));
-      const u=db.prepare('SELECT id,nome,areas,ativo,pin_curto,pin_trocado_em FROM usuarios WHERE id=?').get(o.id);
+      let u;
+      try{ u=db.prepare('SELECT id,nome,areas,ativo,pin_curto,pin_trocado_em,sessao_sem_corte,sessao_sem_inativo FROM usuarios WHERE id=?').get(o.id); }
+      catch(e){ u=db.prepare('SELECT id,nome,areas,ativo,pin_curto,pin_trocado_em FROM usuarios WHERE id=?').get(o.id); }
       /* Bloqueado no cadastro: a sessao cai (como sempre) e, se ela tem
          numero, fecha como "bloqueado" — uma vez so, nao a cada pedido. */
       if(!u||!u.ativo){ if(u&&Number.isInteger(o.s)) fecharSessao(o.s,'bloqueado',{id:u.id,nome:u.nome},req); return null; }
@@ -237,15 +343,26 @@ module.exports=function(app, db){
          numeros); linha que nao existe e julgada como o cookie sem numero.
          E a consulta que falha (a coluna nao subiu) NAO tranca ninguem: vai
          ao log e a sessao segue — como o resto do portao (③ REVISAO). */
-      let ls;
-      try{ ls=Number.isInteger(o.s)?db.prepare('SELECT derrubada FROM sessao WHERE id=? AND usuario_id=?').get(o.s,u.id):undefined; }
-      catch(e){ console.log('[auth] conferir sessao derrubada falhou: '+e.message); ls={derrubada:0}; }
-      if(ls){ if(ls.derrubada) return null; }
+      let ls, falhou=false;
+      try{ ls=Number.isInteger(o.s)?db.prepare('SELECT derrubada,como_saiu,entrou_em,ultima_acao FROM sessao WHERE id=? AND usuario_id=?').get(o.s,u.id):undefined; }
+      catch(e){ console.log('[auth] conferir sessao derrubada falhou: '+e.message); ls={derrubada:0}; falhou=true; }
+      if(ls){ if(ls.derrubada){ caiu(req,ls.como_saiu); return null; } }
       else if(u.pin_trocado_em) return null;
+      /* O corte das 05:00 e os minutos sem uso (fase 2). A consulta que falhou
+         nao derruba ninguem, como acima. Caiu: a linha fecha UMA vez, marcada
+         como derrubada, e o pedido sabe por que (a tela de PIN diz). */
+      let restam=null;
+      if(!falhou){
+        const agora=RELOGIO.agora();
+        const como=venceu(u,ls,agora);
+        if(como){ if(ls) derrubar(o.s,como,u,req); caiu(req,como); return null; }
+        restam=restamSeg(u,ls);
+      }
       const s={id:u.id,nome:u.nome,areas:u.areas.split(',').filter(Boolean),trocarPin:!!u.pin_curto};
       /* O numero da sessao viaja escondido: nao entra no `...u` do
          /api/auth/eu, e a tela nao precisa dele. */
       Object.defineProperty(s,'sessao',{value:Number.isInteger(o.s)?o.s:null,enumerable:false});
+      Object.defineProperty(s,'restamSeg',{value:restam,enumerable:false});
       return s;
     }catch(e){ return null; }
   }
@@ -270,6 +387,9 @@ module.exports=function(app, db){
     if(LIVRE.includes(p)||p.startsWith('/api/auth/')) return next();
     const u=lerSessao(req);
     req.usuario=u;
+    /* A escrita e uso (fase 2): o bipe e o salvar seguram a sessao; a leitura
+       que a tela faz sozinha, nao. */
+    if(u && req.method!=='GET' && req.method!=='HEAD') marcarAcao(u);
     /* PIN DE 4 DIGITOS: ate trocar, nada alem do login e da propria troca
        (fase 5-A). Fica ANTES do desvio do sob medida, para valer la tambem.
        Arquivo de apoio (.js, .css, imagem) segue o caminho normal: so tela
@@ -288,9 +408,17 @@ module.exports=function(app, db){
        conhece estes caminhos, e decidir por omissao seria arbitrario nos dois
        sentidos: liberar tudo abriria o corte a quem nao tem area, negar tudo
        trancaria quem tem. Um dono so por caminho. */
-    if(p===SOBMEDIDA||p.startsWith(SOBMEDIDA+'/')) return next();
+    /* A sessao que CAIU agora (corte, sem uso, PIN trocado) responde aqui,
+       nas duas operacoes, dizendo por que — a tela de PIN explica. O sob
+       medida sem sessao, sem motivo, segue para o portao dele, como sempre. */
+    const ehSm=p===SOBMEDIDA||p.startsWith(SOBMEDIDA+'/');
+    const api=p.startsWith('/api/')||p.startsWith(SOBMEDIDA+'/api/');
+    if(!u&&req.sessaoCaiu){
+      if(api) return res.status(401).json({erro:'nao_logado',ok:false,motivo:'nao_logado',sessao_caiu:req.sessaoCaiu,mensagem:'A sessão encerrou. Entre de novo.'});
+      if(ehSm||TELAS[p]) return res.redirect('/login?r='+encodeURIComponent(req.originalUrl)+'&caiu='+req.sessaoCaiu);
+    }
+    if(ehSm) return next();
     const area=TELAS[p];
-    const api=p.startsWith('/api/');
     if(!u){
       if(api) return res.status(401).json({erro:'nao_logado'});
       if(area) return res.redirect('/login?r='+encodeURIComponent(req.originalUrl));
@@ -339,8 +467,8 @@ module.exports=function(app, db){
      pessoa cairia do proprio tablet ao trocar. */
   function abrirSessao(u,req,res,tipo){
     let sessaoId=null;
-    try{ sessaoId=db.prepare('INSERT INTO sessao (usuario_id,usuario_nome,ip,aparelho) VALUES (?,?,?,?)')
-      .run(u.id,u.nome,ipDe(req),aparelhoDe(req)).lastInsertRowid; }
+    try{ sessaoId=db.prepare('INSERT INTO sessao (usuario_id,usuario_nome,ip,aparelho,entrou_em) VALUES (?,?,?,?,?)')
+      .run(u.id,u.nome,ipDe(req),aparelhoDe(req),RELOGIO.agora()).lastInsertRowid; }
     catch(e){ console.log('[auth] abrir sessao falhou: '+e.message); }
     sessEvento(sessaoId,u,tipo,null,req);
     const corpo=Buffer.from(JSON.stringify(sessaoId?{id:u.id,s:Number(sessaoId)}:{id:u.id})).toString('base64');
@@ -439,7 +567,57 @@ module.exports=function(app, db){
 
   app.get('/api/auth/eu',(req,res)=>{
     const u=lerSessao(req);
-    res.json(u?{logado:true,...u,destino:destino(u.areas)}:{logado:false});
+    /* `sessao_uso`: quantos segundos faltam para cair sem uso (null: a pessoa nao
+       cai por falta de uso) e os minutos da regra — o aviso de 1 minuto da tela. */
+    res.json(u?{logado:true,...u,destino:destino(u.areas),sessao_uso:{restam_seg:u.restamSeg,inatividade_min:minutosSemUso()}}
+              :{logado:false,sessao_caiu:req.sessaoCaiu||null});
+  });
+
+  /* O AVISO DE TOQUE (LOGIN-PESSOAL fase 2): a tela manda quando ha toque,
+     tecla ou bipe (no maximo um por minuto), e a sessao renova. Rota do portao,
+     como o logout: nao tem chave. Sessao que ja caiu nao volta (401). */
+  app.post('/api/auth/ativo',(req,res)=>{
+    const u=lerSessao(req);
+    if(!u) return res.status(401).json({erro:'nao_logado',sessao_caiu:req.sessaoCaiu||null});
+    marcarAcao(u);
+    const de=lerSessao(req);
+    res.json({ok:true,restam_seg:de?de.restamSeg:null});
+  });
+
+  /* A HORA DO CORTE E OS MINUTOS SEM USO, na 906 Parametros. Ler: quem abre a
+     906 (o portao decide). Mudar: so o Admin Geral (sao de seguranca). Campo
+     ausente fica; valor impossivel e 400 dizendo qual, e NADA grava. */
+  app.get('/api/config/sessao',(req,res)=>res.json({corte_hora:horaCorte(),inatividade_min:minutosSemUso(),
+    padrao:{corte_hora:CORTE_PADRAO,inatividade_min:INATIVO_PADRAO},min_min:INATIVO_MIN,max_min:INATIVO_MAX}));
+  app.post('/api/config/sessao',(req,res)=>{
+    if(!QUEM.exigir(req,res)) return;
+    const ac=app.locals.acesso;
+    let ag=false; try{ ag=!!(ac&&ac.ehAdminGeral&&ac.ehAdminGeral(req.usuario.id)); }catch(e){}
+    if(!ag) return res.status(403).json({erro:'Só o Admin Geral muda a hora do corte e os minutos sem uso.'});
+    const b=req.body||{}, grava=[];
+    if(b.corte_hora!==undefined){
+      const h=String(b.corte_hora).trim();
+      if(!HORA_OK.test(h)) return res.status(400).json({erro:'Hora do corte inválida: escreva no formato 05:00 (de 00:00 a 23:59).'});
+      grava.push(['sessao_corte_hora',h]);
+    }
+    if(b.inatividade_min!==undefined){
+      const t=String(b.inatividade_min).trim(), n=Number(t);
+      if(!/^[0-9]+$/.test(t)||!Number.isSafeInteger(n)||n<INATIVO_MIN||n>INATIVO_MAX) return res.status(400).json({erro:'Minutos sem uso inválidos: um número inteiro de '+INATIVO_MIN+' a '+INATIVO_MAX+'.'});
+      grava.push(['sessao_inatividade_min',String(n)]);
+    }
+    const antes={corte_hora:horaCorte(),inatividade_min:minutosSemUso()};
+    /* A hora que mudou vale do proximo corte: grava quando mudou. */
+    const horaMudou=grava.some(([k,v])=>k==='sessao_corte_hora'&&v!==antes.corte_hora);
+    /* O corte que ja valia na hora antiga continua valendo (calculado ANTES de gravar). */
+    const anterior=horaMudou?corteVigente(RELOGIO.agora()):null;
+    db.transaction(()=>{
+      if(anterior) db.prepare("INSERT OR REPLACE INTO config (chave,valor) VALUES ('sessao_corte_anterior',?)").run(anterior);
+      grava.forEach(([k,v])=>db.prepare('INSERT OR REPLACE INTO config (chave,valor) VALUES (?,?)').run(k,v));
+      if(horaMudou) db.prepare("INSERT OR REPLACE INTO config (chave,valor) VALUES ('sessao_corte_desde',?)").run(RELOGIO.agora());
+    })();
+    const depois={corte_hora:horaCorte(),inatividade_min:minutosSemUso()};
+    if(grava.length) aud(req,'sistema','sessao_regra','sessao','corte '+antes.corte_hora+' → '+depois.corte_hora+' · sem uso '+antes.inatividade_min+' → '+depois.inatividade_min+' min');
+    res.json({ok:true,...depois});
   });
 
   app.get('/api/auth/areas',(req,res)=>res.json(AREAS));

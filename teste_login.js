@@ -57,6 +57,10 @@ app.use(express.json());
 require('./auth')(app, db);
 app.get('/api/coisa', (req,res) => res.json({ ok:true, quem: req.usuario && req.usuario.nome }));
 app.get('/painel', (req,res) => res.send('painel'));
+/* Uma escrita qualquer (o bipe): conta quantas vezes o handler rodou, para
+   provar que a escrita que chega depois de a sessao cair nao grava. */
+let escritas = 0;
+app.post('/api/acao', (req,res) => { if(!req.usuario) return res.status(401).json({ erro:'nao_logado' }); escritas++; res.json({ ok:true }); });
 
 /* Pessoas do teste. O auth.js semeia o Administrador (PIN 1234) no banco vazio;
    as outras entram com o MESMO formato que o auth.js grava (salt + scrypt). */
@@ -330,14 +334,14 @@ async function main(){
 
     /* O banco e o modo teste. */
     const cS = db.prepare("SELECT name FROM pragma_table_info('sessao')").all().map(c => c.name).join(',');
-    eq('a tabela sessao (com a marca da troca de PIN no fim, LOGIN-PESSOAL)', cS, 'id,usuario_id,usuario_nome,entrou_em,saiu_em,como_saiu,ip,aparelho,derrubada');
+    eq('a tabela sessao (com a marca da troca de PIN e a ultima acao no fim, LOGIN-PESSOAL)', cS, 'id,usuario_id,usuario_nome,entrou_em,saiu_em,como_saiu,ip,aparelho,derrubada,ultima_acao');
     {
       /* O banco que ja tinha a tabela sem a coluna ganha ela no fim, na mesma ordem (§17). */
       const dbS = new Database(path.join(tmp, 'sessao_velha.db'));
       dbS.exec("CREATE TABLE sessao (id INTEGER PRIMARY KEY AUTOINCREMENT, usuario_id INTEGER NOT NULL, usuario_nome TEXT, entrou_em TEXT, saiu_em TEXT, como_saiu TEXT, ip TEXT, aparelho TEXT)");
       require('./auth')(express(), dbS);
       eq('o banco antigo termina com as mesmas colunas, na mesma ordem', dbS.prepare("SELECT name FROM pragma_table_info('sessao')").all().map(c => c.name).join(','), cS);
-      eq('e a tabela usuarios tambem', dbS.prepare("SELECT name FROM pragma_table_info('usuarios')").all().map(c => c.name).pop(), 'pin_trocado_em');
+      eq('e a tabela usuarios tambem', dbS.prepare("SELECT name FROM pragma_table_info('usuarios')").all().map(c => c.name).pop(), 'sessao_sem_inativo');
       dbS.close();
     }
     const cE = db.prepare("SELECT name FROM pragma_table_info('sessao_evento')").all().map(c => c.name).join(',');
@@ -512,6 +516,239 @@ async function main(){
     db.exec('ALTER TABLE sessao RENAME COLUMN derrubada TO derrubada_x');
     eq('sem a coluna, a sessao nao tranca: a pessoa continua logada', (await eu(cRui)).logado, true);
     db.exec('ALTER TABLE sessao RENAME COLUMN derrubada_x TO derrubada');
+
+    console.log('\n── 13. a sessao cai as 05:00 e com 15 minutos sem uso (LOGIN-PESSOAL fase 2) ──');
+    /* O tablet nao fica aberto no nome de ninguem: todo dia, no corte, todo
+       mundo entra de novo; e 15 minutos sem a pessoa fazer nada derrubam a
+       sessao. A tela que se atualiza sozinha NAO conta como uso. O relogio e o
+       do relogio.js (o mesmo da conferencia), trocado aqui. */
+    const RELOGIO = require('./relogio');
+    const cfg = k => { const x = db.prepare('SELECT valor FROM config WHERE chave=?').get(k); return x ? x.valor : null; };
+    const DESDE = cfg('sessao_regra_desde');
+    ok('o deploy grava, uma vez, desde quando a regra vale', /^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/.test(DESDE || ''), DESDE);
+    const colsU = db.prepare("SELECT name FROM pragma_table_info('usuarios')").all().map(c => c.name);
+    ok('as duas marcas moram no cadastro da pessoa, no fim (§17)', colsU.slice(-2).join(',') === 'sessao_sem_corte,sessao_sem_inativo', colsU.join(','));
+    ok('a ultima acao mora na linha da sessao, no fim (§17)', db.prepare("SELECT name FROM pragma_table_info('sessao')").all().map(c => c.name).pop() === 'ultima_acao');
+    const D1 = RELOGIO.somarDias(DESDE.slice(0, 10), 2);   // um dia bem depois do deploy
+    const em = (dia, h) => RELOGIO.fixar(dia + ' ' + h);
+    const idSess = c => JSON.parse(Buffer.from(decodeURIComponent(c.slice(5)).split('.')[0], 'base64').toString('utf8')).s;
+    const linha = c => db.prepare('SELECT * FROM sessao WHERE id=?').get(idSess(c));
+    const acao = async c => (await fetch(base + '/api/acao', { method:'POST', headers:{ cookie:c, 'content-type':'application/json' }, body:'{}' })).status;
+    const ativo = async c => { const q = await fetch(base + '/api/auth/ativo', { method:'POST', headers:{ cookie:c } }); return { status:q.status, body: await q.json() }; };
+    const BIA = pessoa('Bia', '246810', 'painel'); db.prepare('UPDATE usuarios SET pin_curto=0 WHERE id=?').run(BIA);
+    try{
+      em(D1, '09:00:00');
+      let cB = sess((await login(BIA, '246810')).cookie);
+      eq('a sessao nasce com a hora do relogio', linha(cB).entrou_em, D1 + ' 09:00:00');
+      em(D1, '09:05:00');
+      let e2 = await eu(cB);
+      eq('5 minutos depois, a Bia esta dentro', e2.logado, true);
+      eq('e o /eu diz quanto falta para cair sem uso (10 min)', e2.sessao_uso && e2.sessao_uso.restam_seg, 600);
+      eq('e quantos minutos sem uso derrubam', e2.sessao_uso && e2.sessao_uso.inatividade_min, 15);
+      em(D1, '09:15:01');
+      eq('15 minutos sem fazer nada: a sessao caiu', (await eu(cB)).logado, false);
+      let l = linha(cB);
+      eq('   e a linha fecha como "inativo"', l.como_saiu, 'inativo');
+      eq('   marcada como derrubada (o cookie nao volta a valer)', l.derrubada, 1);
+      ok('   com o evento', !!db.prepare("SELECT 1 FROM sessao_evento WHERE sessao_id=? AND tipo='inativo'").get(l.id));
+      let q = await fetch(base + '/api/coisa', { headers:{ cookie:cB } });
+      eq('a API responde 401', q.status, 401);
+      eq('   dizendo por que caiu', (await q.json()).sessao_caiu, 'inativo');
+      q = await fetch(base + '/painel', { headers:{ cookie:cB }, redirect:'manual' });
+      ok('a tela manda ao PIN, voltando para ela, com o motivo', q.status === 302 && /\/login\?r=%2Fpainel&caiu=inativo$/.test(q.headers.get('location') || ''), q.status + ' ' + q.headers.get('location'));
+      const antes = escritas;
+      eq('o bipe que chega depois de cair e 401', await acao(cB), 401);
+      eq('   e nao grava', escritas, antes);
+
+      em(D1, '10:00:00');
+      cB = sess((await login(BIA, '246810')).cookie);
+      for(const h of ['10:05:00', '10:10:00', '10:14:00']){ em(D1, h); await fetch(base + '/api/coisa', { headers:{ cookie:cB } }); }
+      em(D1, '10:15:01');
+      eq('a tela que se atualiza sozinha (GET) NAO segura a sessao', (await eu(cB)).logado, false);
+
+      em(D1, '11:00:00');
+      cB = sess((await login(BIA, '246810')).cookie);
+      em(D1, '11:10:00');
+      eq('a escrita (o bipe) conta como uso', await acao(cB), 200);
+      em(D1, '11:24:00');
+      eq('   14 minutos depois dela, ainda dentro', (await eu(cB)).logado, true);
+      em(D1, '11:25:01');
+      eq('   15 minutos depois, caiu', (await eu(cB)).logado, false);
+
+      em(D1, '12:00:00');
+      cB = sess((await login(BIA, '246810')).cookie);
+      em(D1, '12:14:00');
+      let a = await ativo(cB);
+      eq('o aviso de toque da tela (POST /api/auth/ativo) responde 200', a.status, 200);
+      eq('   e renova: faltam 15 minutos de novo', a.body.restam_seg, 900);
+      em(D1, '12:28:00');
+      eq('   e a sessao segue', (await eu(cB)).logado, true);
+      em(D1, '12:29:01');
+      a = await ativo(cB);
+      eq('o toque que chega depois de cair nao ressuscita a sessao (401)', a.status, 401);
+      eq('   e diz por que caiu', a.body.sessao_caiu, 'inativo');
+      q = await fetch(base + '/api/auth/ativo', { method:'POST' });
+      eq('sem cookie, o aviso de toque e 401', q.status, 401);
+
+      /* o corte das 05:00 */
+      db.prepare('UPDATE usuarios SET sessao_sem_inativo=1 WHERE id=?').run(BIA);
+      em(D1, '23:00:00');
+      cB = sess((await login(BIA, '246810')).cookie);
+      const D2 = RELOGIO.somarDias(D1, 1);
+      em(D2, '04:59:59');
+      e2 = await eu(cB);
+      eq('quem nao cai por falta de uso passa a noite sem fazer nada', e2.logado, true);
+      eq('   e o /eu nao tem contagem para cair sem uso', e2.sessao_uso && e2.sessao_uso.restam_seg, null);
+      em(D2, '05:00:01');
+      eq('as 05:00 a sessao cai, mesmo para quem nao cai por falta de uso', (await eu(cB)).logado, false);
+      eq('   e a linha fecha como "corte_diario"', linha(cB).como_saiu, 'corte_diario');
+      em(D2, '07:00:00');
+      cB = sess((await login(BIA, '246810')).cookie);
+      em(D2, '18:00:00');
+      eq('quem entra depois do corte fica ate o proximo', (await eu(cB)).logado, true);
+      db.prepare("INSERT OR REPLACE INTO config (chave,valor) VALUES ('sessao_corte_hora','06:30')").run();
+      em(RELOGIO.somarDias(D2, 1), '06:29:00');
+      eq('a hora do corte vem da 906 (06:30): as 06:29 ainda dentro', (await eu(cB)).logado, true);
+      em(RELOGIO.somarDias(D2, 1), '06:31:00');
+      eq('   e as 06:31 caiu', (await eu(cB)).logado, false);
+      db.prepare("INSERT OR REPLACE INTO config (chave,valor) VALUES ('sessao_corte_hora','99:99')").run();
+      const D3 = RELOGIO.somarDias(D2, 2);
+      em(D3, '04:00:00'); cB = sess((await login(BIA, '246810')).cookie);
+      em(D3, '05:00:01');
+      eq('hora gravada impossivel vale como 05:00 (nunca desliga o corte)', (await eu(cB)).logado, false);
+      db.prepare("DELETE FROM config WHERE chave='sessao_corte_hora'").run();
+      db.prepare("INSERT OR REPLACE INTO config (chave,valor) VALUES ('sessao_inatividade_min','30')").run();
+      db.prepare('UPDATE usuarios SET sessao_sem_inativo=0 WHERE id=?').run(BIA);
+      em(D3, '09:00:00'); cB = sess((await login(BIA, '246810')).cookie);
+      em(D3, '09:29:00');
+      eq('os minutos sem uso vem da 906 (30): aos 29 ainda dentro', (await eu(cB)).logado, true);
+      em(D3, '09:30:01');
+      eq('   e aos 30 caiu', (await eu(cB)).logado, false);
+      db.prepare("DELETE FROM config WHERE chave='sessao_inatividade_min'").run();
+
+      /* a pessoa marcada nas duas (a TV, "Painel da fabrica") nao cai */
+      const TV = pessoa('Painel da fabrica', '909090', 'painel');
+      db.prepare('UPDATE usuarios SET pin_curto=0, sessao_sem_corte=1, sessao_sem_inativo=1 WHERE id=?').run(TV);
+      em(D3, '10:00:00');
+      const cTV = sess((await login(TV, '909090')).cookie);
+      em(RELOGIO.somarDias(D3, 3), '10:00:00');
+      eq('a pessoa marcada nas duas (a TV) passa dias sem cair', (await eu(cTV)).logado, true);
+
+      /* o login de antes do deploy: vale ate o primeiro corte depois dele */
+      const corte1 = (DESDE.slice(11) < '05:00:00' ? DESDE.slice(0, 10) : RELOGIO.somarDias(DESDE.slice(0, 10), 1)) + ' 05:00:00';
+      const CAIO = pessoa('Caio', '135791', 'painel'); db.prepare('UPDATE usuarios SET pin_curto=0 WHERE id=?').run(CAIO);
+      const sAntes = db.prepare("INSERT INTO sessao (usuario_id,usuario_nome,entrou_em) VALUES (?,?,?)").run(CAIO, 'Caio', RELOGIO.somarDias(DESDE.slice(0, 10), -30) + ' 08:00:00').lastInsertRowid;
+      const corpoS = Buffer.from(JSON.stringify({ id:CAIO, s:Number(sAntes) })).toString('base64');
+      const cAntes = 'sess=' + encodeURIComponent(corpoS + '.' + crypto.createHmac('sha256', SEG12).update(corpoS).digest('hex').slice(0, 32));
+      const cSemNumero = cookieAntigo(CAIO);
+      const antesDoCorte = corte1.slice(0, 11) + '04:59:59';
+      RELOGIO.fixar(antesDoCorte > DESDE ? antesDoCorte : DESDE);
+      eq('o login aberto antes do deploy NAO cai na hora do deploy', (await eu(cAntes)).logado, true);
+      eq('   nem o cookie de antes, sem numero de sessao', (await eu(cSemNumero)).logado, true);
+      RELOGIO.fixar(corte1.slice(0, 11) + '05:00:01');
+      eq('no primeiro corte depois do deploy, o login de antes cai', (await eu(cAntes)).logado, false);
+      eq('   e o cookie sem numero tambem', (await eu(cSemNumero)).logado, false);
+      q = await fetch(base + '/api/coisa', { headers:{ cookie:cSemNumero } });
+      eq('   dizendo que foi o corte', (await q.json()).sessao_caiu, 'corte_diario');
+
+      /* a 906: so o Admin Geral muda a hora do corte e os minutos */
+      const CHEFE = pessoa('Chefe', '808080', 'admin'); db.prepare('UPDATE usuarios SET pin_curto=0 WHERE id=?').run(CHEFE);
+      app.locals.acesso = { ehAdminGeral: id => +id === CHEFE, auditar: () => {} };
+      em(D3, '14:00:00');
+      const cChefe = sess((await login(CHEFE, '808080')).cookie);
+      const cfgPost = async (c, corpo) => { const x = await fetch(base + '/api/config/sessao', { method:'POST', headers:{ cookie:c, 'content-type':'application/json' }, body: JSON.stringify(corpo) }); return { status:x.status, body: await x.json() }; };
+      let cBia2; let g = await (await fetch(base + '/api/config/sessao', { headers:{ cookie:cChefe } })).json();
+      eq('a 906 le a hora do corte (05:00 de padrao)', g.corte_hora, '05:00');
+      eq('   e os minutos sem uso (15 de padrao)', g.inatividade_min, 15);
+      em(D3, '14:01:00'); const cBia = sess((await login(BIA, '246810')).cookie);
+      eq('quem nao e Admin Geral nao muda (403)', (await cfgPost(cBia, { corte_hora:'04:00' })).status, 403);
+      eq('   e nada gravou', cfg('sessao_corte_hora'), null);
+      let p = await cfgPost(cChefe, { corte_hora:'25:00', inatividade_min:20 });
+      eq('hora impossivel e recusada (400)', p.status, 400);
+      ok('   dizendo qual campo', /corte/i.test(p.body.erro || ''), JSON.stringify(p.body));
+      eq('   e NADA gravou, nem os minutos certos do mesmo envio', cfg('sessao_inatividade_min'), null);
+      for(const v of [0, 2, -5, 2.5, 'abc', '', 481]) eq('minutos impossiveis (' + JSON.stringify(v) + ') sao recusados', (await cfgPost(cChefe, { inatividade_min:v })).status, 400);
+      p = await cfgPost(cChefe, { corte_hora:'04:30' });
+      eq('o Admin Geral muda a hora: 200', p.status, 200);
+      eq('   e grava', cfg('sessao_corte_hora'), '04:30');
+      eq('   e o campo que nao veio fica como estava', cfg('sessao_inatividade_min'), null);
+      p = await cfgPost(cChefe, { inatividade_min:20 });
+      eq('   e os minutos', cfg('sessao_inatividade_min'), '20');
+      /* ③ REVISAO: mudar a hora para uma que JA PASSOU hoje nao derruba quem
+         esta dentro agora; a hora nova vale do proximo corte em diante. */
+      const D4 = RELOGIO.somarDias(D3, 5);
+      em(D4, '09:00:00'); cBia2 = sess((await login(BIA, '246810')).cookie);
+      db.prepare('UPDATE usuarios SET sessao_sem_inativo=1 WHERE id=?').run(BIA);
+      em(D4, '14:00:00'); const cChefe2 = sess((await login(CHEFE, '808080')).cookie);
+      p = await cfgPost(cChefe2, { corte_hora:'13:00' });
+      eq('mudar o corte para 13:00 as 14:00 grava', p.status, 200);
+      em(D4, '14:00:05');
+      eq('   e NAO derruba quem entrou as 09:00 (a hora nova vale do proximo corte)', (await eu(cBia2)).logado, true);
+      em(RELOGIO.somarDias(D4, 1), '12:59:00');
+      eq('   no dia seguinte, antes das 13:00, ainda dentro', (await eu(cBia2)).logado, true);
+      em(RELOGIO.somarDias(D4, 1), '13:00:01');
+      eq('   e as 13:00 do dia seguinte cai', (await eu(cBia2)).logado, false);
+      ok('a tela da 906 diz que a hora nova vale do proximo corte', /pr[oó]ximo corte/.test(fs.readFileSync(path.join(__dirname, 'public', 'parametros.html'), 'utf8')));
+      /* ③ REVISAO (2a rodada): a troca da hora nao esquece o corte da hora
+         antiga que JA aconteceu: a sessao que devia ter caido nele (e nao
+         recebeu pedido desde entao) e o cookie sem numero continuam caidos. */
+      const D5 = RELOGIO.somarDias(D4, 3);
+      db.prepare("INSERT OR REPLACE INTO config (chave,valor) VALUES ('sessao_corte_hora','05:00')").run();
+      em(D5, '10:00:00'); const cBia5 = sess((await login(BIA, '246810')).cookie);
+      db.prepare('UPDATE usuarios SET sessao_sem_inativo=1 WHERE id=?').run(BIA);
+      const cVelho5 = cookieAntigo(OTO);
+      const D6 = RELOGIO.somarDias(D5, 1);
+      em(D6, '14:00:00'); const cChefe6 = sess((await login(CHEFE, '808080')).cookie);
+      p = await cfgPost(cChefe6, { corte_hora:'13:00' });
+      eq('mudar a hora (05:00 -> 13:00) depois do corte das 05:00 de hoje grava', p.status, 200);
+      em(D6, '14:30:00');
+      eq('   e a sessao que devia ter caido as 05:00 de hoje continua caida', (await eu(cBia5)).logado, false);
+      eq('   e o cookie sem numero tambem', (await eu(cVelho5)).logado, false);
+      db.prepare('UPDATE usuarios SET sessao_sem_inativo=0 WHERE id=?').run(BIA);
+      db.prepare("DELETE FROM config WHERE chave IN ('sessao_corte_hora','sessao_inatividade_min','sessao_corte_desde','sessao_corte_anterior')").run();
+      delete app.locals.acesso;
+
+      /* ③ REVISAO: o login de antes do deploy de quem so "nao cai no corte"
+         cai por falta de uso (contada do deploy); e o cookie sem numero cai no
+         primeiro corte depois do deploy, mesmo com a marca. */
+      const NINA = pessoa('Nina', '575757', 'painel');
+      db.prepare('UPDATE usuarios SET pin_curto=0, sessao_sem_corte=1 WHERE id=?').run(NINA);
+      const sNina = db.prepare("INSERT INTO sessao (usuario_id,usuario_nome,entrou_em) VALUES (?,?,?)").run(NINA, 'Nina', RELOGIO.somarDias(DESDE.slice(0, 10), -30) + ' 08:00:00').lastInsertRowid;
+      const corpoN = Buffer.from(JSON.stringify({ id:NINA, s:Number(sNina) })).toString('base64');
+      const cNina = 'sess=' + encodeURIComponent(corpoN + '.' + crypto.createHmac('sha256', SEG12).update(corpoN).digest('hex').slice(0, 32));
+      RELOGIO.fixar(DESDE);
+      eq('com so "nao cai no corte", o login de antes do deploy nao cai no deploy', (await eu(cNina)).logado, true);
+      em(D4, '09:00:00');
+      eq('   mas cai por falta de uso (contada desde o deploy), em vez de ficar aberto para sempre', (await eu(cNina)).logado, false);
+      const cNinaVelho = cookieAntigo(NINA);
+      eq('   e o cookie sem numero dela cai no primeiro corte depois do deploy', (await eu(cNinaVelho)).logado, false);
+
+      /* ③ REVISAO: o sob medida com a sessao caida diz o motivo tambem. */
+      em(D4, '20:00:00'); let cSm = sess((await login(BIA, '246810')).cookie);
+      em(D4, '20:16:00');
+      q = await fetch(base + '/sobmedida/api/eu', { headers:{ cookie:cSm } });
+      eq('no sob medida, a API da sessao caida e 401', q.status, 401);
+      eq('   dizendo por que caiu', (await q.json()).sessao_caiu, 'inativo');
+      em(D4, '21:00:00'); cSm = sess((await login(BIA, '246810')).cookie);
+      em(D4, '21:16:00');
+      q = await fetch(base + '/sobmedida/corte', { headers:{ cookie:cSm }, redirect:'manual' });
+      ok('   e a tela do sob medida manda ao PIN com o motivo', q.status === 302 && /caiu=inativo$/.test(q.headers.get('location') || ''), q.status + ' ' + q.headers.get('location'));
+
+      /* a tela */
+      const navTxt = fs.readFileSync(path.join(__dirname, 'public', 'nav.js'), 'utf8');
+      const navSm = fs.readFileSync(path.join(__dirname, 'tecido', 'public', 'nav.js'), 'utf8');
+      const aviso = fs.readFileSync(path.join(__dirname, 'public', 'sessao_aviso.js'), 'utf8');
+      ok('as duas barras carregam o sessao_aviso.js', /\/sessao_aviso\.js/.test(navTxt) && /\/sessao_aviso\.js/.test(navSm));
+      ok('ele avisa toque, tecla e bipe ao servidor', /pointerdown/.test(aviso) && /keydown/.test(aviso) && /\/api\/auth\/ativo/.test(aviso));
+      ok('   no maximo uma vez por minuto', /60000/.test(aviso));
+      ok('ele avisa faltando 1 minuto', /vai encerrar em 1 minuto sem uso/.test(aviso));
+      ok('e a resposta "nao logado" (das duas operacoes) leva ao PIN com o motivo', /nao_logado/.test(aviso) && /caiu=/.test(aviso) && /\/login\?r=/.test(aviso));
+      ok('a frase do corte nao fala em madrugada (a hora e da 906) e pede para bipar de novo', !/madrugada/.test(telaLogin) && /corte_diario:'[^']*bipe de novo/i.test(telaLogin));
+      ok('a 901 trava as duas caixinhas para quem nao e Admin Geral', /pSemCorte[^\n]*SOU_AG/.test(fs.readFileSync(path.join(__dirname, 'views', 'acessos.html'), 'utf8')));
+      ok('a tela de PIN explica os dois motivos e pede para bipar de novo', /caiu/.test(telaLogin) && /sem uso/.test(telaLogin) && /bipe de novo/i.test(telaLogin) && /corte/.test(telaLogin));
+    } finally {
+      RELOGIO.fixar(null);
+    }
   } finally {
     srv.close();
   }

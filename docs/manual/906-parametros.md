@@ -2,9 +2,9 @@
 tela: 906
 titulo: Parâmetros
 situacao: rascunho
-atualizada_em: 2026-11-25
+atualizada_em: 2026-12-18
 cartoes: 
-parametros: conf_carregamento = Segundo bipe na Conferência (1 = ligado), emb_minimo_seg = Tempo mínimo da embalagem (segundos), rev_minimo_seg = Tempo mínimo da revisão (segundos), etiqueta_parada_dias = Dias até a etiqueta da produção parada ficar em destaque
+parametros: conf_carregamento = Segundo bipe na Conferência (1 = ligado), emb_minimo_seg = Tempo mínimo da embalagem (segundos), rev_minimo_seg = Tempo mínimo da revisão (segundos), etiqueta_parada_dias = Dias até a etiqueta da produção parada ficar em destaque, sessao_corte_hora = Hora do corte diário da sessão, sessao_inatividade_min = Minutos sem uso até a sessão encerrar
 ---
 
 ## Para que serve
@@ -25,3 +25,4 @@ parametros: conf_carregamento = Segundo bipe na Conferência (1 = ligado), emb_m
 - 24/11/2026 — Ao baixar o tempo mínimo da Revisão, recarregue os tablets da Revisão: a tela aberta guarda o número de antes. Na Embalagem, acima de 5 minutos a tela avisa que a reserva da peça solta no meio da embalagem.
 - 24/11/2026 — Todo ajuste desta tela diz em que tela ele vale (por exemplo, "vale na 102 Embalagem"). Se você abre aquela tela, o nome vira um link para ela.
 - 25/11/2026 — Entrou o card "Etiqueta da produção parada", para quem corrige as etiquetas da produção: quantos dias uma etiqueta impressa e não usada espera até ficar em destaque na lista das não usadas (a aba Etiquetas da produção da 401). Começa em 15.
+- 18/12/2026 — Entrou o card "Sessão: quando o login encerra": a hora do corte diário (começa em 05:00) e os minutos sem uso (começa em 15). Quem é nível Admin vê os dois números; só o Admin Geral muda. Quem não pode cair (a TV do painel) é marcado na ficha da pessoa, na 901.
