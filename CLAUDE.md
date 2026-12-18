@@ -861,17 +861,21 @@ encerra, consome a `fila`, soma **+1** e abate a ordem do dia.
 > e na 201. Até 18/12/2026 ele ficava escondido fora da tela (`left:-9999px`,
 > `opacity:0`) — desde quando, o histórico desta cópia do git não diz. Nesse dia
 > o dono relatou que a 102 não começava a embalagem no tablet, e no computador
-> sim; o campo escondido é a armadilha "campo invisível no iPad" do §12, e é a
-> **causa provável, não provada** (a bancada usava a 102 no iPad antes, com o
-> mesmo campo). **Não esconda campo de bipe para "limpar a tela"**. O fim do
-> código aceita Enter **ou Tab**. ⚠️ **O campo mora no CABEÇALHO, ao lado do
-> título, e não em cima do banner** (③ REVISÃO, testador de tela): no iPad
-> deitado (1024 × 768) os botões do aviso "fora da prioridade" e a observação da
-> "Peça com defeito" já terminavam rente ao fim da tela, e um campo a mais em
-> cima os empurrava para fora. ⚠️ Construído, falta subir; a prova é o bipe no
-> tablet da bancada — o teste roda no Chromium e só garante que o campo está
-> dentro da tela, visível e com o foco. Se o tablet continuar sem bipar depois do
-> deploy, a causa é outra: abra o console do Safari (Mac → Desenvolvedor).
+> sim; o campo escondido é a armadilha "campo invisível no iPad" do §12.
+> ✅ **No ar desde 18/12/2026** (PR #402), e **o bipe no tablet foi provado no
+> mesmo dia — mas a causa daquele dia era o LEITOR, e não o campo**: depois do
+> deploy o código nem chegava ao campo, nem tocando nele; o leitor estava com
+> problema, e com ele funcionando a 102 bipou no tablet. O campo visível fica
+> assim mesmo: escondido, ele é risco conhecido no iPad. **Não esconda campo de
+> bipe para "limpar a tela"**. O fim do código aceita Enter **ou Tab**. ⚠️ **O
+> campo mora no CABEÇALHO, ao lado do título, e não em cima do banner** (③
+> REVISÃO, testador de tela): no iPad deitado (1024 × 768) os botões do aviso
+> "fora da prioridade" e a observação da "Peça com defeito" já terminavam rente
+> ao fim da tela, e um campo a mais em cima os empurrava para fora. **Quando o
+> bipe não chega a uma tela de tablet, antes de mexer no código:** toque no
+> campo do bipe e bipe — se nem assim o código aparece, é o leitor (bipe no app
+> Notas; confira o pareamento em Ajustes → Bluetooth, e que ele não está ligado
+> a outro aparelho). Se aparece e para, o leitor não manda o fim do código.
 
 > ⚠️ **A REVISÃO RECUSA O BIPE RÁPIDO, CANCELA E DESFAZ (04/11/2026)** — fase 1
 > da spec `QUEM-FEZ-E-REVISAO`, cartões R-REV-07 a R-REV-09. O bipe duplo
@@ -4645,7 +4649,7 @@ aba Modo teste mostra um alerta âmbar. Falha de cobertura é visível, não sil
 | **`express.json()` 100 kb** | Bloqueia upload de PDF | Já elevado para 25 mb — não reduzir |
 | **pdf.js quebra números** | Pack IDs vêm com espaços no meio | Regex que rejunta dígitos (já em `parse.js`) |
 | **PDF malicioso roda JavaScript no pdf.js 3** | O `pdfjs-dist` 3.11 transforma a fonte de um PDF em código (falha do `npm audit`). Quem sobe o PDF é a bancada, mas o arquivo vem de fora | Todo `getDocument` leva `isEvalSupported:false` (07/11/2026) — a extração de texto não passa por ali. `node teste_audit.js` varre os `.js` e recusa a chamada sem a opção. A troca para o pdfjs 6 é a dívida 22 (§14). ✅ **No ar desde 07/11/2026** (PR #307): o dono fez o backup, o deploy com `npm ci` e o teste de segurança, e conferiu `proxy-addr` 2.0.8 e `isEvalSupported` no `parse.js`. ⚠️ Ainda não provado com dado real: o primeiro PDF do ML subido depois disso entrando como antes |
-| **Campo invisível no iPad** | Leitor bipa e nada acontece — iOS tira o foco de campos fora da tela. Em 18/12/2026 a 102 Embalagem não começava a embalagem no tablet e no computador sim, com o campo escondido (causa provável) | Campos de bipe devem ser **visíveis**, com `autocorrect="off"` — e `teste_embalagem_bipe_tela.js` reprova o `#scan` da 102 fora da tela |
+| **Campo invisível no iPad** | Leitor bipa e nada acontece — iOS tira o foco de campos fora da tela. Em 18/12/2026 a 102 Embalagem não começava a embalagem no tablet e no computador sim: o campo escondido foi consertado, mas a causa daquele dia era o leitor. Antes de mexer na tela, toque no campo e bipe: se nem assim aparece, é o leitor | Campos de bipe devem ser **visíveis**, com `autocorrect="off"` — e `teste_embalagem_bipe_tela.js` reprova o `#scan` da 102 fora da tela |
 | **Leitor no modo "Alt + teclado numérico" troca de tela** (o Alt+1..8 saiu com o rodapé em 04/11/2026; a regra vale para o Alt+0) | Em PC com teclado ABNT2 o leitor costuma mandar cada caractere pelo código do Windows: Alt segurado + dígitos do teclado **numérico** (o "5" chega como Alt+5-3). O `nav.js` aceitava qualquer dígito com Alt, e o primeiro dígito do código virava atalho: bipar jogava a pessoa na Etiqueta de Venda, no Carregamento, no Admin ou no "Sair do sistema?" (20/10/2026) | Atalho só pelo número da **fileira de cima** (`code` = `Digit1`…); teclado numérico com Alt nunca é atalho — `digitoDoAtalho()` no `nav.js`, travado pelo `teste_atalho.js`. ⚠️ O Playwright aperta o teclado numérico com NumLock **desligado** (`key` = "Clear"), e por isso não reproduz o defeito: para ver no navegador de verdade, mande a tecla pelo CDP com `key` = "5" e `code` = "Numpad5" |
 | **Redesenho periódico apaga o campo que mora dentro do card** | A tela que se atualiza sozinha (o Carregamento, a cada 4 s) troca o `innerHTML` do card, e o campo de dentro nasce de novo, **vazio**. O motivo do "Liberar com divergência" sumia no meio da frase e, no iPad, o teclado fechava. Corrigido em 20/10/2026 | Quem redesenha guarda o digitado e devolve com o foco (`digitado`/`devolverDigitado` no `carregamento.html`), e a atualização **espera** enquanto a pessoa digita (`digitando()`) — o campo do bipe não conta, ele tem o foco o tempo todo. Campo novo dentro de card redesenhado entra nas duas listas. Travado pelo `teste_carregamento_tela.js` |
 | **`fetch` que falha some calado** | Sem rede, ou com o servidor devolvendo página de erro, o `await fetch(...).json()` lança e a promessa morre sem ninguém ver: nada na tela, nenhum som. No Carregamento a pessoa concluía que o leitor tinha falhado (20/10/2026) | O bipe passa por um `.catch` que **avisa** (`semConexao()`). A frase não promete que nada foi gravado — a resposta pode se perder depois da gravação —: manda bipar de novo, e na caixa de várias recomeçar a caixa |
