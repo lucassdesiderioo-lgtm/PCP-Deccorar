@@ -62,6 +62,10 @@
   .lb b{font-size:18px}
   .selo{font-size:11px;font-weight:800;color:#fff;background:var(--red);border-radius:10px;padding:2px 8px;margin-left:6px;vertical-align:middle}
   .selo.dev{background:#6a1b9a}
+  /* os grupos do vermelho, na ordem das coletas da 201 (EMBALAGEM-ORDEM-DAS-COLETAS) */
+  .b1 .gt{font-size:14px;font-weight:800;color:#3a2a5a;margin:12px 0 4px;padding-top:8px;border-top:1px solid #f1c9c4}
+  .b1 .bh+.gt{border-top:0;padding-top:0;margin-top:6px}
+  .selo.vez{background:#6a1b9a}.selo.par{background:#b26a00}
   .faixa{border-radius:14px;padding:14px 18px;margin-bottom:12px;border:1px solid var(--line)}
   .faixa .ft1{font-size:20px;font-weight:780}.faixa .ft2{font-size:14px;color:#3b4552;margin-top:3px}
   .faixa.nova{border:2px solid var(--red);background:#fbe9e8}.faixa.esp{border-color:#e7cb8c;background:#fdf4e3}.faixa.feito{border-color:#a9d8b4;background:#e7f5eb}.faixa.feito .ft1{color:var(--green)}
@@ -152,6 +156,50 @@ async function carregarFila(){
   }catch(e){ return false; }
 }
 function sendoTxt(x){ return x.sendo&&x.sendo.length ? ' · '+plural(x.sendo.length,'sendo embalada','sendo embaladas')+' por '+esc(x.sendo.join(', ')) : ''; }
+/* Os grupos do vermelho, com o nome que a 201 usa. */
+function tituloGrupo(g,p){
+  if(g.tipo==='atrasada') return '⚠ Atrasada — o prazo do ML já passou';
+  if(g.tipo==='coleta') return '🟣 Coleta '+esc(g.inicio)+' – '+esc(g.fim)+(g.passou?' <span class="selo par">a janela passou</span>':(g.da_vez?' <span class="selo vez">a da vez</span>':''));
+  if(g.tipo==='coleta_sem') return '🚚 Coleta sem horário marcado';
+  if(g.tipo==='agencia') return '🚗 Agência';
+  if(g.tipo==='hoje') return 'Hoje';
+  return '📅 Próxima saída — '+esc(g.rotulo||proxRot(p));
+}
+/* "1 atrasada", "4 para a coleta das 10:15", "3 para seg 21/12". */
+function paraGrupo(g,n,rot){
+  const b='<b>'+n+'</b> ';
+  if(g.tipo==='atrasada') return b+(n===1?'atrasada':'atrasadas');
+  if(g.tipo==='coleta') return b+'para a coleta das '+esc(g.inicio);
+  if(g.tipo==='coleta_sem') return b+'para a coleta sem horário';
+  if(g.tipo==='agencia') return b+'para a agência';
+  if(g.tipo==='hoje') return b+'para hoje';
+  return b+'para '+esc(g.rotulo||rot||proxRot());
+}
+/* O topo do vermelho (R-EOC-05): o grupo de cima e, se houver, a próxima
+   saída à parte, como antes dos grupos (testador de tela). */
+function topoGrupos(GR,fp){
+  if(!GR||!GR.length) return '';
+  const px=GR.find(function(g){ return g.tipo==='proxima'; }), cima=GR[0];
+  let t=' · '+paraGrupo(cima,cima.faltam_embalar);
+  if(fp&&cima.tipo!=='proxima') t+=' · '+paraGrupo(px||{tipo:'proxima'},fp);
+  return t;
+}
+/* `primeira`: o SKU que aparece em dois grupos leva o "NOVA" e o "EMBALANDO
+   AGORA" só na primeira linha (③ REVISÃO). `g`: o grupo — na atrasada, a
+   venda não é "de hoje". */
+function linhaVermelha(d,p,cur,g,primeira){
+  const q=d.quadros, sq=[];
+  for(let i=0;i<q.amarelo;i++) sq.push('<span class="a"></span>');
+  for(let i=0;i<q.listrado;i++) sq.push('<span class="l"></span>');
+  const partes=[(g&&g.tipo==='atrasada'?plural(d.paradas,'venda atrasada','vendas atrasadas'):vendasDia(d,p))+' esperando esta peça'];
+  if(d.sendo.length) partes.push(plural(d.sendo.length,'sendo embalada','sendo embaladas')+' por '+esc(d.sendo.join(', ')));
+  const marca=primeira!==false;
+  return '<div class="ln'+(marca&&cur===d.codigo?' agora':'')+'"><div><div class="cod">'+esc(d.codigo)
+    +(marca&&NOVA===d.codigo&&d.aqui?'<span class="selo">NOVA</span>':'')+(marca&&cur===d.codigo?'<span class="selo">EMBALANDO AGORA</span>':'')+'</div>'
+    +'<div class="md">'+esc([d.medida,d.cor].filter(Boolean).join(' · '))+'</div></div>'
+    +'<div class="nb"><b>'+d.para_embalar+'</b><span>para embalar</span></div>'
+    +'<div><div class="qd">'+sq.join('')+'</div><div class="ql">'+partes.join(' · ')+'</div></div></div>';
+}
 function desenhar(){
   const p=PRIO; if(!p) return;
   const cur=emb?String(emb.codigo).toUpperCase():null;
@@ -161,19 +209,14 @@ function desenhar(){
     /* SÓ O TRABALHO DA EMBALAGEM (decisão do dono, 24/11/2026): o número
        grande é quanto embalar agora; nada de estoque nem de produção. */
     const fe=p.dia.faltam_embalar||0, fp=p.dia.faltam_embalar_proxima||0, rot=proxRot(p);
-    h+='<div class="bloco b1"><div class="bh">1 · DO DIA — EMBALAR PRIMEIRO<span class="bd">faltam embalar <b>'+fe+'</b> '+(fe===1?'peça':'peças')+' do dia'+(fp?' ('+fp+' para '+esc(rot)+')':'')+'</span></div>';
-    L.forEach(function(d){
-      const q=d.quadros, sq=[];
-      for(let i=0;i<q.amarelo;i++) sq.push('<span class="a"></span>');
-      for(let i=0;i<q.listrado;i++) sq.push('<span class="l"></span>');
-      const partes=[vendasDia(d,p)+' esperando esta peça'];
-      if(d.sendo.length) partes.push(plural(d.sendo.length,'sendo embalada','sendo embaladas')+' por '+esc(d.sendo.join(', ')));
-      h+='<div class="ln'+(cur===d.codigo?' agora':'')+'"><div><div class="cod">'+esc(d.codigo)
-        +(NOVA===d.codigo&&d.aqui?'<span class="selo">NOVA</span>':'')+(cur===d.codigo?'<span class="selo">EMBALANDO AGORA</span>':'')+'</div>'
-        +'<div class="md">'+esc([d.medida,d.cor].filter(Boolean).join(' · '))+'</div></div>'
-        +'<div class="nb"><b>'+d.para_embalar+'</b><span>para embalar</span></div>'
-        +'<div><div class="qd">'+sq.join('')+'</div><div class="ql">'+partes.join(' · ')+'</div></div></div>';
-    });
+    /* NA ORDEM DAS COLETAS DA 201 (EMBALAGEM-ORDEM-DAS-COLETAS, 18/12/2026):
+       os grupos vêm prontos do servidor; o topo diz o de cima. */
+    const GR=p.dia.grupos&&p.dia.grupos.length?p.dia.grupos:null;
+    const cima=topoGrupos(GR,fp);
+    h+='<div class="bloco b1"><div class="bh">1 · DO DIA — EMBALAR PRIMEIRO<span class="bd">faltam embalar <b>'+fe+'</b> '+(fe===1?'peça':'peças')+' do dia'+(fp&&!GR?' ('+fp+' para '+esc(rot)+')':'')+cima+'</span></div>';
+    const visto={};
+    if(GR) GR.forEach(function(g){ h+='<div class="gt">'+tituloGrupo(g,p)+'</div>'; g.linhas.forEach(function(d){ h+=linhaVermelha(d,p,cur,g,!visto[d.codigo]); visto[d.codigo]=1; }); });
+    else L.forEach(function(d){ h+=linhaVermelha(d,p,cur); });
     h+='</div>';
   }
   function bloco(cls,titulo,lista,motivo){

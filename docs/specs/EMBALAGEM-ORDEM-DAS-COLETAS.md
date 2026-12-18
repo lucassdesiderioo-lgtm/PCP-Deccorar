@@ -1,8 +1,24 @@
 # EMBALAGEM-ORDEM-DAS-COLETAS — o vermelho da 102 segue a ordem das coletas da 201
 
-> **STATUS — 17/12/2026: RASCUNHO, ESPERA A APROVAÇÃO DO DONO.** Nada construído.
-> `REGRA` 🟡 (muda a ordem do vermelho da 102, decidida em 26/11/2026; tela e
-> prioridade, sem estoque, acesso ou schema). Três perguntas na §7.
+> **STATUS — 18/12/2026: APROVADA PELO DONO** (*"seguir com as suas
+> recomendações"*: P1 a P3 como recomendado) · **construída, falta subir** ·
+> `teste_embalagem_coletas.js` (29), `teste_embalagem_prioridade.js` (90) ·
+> cartão R-EMB-12 em `docs/regras/estoque.md`; linha em `docs/DECISOES.md`.
+> `REGRA` 🟡 (tela e prioridade, sem estoque, acesso ou schema).
+>
+> **O que mudou na construção** (vale o que está aqui):
+> - os cartões R-EOC-01 a 06 ficaram **dentro do R-EMB-12**, que é a regra do
+>   vermelho;
+> - o grupo de cada venda é o da **tela** da 201 (a venda sem data vai para a
+>   porta dela, coleta ou agência), mas **o livre vai primeiro à venda sem
+>   data**, como o bipe da 201 (`ORDEM_BIPE`, vazio primeiro), que a imprime
+>   antes de todas (③ REVISÃO: sem isso a 102 dava a peça livre a uma venda e o
+>   bipe a gastava noutra);
+> - sem a divisão (a conta falhou), o vermelho fica em "Hoje" e na próxima
+>   saída, nunca com o título de outro grupo (③ REVISÃO);
+> - a lista por SKU (`dia.linhas`) continua, na ordem do primeiro grupo de cada
+>   SKU, para o aviso do bipe, a trava da Revisão e a página antiga em cache; os
+>   grupos vêm em `dia.grupos`.
 
 ## 1. O problema
 
@@ -35,7 +51,7 @@ ordem contrária à expedição, e a primeira coleta pode sair faltando.
 
 **R-EOC-01 — A ordem é a da 201.** O bloco vermelho da 102 (DO DIA) se divide em
 grupos, na mesma ordem em que a 201 imprime (`ORDEM_BIPE`): **atrasada** → cada
-**coleta de hoje pelo horário de início** (a da vez em cima) → **coleta sem
+**coleta de hoje pelo horário de início** (a que passou fica no lugar, com o selo; a da vez vem marcada) → **coleta sem
 horário marcado** → **agência** → **a próxima saída** (amanhã, ou "seg 21/12").
 Cada grupo tem o título que a 201 usa (🟣 Coleta 10:15, 🚗 Agência…).
 

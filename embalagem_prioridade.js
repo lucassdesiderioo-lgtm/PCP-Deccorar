@@ -106,7 +106,40 @@ function montar(db, opcoes){
      destravar venda de hoje — o menor entre as peças aqui e as vendas paradas.
      O SKU do dia SEM peça aqui sai do vermelho (não há o que embalar), e a peça
      que passa das vendas paradas desce para a Reposição. */
+  /* ⚠️ NA ORDEM DAS COLETAS DA 201 (EMBALAGEM-ORDEM-DAS-COLETAS, 18/12/2026,
+     decisão do dono: "a mesma sequência da falta da tela de etiqueta de
+     venda"). O pedido de cada SKU vem dividido nos grupos da 201 (atrasada →
+     coletas de hoje pelo horário → sem horário → agência → próxima saída,
+     `prioridade_dia.pedidoPorGrupo`). O livre cobre os grupos de cima para
+     baixo, e a falta de cada grupo é o que sobra; a soma é a `falta` de
+     sempre. Depois as peças AQUI cobrem as faltas na mesma ordem: o SKU
+     aparece no grupo onde há o que embalar para ele. */
+  let PG = null;
+  try{ PG = require('./prioridade_dia').pedidoPorGrupo(db); }catch(e){ PG = null; }
+  /* Sem a divisão (a conta falhou, ou não bate), um grupo neutro "Hoje" e a
+     próxima saída — nunca o título de outro grupo sobre a venda de hoje. */
+  const NEUTROS = [{ chave:'hoje', tipo:'hoje' }, { chave:'proxima', tipo:'proxima', data:ped.ate, rotulo:ped.rotulo }];
+  const GRUPOS = PG ? PG.grupos : NEUTROS;
+  const ehHoje = k => k !== 'proxima';
+  /* As faltas de um SKU por grupo, na ordem. Sem a divisão (a conta falhou),
+     hoje e próxima saída, como antes. A soma bate com `p.falta` por construção
+     (o livre cobre na ordem); se não bater, fica a divisão antiga. */
+  function faltasPorGrupo(p){
+    const livre0 = Math.max(0, p.estoque || 0);
+    const m = PG && PG.porSku.get(p.codigo), sd = (PG && PG.semData.get(p.codigo)) || new Map();
+    let partes = m ? GRUPOS.map(g => ({ g, n:m.get(g.chave) || 0, sem:sd.get(g.chave) || 0 })) : null;
+    if(!partes || partes.reduce((s, x) => s + x.n, 0) !== p.pedido_hoje + p.pedido_proxima)
+      partes = [{ g:NEUTROS[0], n:p.pedido_hoje, sem:0 }, { g:NEUTROS[1], n:p.pedido_proxima, sem:0 }];
+    /* o livre vai primeiro à venda sem data (o bipe da 201 a imprime antes),
+       e depois aos grupos de cima para baixo */
+    let livre = livre0;
+    const cob = partes.map(x => { const c = Math.min(livre, x.sem); livre -= c; return c; });
+    return partes.map((x, i) => { const c = cob[i] + Math.min(livre, x.n - cob[i]); livre -= c - cob[i];
+      return { g:x.g, falta:x.n - c }; }).filter(x => x.falta > 0);
+  }
+
   const dia = [], doDiaSet = new Set(), excesso = new Map(), soReservadas = [];
+  const porGrupo = new Map();
   for(const p of pedacos){
     if(!(p.falta > 0)) continue;
     const s = sku(p.codigo); if(s && s.exige_medida === 0) continue;
@@ -119,15 +152,43 @@ function montar(db, opcoes){
     const para = Math.min(g.aqui, p.falta), listrado = Math.min(g.sendo.length, p.falta - para);
     const paraHoje = Math.min(g.aqui, p.falta_hoje);
     if(g.aqui > para) excesso.set(p.codigo, g.aqui - para);
-    dia.push({ codigo:p.codigo, medida:medida(s), cor:s ? s.cor || '' : '',
+    const base = { codigo:p.codigo, medida:medida(s), cor:s ? s.cor || '' : '', aqui:g.aqui, minha:g.minha,
+      sendo:g.sendo, desde:g.desde, ids:g.ids };
+    const linha = Object.assign({}, base, {
       paradas:p.falta, paradas_hoje:p.falta_hoje, paradas_proxima:p.falta - p.falta_hoje,
-      para_embalar:para, para_proxima:para - paraHoje, aqui:g.aqui, minha:g.minha, sendo:g.sendo,
-      quadros:{ amarelo:para, listrado }, desde:g.desde, ids:g.ids });
+      para_embalar:para, para_proxima:para - paraHoje, quadros:{ amarelo:para, listrado }, grupo:null });
+    /* as peças aqui e as sendo embaladas cobrem os grupos de cima para baixo */
+    let resta = g.aqui, restaSendo = g.sendo.length, ultima = null;
+    for(const f of faltasPorGrupo(p)){
+      const pg = Math.min(resta, f.falta); resta -= pg;
+      const ls = Math.min(restaSendo, f.falta - pg); restaSendo -= ls;
+      /* a peça com outra pessoa num grupo sem peça aqui fica listrada na
+         última linha que aparece (③ REVISÃO, rodada 2): senão sumia do desenho */
+      if(!(pg > 0)){ if(ls && ultima) ultima.quadros.listrado += ls; continue; }
+      if(!linha.grupo) linha.grupo = f.g.chave;
+      const hoje = ehHoje(f.g.chave);
+      const lg = porGrupo.get(f.g.chave) || []; porGrupo.set(f.g.chave, lg);
+      lg.push(Object.assign({}, base, { paradas:f.falta, paradas_hoje:hoje ? f.falta : 0, paradas_proxima:hoje ? 0 : f.falta,
+        para_embalar:pg, para_proxima:hoje ? 0 : pg, quadros:{ amarelo:pg, listrado:ls } }));
+      ultima = lg[lg.length - 1];
+    }
+    dia.push(linha);
   }
-  /* A venda de HOJE em cima (decisão do dono, 26/11/2026); dentro de cada
-     uma, mais vendas paradas primeiro; depois a revisada há mais tempo. */
-  dia.sort((a, b) => ((b.paradas_hoje > 0) - (a.paradas_hoje > 0)) || (b.paradas_hoje - a.paradas_hoje) || (b.paradas - a.paradas)
-    || String(a.desde || '9').localeCompare(String(b.desde || '9')) || a.codigo.localeCompare(b.codigo));
+  /* Dentro de cada grupo, mais vendas paradas primeiro; depois a revisada há
+     mais tempo (R-EOC-04, a ordem de antes). */
+  const ordGrupo = (a, b) => (b.paradas - a.paradas)
+    || String(a.desde || '9').localeCompare(String(b.desde || '9')) || a.codigo.localeCompare(b.codigo);
+  const grupos = [];
+  for(const g of GRUPOS){
+    const ls = porGrupo.get(g.chave); if(!ls || !ls.length) continue;
+    ls.sort(ordGrupo);
+    grupos.push(Object.assign({}, g, { linhas:ls, faltam_embalar:ls.reduce((s, d) => s + d.para_embalar, 0) }));
+  }
+  /* A lista por SKU (o aviso do bipe, a trava da Revisão, a página antiga em
+     cache) na ordem do primeiro grupo em que o SKU aparece. */
+  const pos = new Map(); grupos.forEach((g, i) => g.linhas.forEach(l => { if(!pos.has(l.codigo)) pos.set(l.codigo, [i, g.linhas.indexOf(l)]); }));
+  dia.sort((a, b) => { const x = pos.get(a.codigo) || [99, 0], y = pos.get(b.codigo) || [99, 0];
+    return (x[0] - y[0]) || (x[1] - y[1]) || a.codigo.localeCompare(b.codigo); });
   /* Todo SKU do dia fica fora dos outros blocos — o que sobra dele entra na
      Reposição pelo `excesso`, logo abaixo. */
   const noDia = doDiaSet;
@@ -172,7 +233,7 @@ function montar(db, opcoes){
   }
 
   return {
-    dia:{ linhas:dia, m, m_proxima:mProx, n:m - faltaTotal, todas:m > 0 && faltaTotal === 0,
+    dia:{ linhas:dia, grupos, m, m_proxima:mProx, n:m - faltaTotal, todas:m > 0 && faltaTotal === 0,
       proxima:{ data:ped.ate, rotulo:ped.rotulo },
       faltam_embalar_proxima:dia.reduce((s, d) => s + d.para_proxima, 0),
       aqui:dia.reduce((s, d) => s + d.aqui, 0),

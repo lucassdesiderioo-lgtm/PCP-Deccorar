@@ -2,7 +2,7 @@
 tela: 102
 titulo: Embalagem
 situacao: rascunho
-atualizada_em: 2026-11-26
+atualizada_em: 2026-12-18
 cartoes: R-EMB-01, R-EMB-02, R-EMB-03, R-EMB-04, R-EMB-05, R-EMB-06, R-EMB-07, R-EMB-08, R-EMB-09, R-EMB-10, R-EST-02, R-EST-05, R-KIT-03, R-TEM-01, R-EMB-11, R-EMB-12, R-EMB-13
 parametros: kit_codigo = Código do kit de instalação, emb_minimo_seg = Tempo mínimo da embalagem (segundos)
 ---
@@ -38,4 +38,5 @@ parametros: kit_codigo = Código do kit de instalação, emb_minimo_seg = Tempo 
 - 24/11/2026 — O tempo mínimo da peça passou a se mudar pela tela 906 Parâmetros, por quem é nível Admin. O número de hoje continua o mesmo.
 - 25/11/2026 — aceita a etiqueta de SKU em série no lugar do SKU
 - 26/11/2026 — O bloco vermelho "Do dia" passou a ter também as vendas da próxima saída (o próximo dia de coleta) cujo PDF já subiu, sempre atrás das de hoje; o cartão e o topo dizem quantas são de amanhã.
+- 18/12/2026 — O bloco vermelho "Do dia" passou a vir em grupos, na mesma ordem em que a Etiqueta de Venda imprime: a venda atrasada, cada coleta de hoje pelo horário de início (a que passou fica no lugar, com o selo; a da vez vem marcada), a coleta sem horário marcado, a agência e, por último, a próxima saída. O produto aparece na coleta para a qual há peça a embalar, e pode aparecer em duas. O topo diz quantas peças faltam para o grupo de cima. A coleta cuja janela já passou continua no lugar dela, com o selo "a janela passou".
 - 26/11/2026 — A regra da prioridade da embalagem passou a se chamar "o que destrava a venda do dia": hoje e a próxima saída.
