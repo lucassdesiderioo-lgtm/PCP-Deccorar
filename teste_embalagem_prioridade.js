@@ -125,25 +125,29 @@ venda('BRANCO120');                                        // BRANCO120 sobe par
 fila('BRANCO120', 'hoje');                                 // agora BRANCO120: 3 vendas, 1 aqui
 venda('DEV150'); venda('DEV150'); venda('DEV150'); venda('DEV150'); venda('DEV150');   // DEV150: 5 vendas, saldo 3 → 2 paradas
 p = prio();
-eq('BRANCO120 (3 paradas) passa a CINZA160 (2)', p.dia.linhas.map(d => d.codigo).slice(0, 3), ['BEGE140','BRANCO120','CINZA160']);
+/* Desde 18/12/2026 (EMBALAGEM-ORDEM-DAS-COLETAS) a venda ATRASADA vem antes de
+   tudo, como na 201: a BRANCO120 tem uma vencida (2000-01-01) e sobe ao topo. */
+eq('BRANCO120 (com venda atrasada) sobe ao topo; depois BEGE140 (4) e CINZA160 (2)', p.dia.linhas.map(d => d.codigo).slice(0, 3), ['BRANCO120','BEGE140','CINZA160']);
+eq('…no grupo da atrasada, só a parte atrasada', p.dia.grupos[0] && [p.dia.grupos[0].tipo, p.dia.grupos[0].linhas.map(d => [d.codigo, d.paradas, d.para_embalar])], ['atrasada', [['BRANCO120', 1, 1]]]);
 const iC = p.dia.linhas.findIndex(d => d.codigo === 'CINZA160'), iD = p.dia.linhas.findIndex(d => d.codigo === 'DEV150');
 ok('DEV150 (devolução) virou vermelho: embalada, destrava a venda', iD >= 0);
 ok('empate em 2 paradas: os dois têm peça aqui, vale a revisada antes', iC < iD);
 db.prepare("DELETE FROM lote WHERE codigo='DEV150'").run();
 
 console.log('\n── 3. a reserva ──');
+const LB = pp => pp.dia.linhas.find(d => d.codigo === 'BEGE140');
 let r = chamar('POST', '/api/montagem/reservar', { codigo:'BEGE140' }, null);
 eq('sem login: 401', r.status, 401);
 r = chamar('POST', '/api/montagem/reservar', { codigo:'bege140' });
 eq('Ana reserva: 200', r.status, 200);
 eq('…a linha de modo hoje antes da de reposição mais antiga', r.body.fila_id, bHoje);
 p = prio(RUI);
-eq('Rui vê 2 aqui e 1 sendo embalada pela Ana', [p.dia.linhas[0].aqui, p.dia.linhas[0].sendo], [2, ['Ana']]);
-eq('…com o quadradinho listrado', p.dia.linhas[0].quadros, { amarelo:2, listrado:1 });
-eq('…e 2 para ele embalar', p.dia.linhas[0].para_embalar, 2);
-ok('a peça reservada pela Ana continua nos ids do Rui (soltar a reserva não é peça nova da Revisão)', p.dia.linhas[0].ids.includes(bHoje));
+eq('Rui vê 2 aqui e 1 sendo embalada pela Ana', [LB(p).aqui, LB(p).sendo], [2, ['Ana']]);
+eq('…com o quadradinho listrado', LB(p).quadros, { amarelo:2, listrado:1 });
+eq('…e 2 para ele embalar', LB(p).para_embalar, 2);
+ok('a peça reservada pela Ana continua nos ids do Rui (soltar a reserva não é peça nova da Revisão)', LB(p).ids.includes(bHoje));
 p = prio(ANA);
-eq('Ana vê a dela como aqui (3), marcada como minha', [p.dia.linhas[0].aqui, p.dia.linhas[0].minha], [3, true]);
+eq('Ana vê a dela como aqui (3), marcada como minha', [LB(p).aqui, LB(p).minha], [3, true]);
 r = chamar('POST', '/api/montagem/reservar', { codigo:'BEGE140' });
 eq('Ana bipa o mesmo SKU em outro tablet: a mesma reserva', [r.body.fila_id, r.body.nova], [bHoje, false]);
 eq('…e só uma reserva dela', db.prepare('SELECT COUNT(*) c FROM embalagem_reserva WHERE usuario_id=1').get().c, 1);
@@ -170,13 +174,13 @@ eq('a barra anda: 1 venda destravada', prio().dia.n, 3);
 console.log('\n── 5. a reserva vence em 5 minutos ──');
 db.prepare("UPDATE embalagem_reserva SET ultimo_bipe=datetime('now','localtime','-6 minutes') WHERE usuario_id=1").run();
 p = prio(RUI);
-eq('vencida, a peça da Ana volta a ser aqui para o Rui', p.dia.linhas[0].sendo, []);
+eq('vencida, a peça da Ana volta a ser aqui para o Rui', LB(p).sendo, []);
 r = chamar('POST', '/api/montagem/reservar', { codigo:'BEGE140' });
 ok('Ana bipa de novo depois de vencida: ganha uma peça de volta', r.status === 200 && r.body.fila_id != null, JSON.stringify(r.body));
 db.prepare("UPDATE embalagem_reserva SET ultimo_bipe=datetime('now','localtime','-4 minutes') WHERE usuario_id=1").run();
 r = chamar('POST', '/api/montagem/renovar', { codigo:'BEGE140' });
 eq('o bipe do kit renova', r.body.reservada, true);
-eq('…e com 4 min ela ainda vale', prio(RUI).dia.linhas[0].sendo, ['Ana']);
+eq('…e com 4 min ela ainda vale', LB(prio(RUI)).sendo, ['Ana']);
 
 console.log('\n── 6. o bipe fora da prioridade fica registrado ──');
 r = chamar('POST', '/api/montagem/renovar', { codigo:'REPO180', codigo_dia:'BEGE140', segundos:12 }, { id:3, nome:'Lia' });

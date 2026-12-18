@@ -98,4 +98,58 @@ function pedido(db){
   return m;
 }
 
-module.exports = { ehDiaDeColeta, proximaSaida, rotulo, regua, pedido, addDias, hoje };
+/* ── O PEDIDO POR GRUPO, NA ORDEM DA 201 (EMBALAGEM-ORDEM-DAS-COLETAS, 18/12/2026)
+   A mesma prioridade do `pedido`, separada nos grupos em que a 201 desenha a
+   fila e imprime: atrasada → cada coleta de HOJE pelo horário (a ordem do
+   `coleta_horario.blocos`) → coleta sem horário marcado → agência → a próxima
+   saída. A soma dos grupos de um SKU é o `pedido` dele (hoje = os quatro
+   primeiros, próxima = o último): a conta não muda, só se divide.
+   ⚠️ O GRUPO É O DA TELA DA 201, e não uma régua nova: atrasada é a de despacho
+   antes de hoje (a venda sem data vai para a porta dela, como lá), a coleta é a
+   marca do upload que vale hoje (`horario_id` numa coleta dos blocos), a
+   modalidade é a do `carga.COLETA`. Banco sem as colunas (um teste, um script):
+   tudo de hoje é agência, e sem os blocos não há coleta com horário.
+   ⚠️ A VENDA SEM DATA LIDA VEM À PARTE (`semData`, ③ REVISÃO): ela aparece no
+   grupo da porta dela, mas o bipe da 201 (`fila_dia.ORDEM_BIPE`, despachar_em
+   vazio primeiro) a imprime antes de todas e gasta a peça livre nela. Quem
+   reparte o livre tem que saber disso. */
+function pedidoPorGrupo(db){
+  const h = hoje(db), ate = proximaSaida(db, h);
+  let cols;
+  try{ cols = new Set(db.prepare("SELECT name FROM pragma_table_info('lote')").all().map(r => r.name)); }
+  catch(e){ cols = new Set(); }
+  const MOD = cols.has('modalidade') ? `CASE WHEN ${require('./carga').COLETA('l')} THEN 'coleta' ELSE 'agencia' END` : `'agencia'`;
+  const HOR = cols.has('horario_id') ? 'l.horario_id' : 'NULL';
+  let blocos = [];
+  try{ blocos = require('./coleta_horario').blocos(db).coletas || []; }catch(e){ blocos = []; }
+  const ids = new Map(blocos.map((b, i) => [b.id, i]));
+  const grupos = [{ chave:'atrasada', tipo:'atrasada' }]
+    .concat(blocos.map(b => ({ chave:'coleta:' + b.id, tipo:'coleta', id:b.id, inicio:b.inicio, fim:b.fim,
+      passou:b.estado === 'passou', da_vez:!!b.da_vez })))
+    .concat([{ chave:'coleta_sem', tipo:'coleta_sem' }, { chave:'agencia', tipo:'agencia' },
+      { chave:'proxima', tipo:'proxima', data:ate, rotulo:rotulo(db, ate, h) }]);
+  const chaveDe = r => {
+    if(r.desp && r.desp > h) return 'proxima';
+    if(r.desp && r.desp < h) return 'atrasada';
+    if(r.mod === 'coleta') return ids.has(r.hor) ? 'coleta:' + r.hor : 'coleta_sem';
+    return 'agencia';
+  };
+  const porSku = new Map(), semData = new Map();
+  const soma = (c, r, n) => {
+    const u = up(c), k = chaveDe(r);
+    for(const [mapa, conta] of [[porSku, true], [semData, !r.desp]]){
+      if(!conta) continue;
+      let m = mapa.get(u); if(!m){ m = new Map(); mapa.set(u, m); }
+      m.set(k, (m.get(k) || 0) + n);
+    }
+  };
+  const CAMPOS = `l.despachar_em desp, ${MOD} mod, ${HOR} hor`;
+  for(const r of db.prepare(`SELECT l.codigo c, ${CAMPOS}, COUNT(*) n FROM lote l
+      WHERE ${regua('l', ate)} AND NOT COALESCE(${VARIAS('l')},0) GROUP BY UPPER(l.codigo), desp, mod, hor`).all()) soma(r.c, r, r.n);
+  for(const r of db.prepare(`SELECT i.codigo c, ${CAMPOS}, SUM(MAX(1, COALESCE(i.qtd,1))) n
+      FROM lote_item i JOIN lote l ON l.id=i.lote_id
+      WHERE ${regua('l', ate)} AND ${VARIAS('l')} GROUP BY UPPER(i.codigo), desp, mod, hor`).all()) soma(r.c, r, r.n);
+  return { grupos, porSku, semData, ate, hoje:h };
+}
+
+module.exports = { ehDiaDeColeta, proximaSaida, rotulo, regua, pedido, pedidoPorGrupo, addDias, hoje };
