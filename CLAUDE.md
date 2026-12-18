@@ -1080,7 +1080,9 @@ encerra, consome a `fila`, soma **+1** e abate a ordem do dia.
 >   todas, como no bipe). A coleta cuja janela passou
 >   fica no lugar, com o selo; dentro do grupo, mais vendas paradas primeiro; e
 >   o bipe de outra coleta **não** avisa (decisão do dono: ver a bancada antes).
->   Construído, falta subir.
+>   ✅ **No ar desde 18/12/2026** (PR #401): o dono fez o deploy e disse *"deu
+>   tudo certo no deploy"*. ⚠️ Ainda não provado com dado real: um dia com duas
+>   coletas, a 102 e a 201 lado a lado na bancada.
 > **Depois do deploy, recarregue os tablets da Embalagem.** ✅ **No ar desde
 > 24/11/2026** (PR #365): o dono fez o deploy e disse que a tela da Embalagem deu
 > certo. A spec foi para `docs/arquivo/`. ⚠️ **Ainda não provado com dado real:**

@@ -1,7 +1,9 @@
 # EMBALAGEM-ORDEM-DAS-COLETAS — o vermelho da 102 segue a ordem das coletas da 201
 
 > **STATUS — 18/12/2026: APROVADA PELO DONO** (*"seguir com as suas
-> recomendações"*: P1 a P3 como recomendado) · **construída, falta subir** ·
+> recomendações"*: P1 a P3 como recomendado) · **no ar desde 18/12/2026**
+> (PR #401; o dono: *"deu tudo certo no deploy"*; ainda não provado com dado
+> real: um dia com duas coletas, a 102 e a 201 lado a lado) ·
 > `teste_embalagem_coletas.js` (29), `teste_embalagem_prioridade.js` (90) ·
 > cartão R-EMB-12 em `docs/regras/estoque.md`; linha em `docs/DECISOES.md`.
 > `REGRA` 🟡 (tela e prioridade, sem estoque, acesso ou schema).
