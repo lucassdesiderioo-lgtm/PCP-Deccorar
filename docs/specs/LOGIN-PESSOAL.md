@@ -4,11 +4,11 @@
 STATUS
 Situação: APROVADA pelo dono em 26/11/2026 ("pode ser o painel, eu caio às 5h, pode seguir")
 Criada em: 26/11/2026
-Última atualização: 19/12/2026 (fase 3 construída)
+Última atualização: 19/12/2026 (fase 3 no ar)
 Fase atual: 1 no ar desde 12/12/2026 (deploy do PR #388; falta a prova com dado real) · 2 no ar desde
-  19/12/2026 (PR #404; falta a prova com dado real) · 3 construída em 19/12/2026, falta subir
+  19/12/2026 (PR #404; falta a prova com dado real) · 3 no ar desde 19/12/2026 (PR #406; falta a prova com dado real)
   · próxima: fase 4
-Fases: 1 ☑  2 ☑  3 ◐  4 ☐
+Fases: 1 ☑  2 ☑  3 ☑  4 ☐
 Respostas do dono (26/11/2026): P1 sim, o login "Painel da fábrica" isento do corte e da
   inatividade · P2 o Lucas cai às 5h; a inatividade dele virou
   uma das duas marcas da 901 (D-C5, 18/12/2026) · P3 15 minutos

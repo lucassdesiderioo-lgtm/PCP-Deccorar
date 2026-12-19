@@ -4205,8 +4205,8 @@ novo depois de uma semana. ⚠️ O IP é o da fábrica para todo mundo e o
 deploy, recarregue os tablets.** **Rode `node teste_login.js` (309), `node teste_nivel.js` (115)
 e `node teste_diagnosticar_sessoes.js` (18)** ao mexer na sessão, no login, na marca da 901 ou
 no script. ⚠️ Os testes que entram duas vezes com a mesma pessoa (os blocos 1 a 13 do
-`teste_login.js`) dão a ela a marca; a regra se prova no bloco 14, sem a marca. Construído, falta
-subir. ⚠️ **Ainda não provado com dado real:** o primeiro aparelho derrubado na bancada com a
+`teste_login.js`) dão a ela a marca; a regra se prova no bloco 14, sem a marca. ✅ **No ar desde
+19/12/2026** (PR #406): o dono fez o deploy e disse *"deu certo o deploy"*. ⚠️ **Ainda não provado com dado real:** o primeiro aparelho derrubado na bancada com a
 hora, e o aviso do aparelho novo.
 
 ### ⚠️ O HTTPS ENTRA PELO TRAEFIK QUE JÁ EXISTE NO SERVIDOR (26/10/2026)
