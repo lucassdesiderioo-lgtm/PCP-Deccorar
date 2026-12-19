@@ -268,7 +268,7 @@ var SOU_AG=false, SOU_AG_LIDO=false;
 var SOU_AG_P=fetch('/api/telas/minhas',{credentials:'same-origin'}).then(function(r){ return r.json(); })
   .then(function(d){ SOU_AG=!!(d&&d.admin_geral); SOU_AG_LIDO=true; }).catch(function(){});
 async function salvarSessao(cb){
-  var corpo={}; corpo[cb.id==='pSemCorte'?'sem_corte':'sem_inativo']=cb.checked;
+  var corpo={}; corpo[{pSemCorte:'sem_corte',pSemInativo:'sem_inativo',pVarios:'varios_aparelhos'}[cb.id]]=cb.checked;
   var m=$('#ssMsg'), r;
   try{ r=await jpost('/api/acesso/usuario/'+SEL+'/sessao',corpo); }
   catch(e){ m.style.color='#f85149'; m.textContent='Sem conexão: não foi salvo. Tente de novo.'; cb.checked=!cb.checked; return; }
@@ -317,8 +317,9 @@ function renderDetalhe(){
   h+='<div style="display:flex;gap:16px;align-items:center;flex-wrap:wrap;margin:10px 0 4px"><b>Sessão:</b>'
     +'<label class="chk" style="margin:0"><input type="checkbox" id="pSemCorte"'+(SS.sem_corte?' checked':'')+(SOU_AG?'':' disabled')+' onchange="salvarSessao(this)"> <span class="lb">não cai no corte diário</span></label>'
     +'<label class="chk" style="margin:0"><input type="checkbox" id="pSemInativo"'+(SS.sem_inativo?' checked':'')+(SOU_AG?'':' disabled')+' onchange="salvarSessao(this)"> <span class="lb">não cai por falta de uso</span></label>'
+    +'<label class="chk" style="margin:0"><input type="checkbox" id="pVarios"'+(SS.varios_aparelhos?' checked':'')+(SOU_AG?'':' disabled')+' onchange="salvarSessao(this)"> <span class="lb">pode ficar aberto em mais de um aparelho</span></label>'
     +'<span class="msg" id="ssMsg">'+(SOU_AG_LIDO?'':'Não deu para saber o seu nível: recarregue a página para mudar.')+'</span></div>'
-    +'<div class="sub" style="margin-bottom:8px">A sessão de todo mundo encerra no corte diário e depois de alguns minutos sem uso (os dois números estão na 906 Parâmetros). Marque só para quem não pode cair, como a TV do painel. Só o Admin Geral muda.</div>';
+    +'<div class="sub" style="margin-bottom:8px">A sessão de todo mundo encerra no corte diário e depois de alguns minutos sem uso (os dois números estão na 906 Parâmetros). Marque só para quem não pode cair, como a TV do painel. E cada login fica aberto num aparelho só: entrar em outro desconecta o anterior, menos para quem tem "mais de um aparelho". Só o Admin Geral muda.</div>';
   // SETORES
   h+='<h2 style="margin-top:16px">Setores</h2>';
   h+=SETORES.filter(function(s){return s.ativo;}).map(function(s){

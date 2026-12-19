@@ -104,7 +104,7 @@ const API_ADMIN=['/api/teste','/api/usuarios','/api/estoque','/api/alvo','/api/b
 const LIVRE=['/login','/login.html','/nav.js','/favicon.ico'];
 
 module.exports=function(app, db){
-  db.exec("CREATE TABLE IF NOT EXISTS usuarios(id INTEGER PRIMARY KEY AUTOINCREMENT, nome TEXT NOT NULL, salt TEXT NOT NULL, pin_hash TEXT NOT NULL, areas TEXT NOT NULL DEFAULT '', ativo INTEGER NOT NULL DEFAULT 1, criado_em TEXT DEFAULT (datetime('now','localtime')), pin_curto INTEGER NOT NULL DEFAULT 1, fora_rodizio INTEGER DEFAULT 0, nivel TEXT, pin_trocado_em TEXT, sessao_sem_corte INTEGER, sessao_sem_inativo INTEGER)");
+  db.exec("CREATE TABLE IF NOT EXISTS usuarios(id INTEGER PRIMARY KEY AUTOINCREMENT, nome TEXT NOT NULL, salt TEXT NOT NULL, pin_hash TEXT NOT NULL, areas TEXT NOT NULL DEFAULT '', ativo INTEGER NOT NULL DEFAULT 1, criado_em TEXT DEFAULT (datetime('now','localtime')), pin_curto INTEGER NOT NULL DEFAULT 1, fora_rodizio INTEGER DEFAULT 0, nivel TEXT, pin_trocado_em TEXT, sessao_sem_corte INTEGER, sessao_sem_inativo INTEGER, varios_aparelhos INTEGER)");
   /* PIN DE 6 DIGITOS (ACESSOS-UNIFICADOS fase 5-A, 21/10/2026). `pin_curto=1`
      quer dizer "esta pessoa ainda entra com o PIN de 4 e tem que trocar". O
      hash nao diz o tamanho do PIN, entao a marca e uma coluna: quem ja estava
@@ -176,12 +176,24 @@ module.exports=function(app, db){
   ['sessao_sem_corte','sessao_sem_inativo'].forEach(function(col){
     try{ if(db.prepare("SELECT name FROM pragma_table_info('usuarios')").all().every(c=>c.name!==col)) db.exec('ALTER TABLE usuarios ADD COLUMN '+col+' INTEGER'); }catch(e){ console.log('[auth] coluna '+col+' falhou: '+e.message); }
   });
+  /* UMA SESSAO POR PESSOA (LOGIN-PESSOAL fase 3, 19/12/2026): a marca de quem
+     pode ficar aberto em mais de um aparelho ao mesmo tempo. So o Admin Geral
+     marca, na ficha da pessoa na 901; nasce desmarcada para todo mundo. No fim
+     (§17), depois das duas marcas da fase 2. */
+  try{ if(db.prepare("SELECT name FROM pragma_table_info('usuarios')").all().every(c=>c.name!=='varios_aparelhos')) db.exec("ALTER TABLE usuarios ADD COLUMN varios_aparelhos INTEGER"); }catch(e){ console.log('[auth] coluna varios_aparelhos falhou: '+e.message); }
   /* O auth.js sobe antes de quem cria o `config` (mont_route): cria aqui, com o
      mesmo schema, senao a marca do deploy nao grava, calada (§10, #28). */
   db.exec('CREATE TABLE IF NOT EXISTS config (chave TEXT PRIMARY KEY, valor TEXT)');
   const lerCfg=k=>{ try{ const r=db.prepare('SELECT valor FROM config WHERE chave=?').get(k); return r?r.valor:null; }catch(e){ return null; } };
   try{ db.prepare("INSERT OR IGNORE INTO config (chave,valor) VALUES ('sessao_regra_desde',?)").run(RELOGIO.agora()); }catch(e){ console.log('[auth] marca da regra da sessao falhou: '+e.message); }
   const REGRA_DESDE=lerCfg('sessao_regra_desde')||RELOGIO.agora();
+  /* LOGIN-PESSOAL fase 3: desde quando vale "uma sessao por pessoa", gravado UMA
+     vez. A sessao aberta antes disso nunca conta como "outro aparelho" (③ REVISAO:
+     ate a fase 2, entrar num aparelho nao fechava as outras linhas, e cada pessoa
+     tem linhas velhas abertas de tablets onde ja nem esta) — ela fica ate cair
+     pelas regras da fase 2, e ai fecha com o motivo dela. Ninguem cai no deploy. */
+  try{ db.prepare("INSERT OR IGNORE INTO config (chave,valor) VALUES ('sessao_um_desde',?)").run(RELOGIO.agora()); }catch(e){ console.log('[auth] marca da sessao por pessoa falhou: '+e.message); }
+  const UM_DESDE=lerCfg('sessao_um_desde')||RELOGIO.agora();
   /* No minimo 3 minutos (③ REVISAO): o aviso de toque sai no maximo um por
      minuto, e com 1 minuto a sessao caia com a pessoa mexendo na tela. */
   const CORTE_PADRAO='05:00', INATIVO_PADRAO=15, INATIVO_MIN=3, INATIVO_MAX=480;
@@ -301,8 +313,14 @@ module.exports=function(app, db){
   }
 
   /* Por que a sessao deste pedido caiu: so os motivos que a tela de PIN explica. */
-  const MOTIVOS=['inativo','corte_diario','troca_pin','pin_zerado'];
-  function caiu(req,como){ if(req&&MOTIVOS.indexOf(como)>=0) req.sessaoCaiu=como; }
+  const MOTIVOS=['inativo','corte_diario','troca_pin','pin_zerado','outro_aparelho'];
+  function caiu(req,como,em){
+    if(!req||MOTIVOS.indexOf(como)<0) return;
+    req.sessaoCaiu=como;
+    /* A hora em que o outro aparelho derrubou esta sessao: a tela de PIN diz
+       "conectado a outro terminal as 09:12" (fase 3). So HH:MM. */
+    if(como==='outro_aparelho'&&/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}/.test(em||'')) req.sessaoCaiuEm=em.slice(11,16);
+  }
   /* Derruba a sessao pela regra da fase 2: marca (o cookie nao volta a valer) e
      fecha a linha UMA vez, com o motivo. */
   function derrubar(sid,como,u,req){
@@ -318,17 +336,23 @@ module.exports=function(app, db){
     try{ db.prepare('UPDATE sessao SET ultima_acao=? WHERE id=?').run(RELOGIO.agora(),u.sessao); }
     catch(e){ console.log('[auth] marcar acao falhou: '+e.message); }
   }
-  function lerSessao(req){
-    const raw=req.headers.cookie||'';
+  /* O que o cookie assinado diz ({id, s}), sem julgar a sessao; null se nao
+     ha cookie ou a assinatura nao bate. */
+  function lerCookie(req){
+    const raw=(req&&req.headers&&req.headers.cookie)||'';
     const par=raw.split(';').map(s=>s.trim()).find(s=>s.startsWith('sess='));
     if(!par) return null;
-    const val=decodeURIComponent(par.slice(5));
+    let val; try{ val=decodeURIComponent(par.slice(5)); }catch(e){ return null; }
     const i=val.lastIndexOf('.');
     if(i<0) return null;
     const corpo=val.slice(0,i), sig=val.slice(i+1);
     if(assina(corpo)!==sig) return null;
+    try{ return JSON.parse(Buffer.from(corpo,'base64').toString('utf8')); }catch(e){ return null; }
+  }
+  function lerSessao(req){
+    const o=lerCookie(req);
+    if(!o) return null;
     try{
-      const o=JSON.parse(Buffer.from(corpo,'base64').toString('utf8'));
       let u;
       try{ u=db.prepare('SELECT id,nome,areas,ativo,pin_curto,pin_trocado_em,sessao_sem_corte,sessao_sem_inativo FROM usuarios WHERE id=?').get(o.id); }
       catch(e){ u=db.prepare('SELECT id,nome,areas,ativo,pin_curto,pin_trocado_em FROM usuarios WHERE id=?').get(o.id); }
@@ -344,9 +368,12 @@ module.exports=function(app, db){
          E a consulta que falha (a coluna nao subiu) NAO tranca ninguem: vai
          ao log e a sessao segue — como o resto do portao (③ REVISAO). */
       let ls, falhou=false;
-      try{ ls=Number.isInteger(o.s)?db.prepare('SELECT derrubada,como_saiu,entrou_em,ultima_acao FROM sessao WHERE id=? AND usuario_id=?').get(o.s,u.id):undefined; }
+      try{ ls=Number.isInteger(o.s)?db.prepare('SELECT derrubada,como_saiu,entrou_em,saiu_em,ultima_acao FROM sessao WHERE id=? AND usuario_id=?').get(o.s,u.id):undefined; }
       catch(e){ console.log('[auth] conferir sessao derrubada falhou: '+e.message); ls={derrubada:0}; falhou=true; }
-      if(ls){ if(ls.derrubada){ caiu(req,ls.como_saiu); return null; } }
+      /* A SESSAO FECHADA NAO VALE MAIS (fase 3): pelo "Sair", pelo outro
+         aparelho, por qualquer motivo. Ate a fase 2 o cookie de quem saiu
+         continuava valendo no servidor. */
+      if(ls){ if(ls.derrubada||ls.saiu_em){ caiu(req,ls.como_saiu,ls.saiu_em); return null; } }
       else if(u.pin_trocado_em) return null;
       /* O corte das 05:00 e os minutos sem uso (fase 2). A consulta que falhou
          nao derruba ninguem, como acima. Caiu: a linha fecha UMA vez, marcada
@@ -414,8 +441,8 @@ module.exports=function(app, db){
     const ehSm=p===SOBMEDIDA||p.startsWith(SOBMEDIDA+'/');
     const api=p.startsWith('/api/')||p.startsWith(SOBMEDIDA+'/api/');
     if(!u&&req.sessaoCaiu){
-      if(api) return res.status(401).json({erro:'nao_logado',ok:false,motivo:'nao_logado',sessao_caiu:req.sessaoCaiu,mensagem:'A sessão encerrou. Entre de novo.'});
-      if(ehSm||TELAS[p]) return res.redirect('/login?r='+encodeURIComponent(req.originalUrl)+'&caiu='+req.sessaoCaiu);
+      if(api) return res.status(401).json({erro:'nao_logado',ok:false,motivo:'nao_logado',sessao_caiu:req.sessaoCaiu,caiu_em:req.sessaoCaiuEm||null,mensagem:'A sessão encerrou. Entre de novo.'});
+      if(ehSm||TELAS[p]) return res.redirect('/login?r='+encodeURIComponent(req.originalUrl)+'&caiu='+req.sessaoCaiu+(req.sessaoCaiuEm?'&as='+encodeURIComponent(req.sessaoCaiuEm):''));
     }
     if(ehSm) return next();
     const area=TELAS[p];
@@ -493,6 +520,48 @@ module.exports=function(app, db){
     });
   });
 
+  /* UMA SESSAO POR PESSOA (LOGIN-PESSOAL fase 3, R-LOG-04). Ao entrar:
+       1. a sessao que ESTE aparelho carregava (o cookie do pedido, de quem for)
+          fecha calada como `novo_login`: entrar de novo no mesmo tablet, ou
+          outra pessoa entrar nele, nao e "outro aparelho";
+       2. cada outra sessao aberta da pessoa que JA tinha caido pela regra da
+          fase 2 (o corte, os minutos sem uso) fecha pelo motivo dela, sem
+          aviso: sem isso, a sessao esquecida no banco faria o aviso falso;
+       3. a que ainda valia fecha como `outro_aparelho`, marcada como
+          derrubada — o aparelho dela vai ao PIN dizendo a hora —, e conta no
+          `derrubou` da resposta, que a tela de PIN avisa uma vez.
+     Quem tem `varios_aparelhos` (so o Admin Geral marca, na 901) pula o 3.
+     Falhar aqui vai ao log e NAO impede a entrada. */
+  function fecharOutras(u,req){
+    let n=0;
+    try{
+      const agora=RELOGIO.agora();
+      const este=lerCookie(req);
+      if(este&&Number.isInteger(este.s)){
+        const l=db.prepare('SELECT id,usuario_id,usuario_nome FROM sessao WHERE id=? AND usuario_id=? AND saiu_em IS NULL').get(este.s,este.id);
+        if(l){
+          db.prepare('UPDATE sessao SET derrubada=1, saiu_em=?, como_saiu=? WHERE id=?').run(agora,'novo_login',l.id);
+          sessEvento(l.id,{id:l.usuario_id,nome:l.usuario_nome},'novo_login',null,req);
+        }
+      }
+      const abertas=db.prepare('SELECT id,entrou_em,ultima_acao FROM sessao WHERE usuario_id=? AND saiu_em IS NULL').all(u.id);
+      /* a sessao de antes do deploy da fase 3 so e poupada ate o primeiro corte
+         depois dele (③ REVISAO, 2a rodada): quem tem as duas marcas de "nao cai"
+         nunca cai pela fase 2, e o aparelho antigo dele ficaria aberto para sempre. */
+      /* pelo corte que VALE (corteVigente olha também a hora antiga guardada na
+         troca, ③ REVISAO rodada 3: trocar a hora para mais tarde nao religa a graca) */
+      const cv=corteVigente(agora), graca=!cv||cv<=UM_DESDE;
+      abertas.forEach(l=>{
+        const como=venceu(u,l,agora);
+        if(como){ derrubar(l.id,como,u,req); return; }
+        if(u.varios_aparelhos||(graca&&l.entrou_em<UM_DESDE)) return;
+        derrubar(l.id,'outro_aparelho',u,req);
+        n++;
+      });
+    }catch(e){ console.log('[auth] fechar as outras sessoes falhou: '+e.message); }
+    return n;
+  }
+
   app.post('/api/auth/login',(req,res)=>{
     const {id,pin}=req.body||{};
     const shim=n=>({usuario:{id:id||null,nome:n||''},headers:req.headers,socket:req.socket});
@@ -506,10 +575,11 @@ module.exports=function(app, db){
     }
     delete falhas[id];
     fecharExpiradas();
+    const derrubou=fecharOutras(u,req);
     abrirSessao(u,req,res,'login');
     aud({usuario:{id:u.id,nome:u.nome},headers:req.headers,socket:req.socket},'acesso','login',u.nome,'');
     const areasU=u.areas.split(',').filter(Boolean);
-    res.json({ok:true,nome:u.nome,areas:areasU,destino:destino(areasU),trocar_pin:!!u.pin_curto});
+    res.json({ok:true,nome:u.nome,areas:areasU,destino:destino(areasU),trocar_pin:!!u.pin_curto,derrubou});
   });
 
   /* A pessoa troca o proprio PIN. Exige o PIN ATUAL: num tablet deixado
@@ -570,7 +640,7 @@ module.exports=function(app, db){
     /* `sessao_uso`: quantos segundos faltam para cair sem uso (null: a pessoa nao
        cai por falta de uso) e os minutos da regra — o aviso de 1 minuto da tela. */
     res.json(u?{logado:true,...u,destino:destino(u.areas),sessao_uso:{restam_seg:u.restamSeg,inatividade_min:minutosSemUso()}}
-              :{logado:false,sessao_caiu:req.sessaoCaiu||null});
+              :{logado:false,sessao_caiu:req.sessaoCaiu||null,caiu_em:req.sessaoCaiuEm||null});
   });
 
   /* O AVISO DE TOQUE (LOGIN-PESSOAL fase 2): a tela manda quando ha toque,
@@ -578,7 +648,7 @@ module.exports=function(app, db){
      como o logout: nao tem chave. Sessao que ja caiu nao volta (401). */
   app.post('/api/auth/ativo',(req,res)=>{
     const u=lerSessao(req);
-    if(!u) return res.status(401).json({erro:'nao_logado',sessao_caiu:req.sessaoCaiu||null});
+    if(!u) return res.status(401).json({erro:'nao_logado',sessao_caiu:req.sessaoCaiu||null,caiu_em:req.sessaoCaiuEm||null});
     marcarAcao(u);
     const de=lerSessao(req);
     res.json({ok:true,restam_seg:de?de.restamSeg:null});

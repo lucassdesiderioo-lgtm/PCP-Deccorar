@@ -97,6 +97,21 @@ ok('a ficha da pessoa diz as duas marcas', r.body && r.body.sessao && r.body.ses
 r = chamar(B, 'POST', RS, { sem_corte:true }, { id:99999 }, sessao(pessoa('Lucas')));
 eq('pessoa que não existe: 404', r.status, 404);
 chamar(B, 'POST', RS, { sem_corte:false }, { id:pessoa('Edvaldo').id }, sessao(pessoa('Lucas')));
+const varios = id => B.db.prepare('SELECT varios_aparelhos v FROM usuarios WHERE id=?').get(id).v;
+r = chamar(B, 'POST', RS, { varios_aparelhos:true }, { id:pessoa('Edvaldo').id }, sessao(pessoa('Ana')));
+eq('fase 3: o Admin (não Geral) não marca "mais de um aparelho": 403', r.status, 403);
+eq('   e nada mudou', !!varios(pessoa('Edvaldo').id), false);
+r = chamar(B, 'POST', RS, { varios_aparelhos:'sim' }, { id:pessoa('Edvaldo').id }, sessao(pessoa('Lucas')));
+eq('   valor que não é verdadeiro ou falso: 400', r.status, 400);
+r = chamar(B, 'POST', RS, { varios_aparelhos:true }, { id:pessoa('Edvaldo').id }, sessao(pessoa('Lucas')));
+ok('   o Admin Geral marca, e as outras duas ficam', r.status === 200 && varios(pessoa('Edvaldo').id) === 1 && marcas(pessoa('Edvaldo').id).c === 0);
+const audV = B.db.prepare("SELECT * FROM auditoria WHERE acao='usuario_sessao' ORDER BY id DESC").get();
+ok('   e vai para a auditoria', !!audV && /mais de um aparelho não → sim/.test(audV.detalhe), JSON.stringify(audV));
+r = chamar(B, 'GET', '/api/acesso/usuario/:id', null, { id:pessoa('Edvaldo').id }, sessao(pessoa('Lucas')));
+ok('   a ficha diz a marca', r.body && r.body.sessao && r.body.sessao.varios_aparelhos === true);
+r = chamar(B, 'POST', RS, { sem_corte:true }, { id:pessoa('Edvaldo').id }, sessao(pessoa('Lucas')));
+eq('   campo ausente fica', varios(pessoa('Edvaldo').id), 1);
+chamar(B, 'POST', RS, { sem_corte:false, varios_aparelhos:false }, { id:pessoa('Edvaldo').id }, sessao(pessoa('Lucas')));
 
 console.log('\n── 3. a fase 3 não trava nada: o retrato pessoa a pessoa não mudou ──');
 const antes = JSON.parse(require('fs').readFileSync(__dirname + '/teste_mapa_antes.json', 'utf8'));

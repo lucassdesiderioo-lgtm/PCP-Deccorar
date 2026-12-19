@@ -22,10 +22,13 @@
   var minutos=15, ultimoAviso=0, indo=false, faixa=null;
   var f0=window.fetch.bind(window);
 
-  function irLogin(caiu){
+  /* `caiuEm`: a hora em que outro aparelho derrubou esta sessão (fase 3,
+     "conectado a outro terminal às 09:12"), que o servidor manda em `caiu_em`. */
+  function irLogin(caiu,caiuEm){
     if(indo) return; indo=true;
     var r=location.pathname+location.search+location.hash;
-    location.href='/login?r='+encodeURIComponent(r)+(caiu?'&caiu='+encodeURIComponent(caiu):'');
+    location.href='/login?r='+encodeURIComponent(r)+(caiu?'&caiu='+encodeURIComponent(caiu):'')
+      +(caiu&&caiuEm?'&as='+encodeURIComponent(caiuEm):'');
   }
   function ajustar(restam){
     if(typeof restam!=='number'){ prazo=null; esconder(); return; }
@@ -53,7 +56,7 @@
       try{
         if(r.status===401 && !/\/api\/auth\/(login|trocar-pin)/.test(url)){
           r.clone().json().then(function(j){
-            if(j && (j.erro==='nao_logado' || j.motivo==='nao_logado')) irLogin(j.sessao_caiu);
+            if(j && (j.erro==='nao_logado' || j.motivo==='nao_logado')) irLogin(j.sessao_caiu,j.caiu_em);
           }).catch(function(){});
         } else if(r.ok && metodo!=='GET' && metodo!=='HEAD' && prazo!=null){
           prazo=Date.now()+minutos*60000; esconder();
@@ -71,7 +74,7 @@
     ultimoAviso=agora;
     f0('/api/auth/ativo',{method:'POST',credentials:'same-origin',keepalive:true}).then(function(r){
       return r.json().then(function(j){
-        if(r.status===401) irLogin(j&&j.sessao_caiu);
+        if(r.status===401) irLogin(j&&j.sessao_caiu,j&&j.caiu_em);
         else if(j&&j.ok) ajustar(j.restam_seg);
       });
     }).catch(function(){});
@@ -82,7 +85,7 @@
 
   function conferir(){
     f0('/api/auth/eu',{credentials:'same-origin'}).then(function(r){ return r.json(); }).then(function(j){
-      if(!j || !j.logado) irLogin(j&&j.sessao_caiu);
+      if(!j || !j.logado) irLogin(j&&j.sessao_caiu,j&&j.caiu_em);
       else if(j.sessao_uso){ if(j.sessao_uso.inatividade_min) minutos=j.sessao_uso.inatividade_min; ajustar(j.sessao_uso.restam_seg); }
     }).catch(function(){});
   }

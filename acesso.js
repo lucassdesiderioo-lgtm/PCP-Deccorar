@@ -208,7 +208,8 @@ module.exports = function(app, db){
   }catch(e){ console.log('[acesso] coluna usuarios.nivel falhou: '+e.message); }
   /* As duas marcas da sessao (LOGIN-PESSOAL fase 2): o dono e o auth.js; o ALTER
      guardado repete aqui pela mesma razao do nivel (a rota da 901 mora aqui). */
-  ['sessao_sem_corte','sessao_sem_inativo'].forEach(col => {
+  /* E a marca de mais de um aparelho (fase 3), depois das duas. */
+  ['sessao_sem_corte','sessao_sem_inativo','varios_aparelhos'].forEach(col => {
     try{
       const cu = db.prepare("SELECT name FROM pragma_table_info('usuarios')").all().map(c => c.name);
       if(cu.length && cu.indexOf(col) < 0) db.exec('ALTER TABLE usuarios ADD COLUMN '+col+' INTEGER');
@@ -605,9 +606,9 @@ module.exports = function(app, db){
     const setores = db.prepare(`SELECT s.nome, s.nivel FROM usuario_setor us
       JOIN setores s ON s.id=us.setor_id WHERE us.usuario_id=? ORDER BY s.nome`).all(uid);
     const nv = db.prepare('SELECT nivel FROM usuarios WHERE id=?').get(uid);
-    let ss = null; try{ ss = db.prepare('SELECT sessao_sem_corte, sessao_sem_inativo FROM usuarios WHERE id=?').get(uid); }catch(e){}
+    let ss = null; try{ ss = db.prepare('SELECT sessao_sem_corte, sessao_sem_inativo, varios_aparelhos FROM usuarios WHERE id=?').get(uid); }catch(e){}
     res.json({ usuario_id:uid, setores, permissoes:[...permissoesDe(uid)].sort(), nivel:(nv && nv.nivel) || 'operacao',
-      sessao:{ sem_corte:!!(ss && ss.sessao_sem_corte), sem_inativo:!!(ss && ss.sessao_sem_inativo) } });
+      sessao:{ sem_corte:!!(ss && ss.sessao_sem_corte), sem_inativo:!!(ss && ss.sessao_sem_inativo), varios_aparelhos:!!(ss && ss.varios_aparelhos) } });
   });
 
   // ══════════════ FASE 2 — tela de cadastro (le o registro) ══════════════
@@ -1533,17 +1534,20 @@ module.exports = function(app, db){
     if(!req.usuario || !ehAdminGeral(req.usuario.id)) return res.status(403).json({ erro:'Só o Admin Geral marca quem não cai da sessão.' });
     const uid = +req.params.id;
     let u;
-    try{ u = db.prepare('SELECT id,nome,sessao_sem_corte,sessao_sem_inativo FROM usuarios WHERE id=?').get(uid); }
+    try{ u = db.prepare('SELECT id,nome,sessao_sem_corte,sessao_sem_inativo,varios_aparelhos FROM usuarios WHERE id=?').get(uid); }
     catch(e){ return res.status(500).json({ erro:'As marcas da sessão não existem neste banco.' }); }
     if(!u) return res.status(404).json({ erro:'pessoa não encontrada' });
     const b = req.body || {};
-    for(const k of ['sem_corte','sem_inativo']) if(b[k] !== undefined && typeof b[k] !== 'boolean')
+    /* E a terceira (LOGIN-PESSOAL fase 3): `varios_aparelhos`, a de quem pode
+       ficar aberto em mais de um aparelho ao mesmo tempo. */
+    for(const k of ['sem_corte','sem_inativo','varios_aparelhos']) if(b[k] !== undefined && typeof b[k] !== 'boolean')
       return res.status(400).json({ erro:'Marque ou desmarque (verdadeiro ou falso): '+k+'.' });
     const novo = { sem_corte: b.sem_corte === undefined ? !!u.sessao_sem_corte : b.sem_corte,
-                   sem_inativo: b.sem_inativo === undefined ? !!u.sessao_sem_inativo : b.sem_inativo };
-    db.prepare('UPDATE usuarios SET sessao_sem_corte=?, sessao_sem_inativo=? WHERE id=?').run(novo.sem_corte?1:0, novo.sem_inativo?1:0, uid);
+                   sem_inativo: b.sem_inativo === undefined ? !!u.sessao_sem_inativo : b.sem_inativo,
+                   varios_aparelhos: b.varios_aparelhos === undefined ? !!u.varios_aparelhos : b.varios_aparelhos };
+    db.prepare('UPDATE usuarios SET sessao_sem_corte=?, sessao_sem_inativo=?, varios_aparelhos=? WHERE id=?').run(novo.sem_corte?1:0, novo.sem_inativo?1:0, novo.varios_aparelhos?1:0, uid);
     const t = (a, z) => (a?'sim':'não')+' → '+(z?'sim':'não');
-    auditar(req, 'sistema', 'usuario_sessao', String(uid), u.nome+': não cai no corte '+t(!!u.sessao_sem_corte, novo.sem_corte)+' · não cai por falta de uso '+t(!!u.sessao_sem_inativo, novo.sem_inativo));
+    auditar(req, 'sistema', 'usuario_sessao', String(uid), u.nome+': não cai no corte '+t(!!u.sessao_sem_corte, novo.sem_corte)+' · não cai por falta de uso '+t(!!u.sessao_sem_inativo, novo.sem_inativo)+' · mais de um aparelho '+t(!!u.varios_aparelhos, novo.varios_aparelhos));
     res.json({ ok:true, sessao:novo });
   });
 
