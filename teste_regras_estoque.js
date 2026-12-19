@@ -92,7 +92,11 @@ async function entrar(nome, id, pin){
   const ID = {};
   function pessoa(nome, setores, excecoes){
     const salt = crypto.randomBytes(16).toString('hex');
-    const id = db.prepare('INSERT INTO usuarios (nome,salt,pin_hash,areas,pin_curto) VALUES (?,?,?,?,0)')
+    /* O relogio deste teste pula dias (a lista do dia); a sessao de cada um
+       NAO deve cair no corte nem por falta de uso (LOGIN-PESSOAL fase 2): sao
+       as duas marcas de quem nao cai, como a TV. A regra da sessao e do
+       teste_login.js. */
+    const id = db.prepare('INSERT INTO usuarios (nome,salt,pin_hash,areas,pin_curto,sessao_sem_corte,sessao_sem_inativo) VALUES (?,?,?,?,0,1,1)')
       .run(nome, salt, hash('246810', salt), '').lastInsertRowid;
     (setores || []).forEach(s => db.prepare('INSERT INTO usuario_setor (usuario_id,setor_id) VALUES (?,?)').run(id, setor(s)));
     (excecoes || []).forEach(c => db.prepare('INSERT INTO usuario_excecao (usuario_id,chave,concede) VALUES (?,?,1)').run(id, c));

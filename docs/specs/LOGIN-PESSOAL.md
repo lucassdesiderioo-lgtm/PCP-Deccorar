@@ -4,11 +4,13 @@
 STATUS
 Situação: APROVADA pelo dono em 26/11/2026 ("pode ser o painel, eu caio às 5h, pode seguir")
 Criada em: 26/11/2026
-Última atualização: 12/12/2026
-Fase atual: 1 no ar desde 12/12/2026 (deploy do PR #388; falta a prova com dado real) · próxima: fase 2
-Fases: 1 ☑  2 ☐  3 ☐  4 ☐
+Última atualização: 18/12/2026
+Fase atual: 1 no ar desde 12/12/2026 (deploy do PR #388; falta a prova com dado real) · 2 construída em
+  18/12/2026, falta subir · próxima: fase 3
+Fases: 1 ☑  2 ◐ (construída)  3 ☐  4 ☐
 Respostas do dono (26/11/2026): P1 sim, o login "Painel da fábrica" isento do corte e da
-  inatividade · P2 o Lucas cai às 5h (a inatividade dele fica para a fase 2) · P3 15 minutos
+  inatividade · P2 o Lucas cai às 5h; a inatividade dele virou
+  uma das duas marcas da 901 (D-C5, 18/12/2026) · P3 15 minutos
   em todas as telas · P4 em aberto
 Divergências na construção (valem sobre o texto da spec):
   D-C1 o administrador que ZERA o PIN de alguém na 901 também derruba todas as sessões dessa
@@ -20,6 +22,20 @@ Divergências na construção (valem sobre o texto da spec):
        cookie de antes, sem número de sessão, cai por usuarios.pin_trocado_em.
   D-C3 a troca e a derrubada são uma transação: falhou, o PIN não muda (500).
   D-C4 o `r` da tela de PIN só vale como caminho deste sistema (começa com uma barra só).
+  D-C5 (fase 2, decisão do dono em 18/12/2026) no lugar do "sem uso só no tablet" da P2, DUAS
+       MARCAS POR PESSOA na ficha da 901 — "não cai no corte diário" e "não cai por falta de
+       uso" —, que só o Admin Geral marca, com auditoria: o servidor não distingue tablet de
+       computador. A TV "Painel da fábrica" ganha as duas; nascem desmarcadas para todos.
+  D-C6 (fase 2) o login aberto antes do deploy — com número de sessão ou não — vale até o
+       primeiro corte depois dele e NÃO cai por falta de uso (a spec só falava do cookie sem
+       número): nenhum tablet cai na hora do deploy.
+  D-C7 (fase 2) os minutos sem uso vão de 3 a 480 (③ REVISÃO: com 1, o aviso de toque de um por
+       minuto não segurava a sessão); a hora nova do corte vale do PRÓXIMO corte (mudar para
+       uma hora que já passou hoje derrubava o turno inteiro), e o corte da hora antiga que já
+       aconteceu continua valendo (guardado na troca); o cookie sem número cai no
+       primeiro corte depois do deploy mesmo com a marca; a hora e os minutos se leem por quem é
+       nível Admin na 906, e só o Admin Geral muda. A sessão que cai fecha marcada como
+       derrubada (a mesma marca da troca de PIN), e a tela de PIN diz o motivo (`?caiu=`).
 Risco: 🔴 (acesso e login da fábrica inteira)
 Tipo: REGRA (muda como o login funciona) + NOVIDADE (o botão de trocar o PIN, o aviso)
 Depende de: QUEM-FEZ-E-REVISAO fase 6 (as tabelas `sessao` e `sessao_evento`, o número
@@ -133,7 +149,10 @@ contorna só cega (armadilha #6).
 - Telas novas: nenhuma.
 - Ações novas: nenhuma chave nova. "Trocar meu PIN" é do próprio login (rota do portão,
   como o logout). Marcar `varios_aparelhos` é só do Admin Geral, como o nível da pessoa.
-  Os dois parâmetros da 906: só o Admin Geral muda (são de segurança).
+  Os dois parâmetros da 906: só o Admin Geral muda (são de segurança). As duas marcas de
+  quem não cai (fase 2, D-C5) — "não cai no corte diário" e "não cai por falta de uso", na
+  ficha da pessoa na 901 (`POST /api/acesso/usuario/:id/sessao`, na regra `pre('/api/acesso')`
+  → `pessoas.gerenciar`) — só o Admin Geral marca, com auditoria; nascem desmarcadas.
 - Setores novos: nenhum.
 - Quem recebe: só o Admin Geral, até o dono marcar.
 

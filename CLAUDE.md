@@ -3983,7 +3983,8 @@ cadastrado. Pessoa nova e PIN trocado no `/acessos` só com **6 números**
 (`POST /api/usuarios` recusa com 400 dizendo isso); quem ainda entra com 4 cria o
 de 6 pela própria tela de login (`POST /api/auth/trocar-pin`).
 
-> ⚠️ **A TROCA É COBRADA NO USO, E NÃO SÓ NO LOGIN.** A sessão dura **1 ano**, e
+> ⚠️ **A TROCA É COBRADA NO USO, E NÃO SÓ NO LOGIN.** A sessão durava **1 ano** (até a
+> fase 2 da LOGIN-PESSOAL, 18/12/2026: hoje ela cai no corte diário e sem uso), e
 > os tablets da bancada quase nunca passam pela tela de PIN: "troca no próximo
 > login" deixaria a bancada um ano com o PIN curto. Enquanto `usuarios.pin_curto`
 > for 1, a sessão — **inclusive a que já estava aberta** — só alcança o login e a
@@ -4021,7 +4022,8 @@ Fase 6 da spec `QUEM-FEZ-E-REVISAO` (linha em `docs/DECISOES.md`). O `auth.js`
 | `sessao_evento` | coisa que acontece | `login`, `logout`, `troca_setor` (com o destino), `troca_pin`, `bloqueado`, `expirou` |
 
 > ⚠️ **O COOKIE PASSOU A LEVAR O NÚMERO DA SESSÃO (`{id, s}`), E O DE ANTES
-> CONTINUA VALENDO.** A sessão dura 1 ano e os tablets quase nunca passam pela
+> CONTINUA VALENDO.** A sessão durava 1 ano (até a fase 2 da LOGIN-PESSOAL, que o
+> derruba no primeiro corte depois do deploy) e os tablets quase nunca passavam pela
 > tela de PIN: rejeitar o cookie só com o id deslogaria a fábrica inteira no
 > deploy. O que esse cookie faz vira evento com quem e quando, **sem
 > `sessao_id`** — o passado não se reconstrói. O número não vai para a tela (não
@@ -4078,8 +4080,73 @@ conferia na 202 com o login de outra, e a R-SEG-01 virava uma pessoa só.
 - `usuarios.pin_trocado_em` e `sessao.derrubada` estão no `CREATE` e no `ALTER` guardado
   do `auth.js`, no fim (§17).
 
-**Rode `node teste_login.js` (170) ao mexer na sessão, no logout, na troca de PIN ou na `/setor`.**
+**Rode `node teste_login.js` (252) ao mexer na sessão, no logout, na troca de PIN ou na `/setor`.**
 Doze defeitos foram reintroduzidos um a um, e cada um reprova.
+
+### ⚠️ A SESSÃO CAI TODO DIA NO CORTE E DEPOIS DE 15 MINUTOS SEM USO (18/12/2026)
+
+Spec `docs/specs/LOGIN-PESSOAL.md`, fase 2 (R-LOG-02 e R-LOG-03); linha em `docs/DECISOES.md`.
+O tablet não fica mais aberto no nome de ninguém: a pessoa entra de novo com o PIN e volta
+à tela onde estava (o `r` do login). O que parece bug e não é:
+
+- **O corte é às 05:00 e os minutos sem uso são 15** (`config.sessao_corte_hora`,
+  `config.sessao_inatividade_min`), num card "Sessão" da **906**: quem é nível Admin lê, **só
+  o Admin Geral muda** (`@ag`), de 3 a 480 minutos (o aviso de toque sai no máximo um por
+  minuto: com 1, a sessão caía com a pessoa mexendo); a hora ou o número impossível é 400
+  dizendo qual, e nada grava. O valor gravado impossível vale como o padrão: nunca desliga.
+- ⚠️ **A HORA NOVA DO CORTE VALE DO PRÓXIMO CORTE** (③ REVISÃO, `config.sessao_corte_desde`):
+  mudar às 14:00 o corte para 13:00 não derruba quem está dentro agora — derrubaria o turno
+  inteiro. O corte na hora nova só derruba se aconteceu depois do deploy **e** depois da última
+  troca da hora. ⚠️ **E o corte da hora antiga que já aconteceu continua valendo**
+  (`config.sessao_corte_anterior`, gravado na troca; 2ª rodada): sem ele, a sessão que devia
+  ter caído às 05:00 e não recebeu pedido desde então — e o cookie sem número — voltava a valer
+  até o próximo corte na hora nova.
+- ⚠️ **"USO" É O QUE A PESSOA FAZ, E NÃO O QUE A TELA FAZ SOZINHA**: conta toda escrita
+  (bipe, salvar — o portão do `auth.js` grava `sessao.ultima_acao`) e o aviso de toque,
+  tecla ou bipe da tela (`POST /api/auth/ativo`, no máximo um por minuto). A leitura que a
+  tela faz a cada poucos segundos **não** segura a sessão — senão o tablet esquecido nunca
+  cairia. A troca de tela pelo menu é um toque, e conta.
+- ⚠️ **A SESSÃO QUE CAIU NÃO VOLTA**: a linha fecha UMA vez como `inativo` ou `corte_diario`,
+  marcada `derrubada=1` (a mesma marca da troca de PIN). O bipe que chega depois é 401 e
+  **não grava**; a API responde `sessao_caiu`, a tela vai a `/login?r=…&caiu=…` (nas duas
+  operações: o `auth.js` responde antes do portão do sob medida) e a tela de PIN explica o
+  motivo e pede para **bipar de novo depois de entrar**. A revisão ou a embalagem em
+  andamento recomeça (o cronômetro é da tela).
+- **`public/sessao_aviso.js`**, carregado pelos dois `nav.js` (como o `pendencias_aviso.js`):
+  manda o aviso de toque, mostra *"Sua sessão vai encerrar em 1 minuto sem uso"* e leva ao PIN
+  quando a resposta é "não logado". A contagem usa os segundos que o servidor diz que faltam
+  (`/api/auth/eu` → `sessao_uso.restam_seg`), nunca o relógio do aparelho.
+- ⚠️ **NINGUÉM CAI NA HORA DO DEPLOY** (`config.sessao_regra_desde`, gravada uma vez): o login
+  aberto antes dela — com número de sessão ou o cookie de antes, sem número — vale até o
+  **primeiro corte depois do deploy** e não cai por falta de uso. Depois disso, todo login é
+  novo e segue as duas regras. ⚠️ **O cookie sem número cai nesse corte para todo mundo, marcado
+  ou não** (não tem linha onde contar o uso), e o login de antes do deploy de quem só "não cai
+  no corte" cai por falta de uso contada desde o deploy (③ REVISÃO: senão ficava aberto para
+  sempre).
+- ⚠️ **AS DUAS MARCAS DE QUEM NÃO CAI SÃO POR PESSOA, NA 901** (decisão do dono, 18/12/2026,
+  no lugar do "sem uso só no tablet" da P2: o servidor não distingue tablet de computador):
+  `usuarios.sessao_sem_corte` e `sessao_sem_inativo`, caixinhas "Sessão" na ficha, que **só o
+  Admin Geral marca** (`POST /api/acesso/usuario/:id/sessao`, com o antes e o depois na
+  auditoria; campo ausente fica; para quem não é Admin Geral as caixinhas aparecem travadas).
+  Nascem desmarcadas para todo mundo. A TV ("Painel da
+  fábrica", só com ver o painel) ganha as duas; o dono decide se marca a segunda no dele.
+- ⚠️ **O RELÓGIO DA SESSÃO É O `relogio.js`** (a sessão nasce com a hora dele): teste que pula
+  dias com o relógio de teste e entra pelo PIN marca as pessoas dele com as duas marcas
+  (o `teste_regras_estoque.js` faz isso), senão elas caem no corte.
+- ⚠️ **OS DOIS NÚMEROS NÃO ESTÃO NO `ONDE` DO `parametros_onde.js`, de propósito**: valem em
+  todas as telas das duas operações, e o card da 906 escreve isso no lugar do "vale na …".
+- As colunas novas (`usuarios.sessao_sem_corte`, `sessao_sem_inativo`, `sessao.ultima_acao`)
+  estão no `CREATE` e no `ALTER` guardado do `auth.js`, no fim (§17); o `acesso.js` repete o
+  ALTER das marcas, como o do nível.
+
+**Depois do deploy, recarregue os tablets** (o aviso de toque mora no `nav.js`: a página em
+cache não avisa, e o tablet em uso cairia com 15 minutos), e **antes da primeira madrugada**
+crie na 901 a pessoa "Painel da fábrica", marque as duas caixinhas e entre com ela na TV.
+**Rode `node teste_login.js` (252) e `node teste_nivel.js` (108)** ao mexer na sessão, no
+`sessao_aviso.js`, no card da 906 ou nas marcas da 901. Nove defeitos foram reintroduzidos um
+a um (a leitura contando como uso, a sessão caída voltando, o corte sem olhar o deploy, o login
+de antes caindo por falta de uso, as duas marcas ignoradas, a 906 sem conferir o Admin Geral, a
+hora impossível clampada, o 401 sem o motivo), e cada um reprova. ⚠️ Construído, falta subir.
 
 ### ⚠️ O HTTPS ENTRA PELO TRAEFIK QUE JÁ EXISTE NO SERVIDOR (26/10/2026)
 
@@ -4302,7 +4369,7 @@ logado"*. Linhas em `docs/DECISOES.md`.
 > recusado na bancada, um desfazer de verdade e a primeira sessão nova gravada
 > em `sessao`. Prova que não foi feita se escreve como não feita.
 
-**Rode `node teste_quem.js` (344) ao criar QUALQUER rota de escrita, mexer no
+**Rode `node teste_quem.js` (347) ao criar QUALQUER rota de escrita, mexer no
 `quem.js` ou num `require` de módulo de rotas.** Ele sobe os módulos na ordem do
 `server.js` e chama cada escrita sem login; rota nova que não passa pelo `quem.js`
 reprova no mesmo minuto em que é escrita.
@@ -4531,7 +4598,7 @@ a 907 `/manual` (MANUAL-DO-SISTEMA fase 1; e `/api/manual/minhas` tem que dar 40
 
 Proteção contra força bruta: 5 PINs errados bloqueiam a pessoa por 1 minuto —
 **inclusive com o PIN certo**, senão a trava só atrasaria quem chuta —, e a trava é
-por pessoa. **Rode `node teste_login.js` (170 casos) ao mexer no `auth.js` ou no `login.html`**: ele
+por pessoa. **Rode `node teste_login.js` (252 casos) ao mexer no `auth.js` ou no `login.html`**: ele
 trava o PIN guardado como scrypt com salt próprio, o bloqueio e o minuto (o
 relógio do teste é trocado), o cookie assinado (trocar o id dentro dele não vira
 outra pessoa), a sessão que cai quando a pessoa é bloqueada no cadastro e a
@@ -5005,7 +5072,7 @@ Ordenadas por risco. Não são bugs desconhecidos — são decisões adiadas.
 | 7 | ~~SKU `BK110X240BEGE` fora do padrão~~ **RESOLVIDO em 23/08/2026** — não há mais padrão de SKU; etiqueta e seletor leem as colunas (§7) | — |
 | 8 | ~~`/devolucao` não está no menu do rodapé (`nav.js`)~~ **RESOLVIDO em 02/10/2026** — botão "Devoluções" no rodapé, ao lado de Inventário | — |
 | 9 | ~~Revisão e embalagem não gravam **quem** fez (só `rejeicao` grava)~~ **RESOLVIDO em 26/10/2026** (fase 4 da `ACESSOS-UNIFICADOS`, R-ACE-06) — `revisao` e `montagem` ganharam `usuario_id` e `usuario_nome` (o nome como retrato), gravados pelo bipe; o ALTER guardado está na rota que grava (`revisao_route.js`) e no dono da tabela (`mont_route.js`). ~~**Fica aberto:** nenhuma tela ainda mostra produtividade por pessoa~~ — **fechado em 08/11/2026**: a 905 Minha produção e a aba Por pessoa da 904 (§21) · `teste_revisao.js` e `teste_montagem.js` | — |
-| 10 | Sem testes automatizados na maior parte — hoje há `teste_parse.js` (27 casos), `teste_carga.js` (63), `teste_divergencia.js` (70) `teste_estoque.js` (90), `teste_contagem.js` (36), `teste_inventario.js` (98), `teste_regras_estoque.js` (97, com o servidor de verdade), `teste_ajuste.js` (53), `teste_backup.js` (10), `teste_livro.js` (65), `teste_cruzamento.js` (18), `teste_etiqueta.js` (86), `teste_ficha.js` (40), `teste_ordem_dia.js` (17), `teste_acesso.js` (378), `teste_acessos_f2.js` (89), `teste_setor_salvar.js` (26), `teste_cobertura.js` (10), `teste_kit.js` (133), `teste_qr.js` (45), `teste_skus.js` (63), `teste_montagem.js` (158), `teste_carregados.js` (28), `teste_arrumar_sobmedida.js` (63), `teste_compras_sobmedida.js` (29), `teste_componentes.js` (43), `teste_saida.js` (87), `teste_area.js` (30), `teste_segunda_pessoa.js` (26), `teste_quem_carregamento.js` (56), `teste_quem_devolucao_contagem.js` (89), `teste_quem.js` (344), `teste_saida_coleta.js` (57), `teste_saida_agencia.js` (45), `teste_media.js` (25), `teste_cancelada.js` (38), `teste_caminhos.js` (7), `teste_destino.js` (15), `teste_linguagem.js` (13) `teste_correcao.js` (112), `teste_correcao2.js` (98), `teste_correcao3.js` (23), `teste_acuracidade.js` (23), `teste_pecas_carga.js` (37), `teste_tablets.js` (83), `teste_sobra.js` (102), `teste_modo_teste_caixa.js` (18), `teste_coleta_vps.js` (76), `teste_atalho.js` (8), `teste_carregamento_tela.js` (11), `teste_etiqueta_sku.js` (54), `teste_revisao.js` (122), `teste_upload.js` (84), `teste_impressos.js` (42), `teste_quantidade.js` (42), `teste_casos_reais.js` (85), `teste_sem_etiqueta.js` (36), `teste_devolucao.js` (48), `teste_login.js` (170), `teste_conferencia_antiga.js` (64), `teste_baixa_conferencia.js` (69), `teste_pendencias.js` (67), `teste_conta_aberta.js` (42) e `teste_religar_sem_etiqueta.js` (9) e `teste_devolucao_casos.js` (1104) e `teste_devolucao_casos_tela.js` (247, precisa de navegador), `teste_conferencia_expedicao.js` (91) e `teste_conferencia_tela.js` (38, precisa de navegador), `teste_conferir_contagem_persianas.js` (22), `teste_aplicar_contagem_persianas.js` (41), `teste_ajustar_fila_embalagem.js` (26), `teste_etiqueta_envios.js` (46), `teste_mapa.js` (46), `teste_nivel.js` (98), `teste_admin_telas.js` (66), `teste_menu.js` (42), `teste_horario_coleta.js` (168), `teste_tarja_estoque.js` (23), `teste_diagnosticar_tarja_estoque.js` (13), `teste_revisao_compras.js` (46), `teste_migrar_simula.js` (4), `teste_acesso_compras.js` (78), `teste_tarja_modo_teste.js` (26), `teste_audit.js` (6), `teste_vendas_futuras.js` (134), `teste_relatorios.js` (68), `teste_corte_separacao.js` (32), `teste_lugar.js` (25), `teste_menu_unico.js` (27), `teste_valor.js` (109), `teste_501_so_compra.js` (93), `teste_custo_historico.js` (15), `teste_parametros.js` (113), `teste_gravar_nf_da_nota.js` (28), `teste_pendencias_caminho.js` (87), `teste_fichas_material.js` (64), `teste_pendencias_menu.js` (52), `teste_pendencias_sobmedida.js` (67), `teste_roteiro.js` (25), `teste_diagnosticar_diferenca_telas.js` (27), `teste_tempo_operador.js` (28), `teste_tempos_minimos.js` (35), `teste_parametros_onde.js` (62), `teste_defeito_volta.js` (65), `teste_embalagem_prioridade.js` (90), `teste_embalagem_coletas.js` (29), `teste_embalagem_bipe_tela.js` (42, precisa de navegador), `teste_revisao_problema_tela.js` (29, precisa de navegador), `teste_revisao_tela_unica.js` (66), `teste_revisao_tela_unica_tela.js` (37, precisa de navegador); `teste_etiqueta_producao.js` (63), `teste_producao_motor.js` (112), `teste_producao_revisao.js` (47), `teste_carrinhos.js` (44), `teste_entrega.js` (28), `teste_mesa_ir_tela.js` (8, precisa de navegador), `teste_trava_dia.js` (66), `teste_prioridade_dia.js` (47), `teste_material_ficha.js` (6), `teste_coleta_sequencia.js` (171), `teste_venda_ml_sobmedida.js` (22); o resto não tem | Médio a longo prazo |
+| 10 | Sem testes automatizados na maior parte — hoje há `teste_parse.js` (27 casos), `teste_carga.js` (63), `teste_divergencia.js` (70) `teste_estoque.js` (90), `teste_contagem.js` (36), `teste_inventario.js` (98), `teste_regras_estoque.js` (97, com o servidor de verdade), `teste_ajuste.js` (53), `teste_backup.js` (10), `teste_livro.js` (65), `teste_cruzamento.js` (18), `teste_etiqueta.js` (86), `teste_ficha.js` (40), `teste_ordem_dia.js` (17), `teste_acesso.js` (378), `teste_acessos_f2.js` (89), `teste_setor_salvar.js` (26), `teste_cobertura.js` (10), `teste_kit.js` (133), `teste_qr.js` (45), `teste_skus.js` (63), `teste_montagem.js` (158), `teste_carregados.js` (28), `teste_arrumar_sobmedida.js` (63), `teste_compras_sobmedida.js` (29), `teste_componentes.js` (43), `teste_saida.js` (87), `teste_area.js` (30), `teste_segunda_pessoa.js` (26), `teste_quem_carregamento.js` (56), `teste_quem_devolucao_contagem.js` (89), `teste_quem.js` (347), `teste_saida_coleta.js` (57), `teste_saida_agencia.js` (45), `teste_media.js` (25), `teste_cancelada.js` (38), `teste_caminhos.js` (7), `teste_destino.js` (15), `teste_linguagem.js` (13) `teste_correcao.js` (112), `teste_correcao2.js` (98), `teste_correcao3.js` (23), `teste_acuracidade.js` (23), `teste_pecas_carga.js` (37), `teste_tablets.js` (83), `teste_sobra.js` (102), `teste_modo_teste_caixa.js` (18), `teste_coleta_vps.js` (76), `teste_atalho.js` (8), `teste_carregamento_tela.js` (11), `teste_etiqueta_sku.js` (54), `teste_revisao.js` (122), `teste_upload.js` (84), `teste_impressos.js` (42), `teste_quantidade.js` (42), `teste_casos_reais.js` (85), `teste_sem_etiqueta.js` (36), `teste_devolucao.js` (48), `teste_login.js` (252), `teste_conferencia_antiga.js` (64), `teste_baixa_conferencia.js` (69), `teste_pendencias.js` (67), `teste_conta_aberta.js` (42) e `teste_religar_sem_etiqueta.js` (9) e `teste_devolucao_casos.js` (1104) e `teste_devolucao_casos_tela.js` (247, precisa de navegador), `teste_conferencia_expedicao.js` (91) e `teste_conferencia_tela.js` (38, precisa de navegador), `teste_conferir_contagem_persianas.js` (22), `teste_aplicar_contagem_persianas.js` (41), `teste_ajustar_fila_embalagem.js` (26), `teste_etiqueta_envios.js` (46), `teste_mapa.js` (46), `teste_nivel.js` (108), `teste_admin_telas.js` (66), `teste_menu.js` (42), `teste_horario_coleta.js` (168), `teste_tarja_estoque.js` (23), `teste_diagnosticar_tarja_estoque.js` (13), `teste_revisao_compras.js` (46), `teste_migrar_simula.js` (4), `teste_acesso_compras.js` (78), `teste_tarja_modo_teste.js` (26), `teste_audit.js` (6), `teste_vendas_futuras.js` (134), `teste_relatorios.js` (68), `teste_corte_separacao.js` (32), `teste_lugar.js` (25), `teste_menu_unico.js` (27), `teste_valor.js` (109), `teste_501_so_compra.js` (93), `teste_custo_historico.js` (15), `teste_parametros.js` (113), `teste_gravar_nf_da_nota.js` (28), `teste_pendencias_caminho.js` (87), `teste_fichas_material.js` (64), `teste_pendencias_menu.js` (52), `teste_pendencias_sobmedida.js` (67), `teste_roteiro.js` (25), `teste_diagnosticar_diferenca_telas.js` (27), `teste_tempo_operador.js` (28), `teste_tempos_minimos.js` (35), `teste_parametros_onde.js` (62), `teste_defeito_volta.js` (65), `teste_embalagem_prioridade.js` (90), `teste_embalagem_coletas.js` (29), `teste_embalagem_bipe_tela.js` (42, precisa de navegador), `teste_revisao_problema_tela.js` (29, precisa de navegador), `teste_revisao_tela_unica.js` (66), `teste_revisao_tela_unica_tela.js` (37, precisa de navegador); `teste_etiqueta_producao.js` (63), `teste_producao_motor.js` (112), `teste_producao_revisao.js` (47), `teste_carrinhos.js` (44), `teste_entrega.js` (28), `teste_mesa_ir_tela.js` (8, precisa de navegador), `teste_trava_dia.js` (66), `teste_prioridade_dia.js` (47), `teste_material_ficha.js` (6), `teste_coleta_sequencia.js` (171), `teste_venda_ml_sobmedida.js` (22); o resto não tem | Médio a longo prazo |
 | 11 | ~~**A investigar: o que é o `Quantidade` da folha**~~ **RESPONDIDA em 15/09/2026** — é o pacote de vários produtos do ML: uma etiqueta com mais de uma persiana. Ver §5, armadilha #23 | — |
 | 12 | **NO RADAR: trazer para o PCP o que o sob medida já tem** — decisão de 03/09/2026, sem prazo. Quatro coisas, em ordem de valor: (a) tabela `parametro` com rótulo, unidade e a explicação do que o número muda, no lugar do `config` chave/valor cru; (b) migrações numeradas com tabela `migracao`, que mata a dívida do §17 de vez; ~~(c) registro de rotas em que rota sem permissão declarada nasce negada~~ **FEITO em 17/09/2026** com a dívida 16 (§10, armadilha #29): o padrão é negar e a cobertura varre o Express; (d) envelope único `{ok,dados}` / `{ok,motivo,mensagem}`, hoje cada rota responde de um jeito | Nenhum enquanto não for feito — é melhoria, não correção. Mas cada mês que passa é mais rota nova no padrão antigo |
 | 13 | ~~**Carregamento aceita volume que não foi embalado**~~ **RESOLVIDO em 17/09/2026** — o bipe exige `estagio='embalado'` (a régua do `carga.js`), recusa dizendo por onde imprimir e registra na auditoria; o `GET /api/print/:id` deixou de imprimir volume `pendente`, que era a boca do buraco. Ver §5, armadilha #27. **Fica aberto**: os volumes que já saíram assim continuam com o saldo alto. `node conferir_carregados.js` conta esse passivo (só lê); a correção é contagem + Admin → Estoque, nunca os scripts do §5 | — |

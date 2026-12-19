@@ -146,6 +146,33 @@ async function partEtqParada(){
   };
 }
 
+/* ── A sessão: o corte diário e os minutos sem uso (LOGIN-PESSOAL fase 2) ──
+   Lê quem é nível Admin; muda só o Admin Geral (são de segurança). Os dois
+   campos salvam juntos; o servidor recusa o impossível dizendo qual, sem gravar
+   nada. Quem não cai está marcado na ficha da pessoa, na 901. */
+async function partSessao(){
+  var c=card('pSessao'), x=await jget('/api/config/sessao'), pode=EU.ag;
+  if(x.s!==200 || !x.j){ c.innerHTML='<h2>Sessão: quando o login encerra</h2><div class="msg err">Não deu para ler ('+x.s+').</div>'; return; }
+  c.innerHTML='<h2>Sessão: quando o login encerra</h2><p class="ajuda">A sessão de todo mundo <b>encerra todo dia na hora do corte</b> e <b>depois destes minutos sem uso</b> (sem toque, tecla nem bipe — a tela que se atualiza sozinha não conta). A pessoa entra de novo com o PIN e volta à tela onde estava. Vale em todas as telas, nas duas operações. Quem não pode cair (a TV do painel) é marcado na ficha da pessoa, na <a href="/acessos" style="color:var(--amb)">901 Acessos</a>.</p>'
+    +'<div class="rola"><table>'
+    +'<tr><td><b>Hora do corte diário</b> <span class="nota">(HH:MM)</span></td><td><input class="num" id="ssCorte" value="'+esc(x.j.corte_hora)+'"'+(pode?'':' disabled')+'></td></tr>'
+    +'<tr><td><b>Minutos sem uso</b> <span class="nota">('+esc(x.j.min_min)+' a '+esc(x.j.max_min)+')</span></td><td><input class="num" inputmode="numeric" id="ssMin" value="'+esc(x.j.inatividade_min)+'"'+(pode?'':' disabled')+'></td></tr>'
+    +'</table></div>'
+    +(pode?'<button class="g" type="button" id="ssSalvar">Salvar</button>':'<p class="nota">Mudar é só do Admin Geral.</p>')
+    +'<div class="msg" id="ssMsg"></div>';
+  if(!pode) return;
+  document.getElementById('ssSalvar').onclick=async function(){
+    var h=document.getElementById('ssCorte'), mi=document.getElementById('ssMin'), m=document.getElementById('ssMsg');
+    var th=String(h.value).trim(), tm=String(mi.value).trim();
+    h.classList.remove('erro'); mi.classList.remove('erro');
+    if(!/^([01][0-9]|2[0-3]):[0-5][0-9]$/.test(th)){ h.classList.add('erro'); m.className='msg err'; m.textContent='Escreva a hora do corte no formato 05:00.'; return; }
+    if(!/^\d+$/.test(tm) || +tm<x.j.min_min || +tm>x.j.max_min){ mi.classList.add('erro'); m.className='msg err'; m.textContent='Os minutos sem uso: um número inteiro de '+x.j.min_min+' a '+x.j.max_min+'.'; return; }
+    var r=await jsend('/api/config/sessao','POST',{corte_hora:th,inatividade_min:+tm});
+    if(r.s===200 && r.j && r.j.ok){ h.value=r.j.corte_hora; mi.value=r.j.inatividade_min; m.className='msg ok'; m.textContent='Salvo: corte às '+r.j.corte_hora+', '+r.j.inatividade_min+' min sem uso. Os minutos valem no próximo pedido de cada tela; a hora nova do corte vale a partir do próximo corte (ninguém cai agora por ter mudado a hora).'; }
+    else { m.className='msg err'; m.textContent=erroDe(r); }
+  };
+}
+
 /* ── Os parâmetros do sob medida: o corte e o prazo (rota de lá) ─────────── */
 function linhaParam(p, pode, extenso){
   return '<tr><td><b>'+esc(p.rotulo||p.chave)+'</b>'+(p.unidade?' <span class="nota">('+esc(p.unidade)+')</span>':'')+'<br><span class="nota">'+esc(p.ajuda||'')+'</span>'+valeNa(p.chave)+'</td>'
@@ -271,7 +298,7 @@ async function iniciar(){
   if(EU.admin || tem('horarios.editar')){
     var nh=card('pHor'); nh.innerHTML='<h2>Horários de corte e despacho</h2><p class="ajuda">Moram na tela <b>206 Horários de coleta</b>, no bloco "Horário padrão da semana", ao lado das coletas lançadas. <a href="/coleta-horarios" style="color:var(--amb)">Abrir a 206 →</a></p>';
   }
-  if(EU.admin){ await partBipe(); await partTempos(); }
+  if(EU.admin){ await partBipe(); await partTempos(); await partSessao(); }
   if(tem('producao.corrigir')){ algum=true; await partEtqParada(); }
   if(tem('sobmedida.parametro.ler') || tem('sobmedida.parametro.editar')){
     algum=true;

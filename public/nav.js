@@ -88,6 +88,13 @@ function desenharMenu(){
   if(location.pathname.indexOf('/login')===0 || (typeof window!=='undefined' && window.__pendCaixa)) return;
   var sc=document.createElement('script'); sc.src='/pendencias_aviso.js'; document.head.appendChild(sc);
 })();
+/* A SESSÃO QUE CAI SEM USO (LOGIN-PESSOAL fase 2) mora no sessao_aviso.js, um
+   arquivo só para as duas operações: o aviso de toque ao servidor, o "vai
+   encerrar em 1 minuto" e a volta ao PIN quando a sessão cai. */
+(function(){
+  if(location.pathname.indexOf('/login')===0 || (typeof window!=='undefined' && window.__sessaoAviso)) return;
+  var sc=document.createElement('script'); sc.src='/sessao_aviso.js'; document.head.appendChild(sc);
+})();
 /* O "?" DE TODA TELA (spec MANUAL-DO-SISTEMA, fase 1, 21/11/2026) mora no
    manual_ajuda.js, um arquivo só para as duas operações: ele pergunta a ficha
    da tela em que a pessoa está e, se ela tem `manual.ler`, põe o botão ao lado

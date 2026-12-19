@@ -76,6 +76,28 @@ r = chamar(B, 'GET', '/api/acesso/usuario/:id', null, { id:pessoa('Edvaldo').id 
 eq('a ficha da pessoa diz o nível dela', r.body && r.body.nivel, 'supervisor');
 chamar(B, 'POST', R, { nivel:'operacao' }, { id:pessoa('Edvaldo').id }, sessao(pessoa('Lucas')));
 
+console.log('\n── 2-B. as duas marcas de quem não cai da sessão (LOGIN-PESSOAL fase 2) ──');
+const RS = '/api/acesso/usuario/:id/sessao';
+const marcas = id => B.db.prepare('SELECT sessao_sem_corte c, sessao_sem_inativo i FROM usuarios WHERE id=?').get(id);
+ok('a rota existe', !!B.rotas['POST ' + RS]);
+r = chamar(B, 'POST', RS, { sem_corte:true }, { id:pessoa('Edvaldo').id }, sessao(pessoa('Ana')));
+eq('o Admin (não Geral) não marca: 403', r.status, 403);
+eq('   e nada mudou', !!marcas(pessoa('Edvaldo').id).c, false);
+r = chamar(B, 'POST', RS, { sem_corte:'sim' }, { id:pessoa('Edvaldo').id }, sessao(pessoa('Lucas')));
+eq('valor que não é verdadeiro ou falso: 400', r.status, 400);
+r = chamar(B, 'POST', RS, { sem_corte:true, sem_inativo:true }, { id:pessoa('Edvaldo').id }, sessao(pessoa('Lucas')));
+eq('o Admin Geral marca as duas: 200', r.status, 200);
+ok('   e grava as duas', marcas(pessoa('Edvaldo').id).c === 1 && marcas(pessoa('Edvaldo').id).i === 1);
+const audS = B.db.prepare("SELECT * FROM auditoria WHERE acao='usuario_sessao' ORDER BY id DESC").get();
+ok('   e vai para a auditoria, com o antes e o depois', !!audS && /não → sim/.test(audS.detalhe), JSON.stringify(audS));
+r = chamar(B, 'POST', RS, { sem_inativo:false }, { id:pessoa('Edvaldo').id }, sessao(pessoa('Lucas')));
+ok('desmarcar uma não mexe na outra (campo ausente fica)', marcas(pessoa('Edvaldo').id).c === 1 && marcas(pessoa('Edvaldo').id).i === 0);
+r = chamar(B, 'GET', '/api/acesso/usuario/:id', null, { id:pessoa('Edvaldo').id }, sessao(pessoa('Lucas')));
+ok('a ficha da pessoa diz as duas marcas', r.body && r.body.sessao && r.body.sessao.sem_corte === true && r.body.sessao.sem_inativo === false, JSON.stringify(r.body && r.body.sessao));
+r = chamar(B, 'POST', RS, { sem_corte:true }, { id:99999 }, sessao(pessoa('Lucas')));
+eq('pessoa que não existe: 404', r.status, 404);
+chamar(B, 'POST', RS, { sem_corte:false }, { id:pessoa('Edvaldo').id }, sessao(pessoa('Lucas')));
+
 console.log('\n── 3. a fase 3 não trava nada: o retrato pessoa a pessoa não mudou ──');
 const antes = JSON.parse(require('fs').readFileSync(__dirname + '/teste_mapa_antes.json', 'utf8'));
 for(const p of B.pessoas){

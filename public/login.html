@@ -21,8 +21,10 @@
   .err{color:#ff6b6b;text-align:center;height:20px;font-size:14px;margin-top:10px}
   .volta{margin-top:16px;text-align:center;color:#8c94a6;font-size:14px;cursor:pointer}
   .hide{display:none}
+  .caiu{background:#3a2c08;border:1px solid #f0b429;color:#ffe3a3;border-radius:12px;padding:12px 14px;font-size:15px;line-height:1.4;margin-bottom:18px}
 </style></head><body>
 <div class="box">
+  <div class="caiu hide" id="caiu"></div>
   <div id="etapa1">
     <h1>Quem esta usando?</h1>
     <div class="sub">Toque no seu nome</div>
@@ -73,6 +75,18 @@ var destino=(function(r){
      "//outro") levaria para fora (③ REVISAO, 3a rodada). */
   try{ var u=new URL(r,location.origin); return u.origin===location.origin?u.href:''; }catch(e){ return ''; }
 })(q.get('r')||'');
+/* POR QUE A SESSAO CAIU (LOGIN-PESSOAL fase 2): o servidor manda o motivo no
+   `caiu`, e a tela explica — senao a pessoa acha que o sistema a deslogou por
+   defeito. So os motivos conhecidos; o resto nao escreve nada. */
+(function(c){
+  var t={
+    inativo:'Sua sessão encerrou por ficar sem uso. Entre de novo com o seu PIN. Se estava bipando, bipe de novo depois de entrar.',
+    corte_diario:'A sessão de todo mundo encerra uma vez por dia, no corte diário. Entre de novo com o seu PIN. Se estava bipando, bipe de novo depois de entrar.',
+    troca_pin:'O PIN deste login foi trocado. Entre com o PIN novo.',
+    pin_zerado:'O PIN deste login foi trocado. Entre com o PIN novo.'
+  }[c];
+  if(t){ var d=document.getElementById('caiu'); d.textContent=t; d.classList.remove('hide'); }
+})(q.get('caiu')||'');
 var feito=false;
 var MAX=6;
 function $(s){return document.querySelector(s);}
