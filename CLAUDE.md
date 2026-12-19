@@ -4146,7 +4146,11 @@ crie na 901 a pessoa "Painel da fábrica", marque as duas caixinhas e entre com 
 `sessao_aviso.js`, no card da 906 ou nas marcas da 901. Nove defeitos foram reintroduzidos um
 a um (a leitura contando como uso, a sessão caída voltando, o corte sem olhar o deploy, o login
 de antes caindo por falta de uso, as duas marcas ignoradas, a 906 sem conferir o Admin Geral, a
-hora impossível clampada, o 401 sem o motivo), e cada um reprova. ⚠️ Construído, falta subir.
+hora impossível clampada, o 401 sem o motivo), e cada um reprova. ✅ **No ar desde 19/12/2026**
+(PR #404): o dono fez o deploy e disse *"deu tudo certo no deploy"*. ⚠️ **Ainda não provado com
+dado real:** o primeiro corte das 05:00 derrubando os tablets, a TV de pé no login "Painel da
+fábrica", e a sessão caindo depois de 15 minutos sem uso na bancada. Prova que não foi feita se
+escreve como não feita.
 
 ### ⚠️ O HTTPS ENTRA PELO TRAEFIK QUE JÁ EXISTE NO SERVIDOR (26/10/2026)
 
