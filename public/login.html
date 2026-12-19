@@ -83,7 +83,10 @@ var destino=(function(r){
     inativo:'Sua sessão encerrou por ficar sem uso. Entre de novo com o seu PIN. Se estava bipando, bipe de novo depois de entrar.',
     corte_diario:'A sessão de todo mundo encerra uma vez por dia, no corte diário. Entre de novo com o seu PIN. Se estava bipando, bipe de novo depois de entrar.',
     troca_pin:'O PIN deste login foi trocado. Entre com o PIN novo.',
-    pin_zerado:'O PIN deste login foi trocado. Entre com o PIN novo.'
+    pin_zerado:'O PIN deste login foi trocado. Entre com o PIN novo.',
+    /* UMA SESSAO POR PESSOA (fase 3): a hora vem do servidor no `as`, e so
+       passa se for HH:MM — nada mais entra na frase. */
+    outro_aparelho:'Seu login foi conectado a outro terminal da empresa'+(/^[0-2]\d:[0-5]\d$/.test(q.get('as')||'')?' às '+q.get('as'):'')+'. Se não foi você, avise o supervisor e troque seu PIN.'
   }[c];
   if(t){ var d=document.getElementById('caiu'); d.textContent=t; d.classList.remove('hide'); }
 })(q.get('caiu')||'');
@@ -147,21 +150,50 @@ function pontos(){
 }
 function erro(t){ $('#err').textContent=t; pin=''; pontos(); }
 function seguir(d){ location.href=destino||((d&&d.inicial)||'/login'); }
+/* quem entrou com o PIN de 4 vai direto a troca: o aviso do outro aparelho
+   derrubado aparece depois dela (③ REVISAO). */
+var derrubouAntes=false, entrando=false;
+function avisarDerrubou(d,trocou){
+  feito=true;
+  $('#caiu').classList.add('hide');
+  $('#pede').textContent='Seu login estava aberto em outro aparelho, que foi desconectado.'+(trocou?' O PIN já foi trocado.':' Se não era você, troque seu PIN.');
+  $('#pede').style.cssText='color:#ffe3a3;font-size:17px;line-height:1.4';
+  document.querySelector('.pad').classList.add('hide'); document.querySelector('.dots').classList.add('hide'); $('#volta').classList.add('hide');
+  /* botao de verdade, com o foco: o Enter do computador tambem segue (testador de tela) */
+  var b=document.createElement('button'); b.type='button'; b.className='k'; b.id='continuar'; b.textContent='Continuar';
+  b.style.cssText='margin-top:18px;width:100%;color:inherit;font:inherit';
+  b.addEventListener('click',function(){ seguir(d); });
+  $('#pede').parentNode.insertBefore(b,$('#err'));
+  b.focus();
+}
 function enviar(){
   if(!alvo) return;
   $('#err').textContent='';
   if(etapa==='pin'){
     if(pin.length<4) return;
+    /* um envio so: o 6o digito manda sozinho em 120 ms, e um Enter ou um OK
+       nesse meio mandava o login duas vezes — o segundo derrubava o primeiro
+       como "outro aparelho", no mesmo aparelho (③ REVISAO, 2a rodada). */
+    if(entrando) return; entrando=true;
     var digitado=pin;
+    /* a rede pendurada nao trava a tela: em 15 s desiste e solta o envio
+       (③ REVISAO, rodada 3) */
+    var ctl=window.AbortController?new AbortController():null;
+    var prazo=setTimeout(function(){ if(ctl) ctl.abort(); },15000);
     fetch('/api/auth/login',{method:'POST',headers:{'Content-Type':'application/json'},
-      body:JSON.stringify({id:alvo.id,pin:digitado})})
+      body:JSON.stringify({id:alvo.id,pin:digitado}),signal:ctl?ctl.signal:undefined})
      .then(r=>r.json().then(j=>({ok:r.ok,j:j})))
      .then(function(r){
+       clearTimeout(prazo); entrando=false;
        if(!r.ok) return erro(r.j.erro||'Erro');
        /* Entrou com o PIN de 4: o de hoje ja foi digitado, vai direto ao novo. */
-       if(r.j.trocar_pin){ atual=digitado; return mostrar('novo'); }
-       seguir(r.j.destino);
-     });
+       if(r.j.trocar_pin){ atual=digitado; derrubouAntes=r.j.derrubou>0; return mostrar('novo'); }
+       /* O login estava aberto em outro aparelho, que o servidor acabou de
+          desconectar (fase 3, `derrubou`): avisa UMA vez, e a pessoa segue
+          no "Continuar". */
+       if(r.j.derrubou>0) return avisarDerrubou(r.j.destino);
+       entrando=true; seguir(r.j.destino);
+     }).catch(function(){ clearTimeout(prazo); entrando=false; erro('Sem conexão: o login pode não ter entrado. Tente de novo.'); });
     return;
   }
   if(etapa==='atual'){ if(pin.length<4) return; atual=pin; return mostrar('novo'); }
@@ -181,7 +213,7 @@ function enviar(){
      .then(r=>r.json().then(j=>({ok:r.ok,status:r.status,j:j})))
      .then(function(r){
        if(r.ok){
-         if(!voluntaria) return seguir(r.j.destino);
+         if(!voluntaria) return derrubouAntes ? avisarDerrubou(r.j.destino,true) : seguir(r.j.destino);
          feito=true;
          $('#pede').textContent='PIN trocado. Os outros aparelhos que estavam com o seu login foram desconectados.';
          $('#pede').style.cssText='color:#3ddc84;font-size:18px;font-weight:600';

@@ -4,10 +4,11 @@
 STATUS
 Situação: APROVADA pelo dono em 26/11/2026 ("pode ser o painel, eu caio às 5h, pode seguir")
 Criada em: 26/11/2026
-Última atualização: 19/12/2026
+Última atualização: 19/12/2026 (fase 3 construída)
 Fase atual: 1 no ar desde 12/12/2026 (deploy do PR #388; falta a prova com dado real) · 2 no ar desde
-  19/12/2026 (PR #404; falta a prova com dado real) · próxima: fase 3
-Fases: 1 ☑  2 ☑  3 ☐  4 ☐
+  19/12/2026 (PR #404; falta a prova com dado real) · 3 construída em 19/12/2026, falta subir
+  · próxima: fase 4
+Fases: 1 ☑  2 ☑  3 ◐  4 ☐
 Respostas do dono (26/11/2026): P1 sim, o login "Painel da fábrica" isento do corte e da
   inatividade · P2 o Lucas cai às 5h; a inatividade dele virou
   uma das duas marcas da 901 (D-C5, 18/12/2026) · P3 15 minutos
@@ -36,6 +37,27 @@ Divergências na construção (valem sobre o texto da spec):
        primeiro corte depois do deploy mesmo com a marca; a hora e os minutos se leem por quem é
        nível Admin na 906, e só o Admin Geral muda. A sessão que cai fecha marcada como
        derrubada (a mesma marca da troca de PIN), e a tela de PIN diz o motivo (`?caiu=`).
+  D-C8 (fase 3, proposta no PLANO e aceita pelo dono em 19/12/2026) entrar de novo NO MESMO
+       aparelho (o cookie que ele já carregava) fecha a sessão de antes calada, como
+       `novo_login`: não é "outro aparelho", e nenhum dos dois lados avisa. Vale também para OUTRA
+       pessoa entrando no mesmo aparelho: a sessão de quem estava nele fecha calada.
+  D-C9 (fase 3) a outra sessão aberta que já tinha caído pelas regras da fase 2 (o corte, os
+       minutos sem uso) fecha com o motivo dela, e não conta como "outro aparelho": o aviso
+       só aparece quando havia mesmo um aparelho em uso.
+  D-C10 (fase 3) o aviso do aparelho novo fica na tela de PIN, com um botão "Continuar", em
+       vez de piscar e sumir; a hora da derrubada vai no endereço (`&as=HH:MM`).
+  D-C11 (fase 3) a sessão fechada não vale mais, qualquer que seja o motivo — inclusive a do
+       "Sair" e a do bloqueio: o tablet de quem foi bloqueado e reativado não volta sozinho,
+       entra de novo com o PIN.
+  D-C12 (fase 3) a marca "pode ficar aberto em mais de um aparelho" não segura o corte, os
+       minutos sem uso nem a troca de PIN — essas continuam valendo para quem a tem. E o
+       script `diagnosticar_sessoes.js` (só lê) lista, antes do deploy, quem esteve com o login
+       aberto em dois lugares ao mesmo tempo nos últimos 7 dias.
+  D-C13 (fase 3, ③ REVISÃO) a sessão aberta ANTES do deploy da fase 3 (`config.sessao_um_desde`)
+       não conta como outro aparelho até o primeiro corte depois dele: aí cai pelas regras da
+       fase 2 (a de quem tem as duas marcas passa a contar). Sem isso, as linhas velhas abertas
+       de antes da fase 2 dariam o aviso falso a cada pessoa no dia do deploy. E a tela de PIN
+       manda o login uma vez só (dois envios no mesmo aparelho davam o aviso falso).
 Risco: 🔴 (acesso e login da fábrica inteira)
 Tipo: REGRA (muda como o login funciona) + NOVIDADE (o botão de trocar o PIN, o aviso)
 Depende de: QUEM-FEZ-E-REVISAO fase 6 (as tabelas `sessao` e `sessao_evento`, o número

@@ -64,12 +64,18 @@ app.post('/api/acao', (req,res) => { if(!req.usuario) return res.status(401).jso
 
 /* Pessoas do teste. O auth.js semeia o Administrador (PIN 1234) no banco vazio;
    as outras entram com o MESMO formato que o auth.js grava (salt + scrypt). */
+/* ⚠️ As pessoas do teste nascem com a marca "mais de um aparelho"
+   (varios_aparelhos, LOGIN-PESSOAL fase 3): os blocos 1 a 13 entram de novo
+   com a mesma pessoa e seguem usando o cookie de antes, para provar OUTRAS
+   regras (a trava, o PIN de 4, a troca, o corte). A regra de uma sessao por
+   pessoa e provada no bloco 14, com gente SEM a marca. */
 function pessoa(nome, pin, areas, ativo){
   const salt = crypto.randomBytes(16).toString('hex');
-  return db.prepare('INSERT INTO usuarios(nome,salt,pin_hash,areas,ativo) VALUES(?,?,?,?,?)')
+  return db.prepare('INSERT INTO usuarios(nome,salt,pin_hash,areas,ativo,varios_aparelhos) VALUES(?,?,?,?,?,1)')
     .run(nome, salt, crypto.scryptSync(String(pin), salt, 32).toString('hex'), areas, ativo===0?0:1).lastInsertRowid;
 }
 const ADMIN = db.prepare("SELECT id FROM usuarios WHERE nome='Administrador'").get().id;
+db.prepare('UPDATE usuarios SET varios_aparelhos=1 WHERE id=?').run(ADMIN);
 const ANA = pessoa('Ana', '4321', 'painel');
 const JOAO = pessoa('Joao', '5555', 'painel');
 const SAIU = pessoa('Desligado', '7777', 'painel', 0);
@@ -304,7 +310,9 @@ async function main(){
     const eVelho = evs(IVO, 'troca_setor').slice(-1)[0] || {};
     ok('   com quem e quando, sem sessao (o passado nao se reconstroi)', eVelho.sessao_id == null && eVelho.usuario_nome === 'Ivo');
     await fetch(base + '/api/auth/logout', { method:'POST', headers:{ cookie:ckVelho } });
-    ok('   o logout dele vira evento, sem sessao', evs(IVO, 'logout').slice(-1)[0].sessao_id == null && evs(IVO, 'logout').length === 3);
+    ok('   o logout dele vira evento, sem sessao', evs(IVO, 'logout').slice(-1)[0].sessao_id == null && evs(IVO, 'logout').length === 2);
+    /* (eram 3 ate a fase 3: o segundo "Sair" com o cookie de uma sessao ja fechada
+       contava; desde a fase 3 esse cookie nao vale, e o segundo "Sair" nao e de ninguem) */
     eq('   e nenhuma linha de sessao nasce para ele', db.prepare('SELECT COUNT(*) n FROM sessao').get().n, nSessoes);
 
     /* BLOQUEADO: a sessao de quem saiu do cadastro fecha UMA vez. */
@@ -341,7 +349,7 @@ async function main(){
       dbS.exec("CREATE TABLE sessao (id INTEGER PRIMARY KEY AUTOINCREMENT, usuario_id INTEGER NOT NULL, usuario_nome TEXT, entrou_em TEXT, saiu_em TEXT, como_saiu TEXT, ip TEXT, aparelho TEXT)");
       require('./auth')(express(), dbS);
       eq('o banco antigo termina com as mesmas colunas, na mesma ordem', dbS.prepare("SELECT name FROM pragma_table_info('sessao')").all().map(c => c.name).join(','), cS);
-      eq('e a tabela usuarios tambem', dbS.prepare("SELECT name FROM pragma_table_info('usuarios')").all().map(c => c.name).pop(), 'sessao_sem_inativo');
+      eq('e a tabela usuarios tambem', dbS.prepare("SELECT name FROM pragma_table_info('usuarios')").all().map(c => c.name).pop(), 'varios_aparelhos');
       dbS.close();
     }
     const cE = db.prepare("SELECT name FROM pragma_table_info('sessao_evento')").all().map(c => c.name).join(',');
@@ -438,7 +446,9 @@ async function main(){
     db.prepare('UPDATE usuarios SET ativo=0 WHERE id=?').run(NEI);
     eq('bloqueado, o tablet X cai (e a sessao dele fecha como bloqueado)', (await eu(cNeiX)).logado, false);
     db.prepare('UPDATE usuarios SET ativo=1 WHERE id=?').run(NEI);
-    eq('reativado, o tablet X volta (como sempre foi)', (await eu(cNeiX)).logado, true);
+    /* Ate a fase 3 o tablet X voltava ao reativar; desde ela a sessao fechada
+       (aqui, pelo bloqueio) nao vale mais, e a pessoa entra de novo. */
+    eq('reativado, o tablet X NAO volta: a sessao fechada pelo bloqueio nao vale mais (fase 3)', (await eu(cNeiX)).logado, false);
     await fetch(base + '/api/auth/logout', { method:'POST', headers:{ cookie: cNeiY } });
     const cNeiZ = sess((await login(NEI, '676767')).cookie);
     eq('o Nei troca o PIN no tablet Z', (await trocar2(cNeiZ, '676767', '898989')).status, 200);
@@ -527,7 +537,7 @@ async function main(){
     const DESDE = cfg('sessao_regra_desde');
     ok('o deploy grava, uma vez, desde quando a regra vale', /^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/.test(DESDE || ''), DESDE);
     const colsU = db.prepare("SELECT name FROM pragma_table_info('usuarios')").all().map(c => c.name);
-    ok('as duas marcas moram no cadastro da pessoa, no fim (§17)', colsU.slice(-2).join(',') === 'sessao_sem_corte,sessao_sem_inativo', colsU.join(','));
+    ok('as duas marcas moram no cadastro da pessoa, no fim (§17)', colsU.slice(-3, -1).join(',') === 'sessao_sem_corte,sessao_sem_inativo', colsU.join(','));
     ok('a ultima acao mora na linha da sessao, no fim (§17)', db.prepare("SELECT name FROM pragma_table_info('sessao')").all().map(c => c.name).pop() === 'ultima_acao');
     const D1 = RELOGIO.somarDias(DESDE.slice(0, 10), 2);   // um dia bem depois do deploy
     const em = (dia, h) => RELOGIO.fixar(dia + ' ' + h);
@@ -746,6 +756,154 @@ async function main(){
       ok('a frase do corte nao fala em madrugada (a hora e da 906) e pede para bipar de novo', !/madrugada/.test(telaLogin) && /corte_diario:'[^']*bipe de novo/i.test(telaLogin));
       ok('a 901 trava as duas caixinhas para quem nao e Admin Geral', /pSemCorte[^\n]*SOU_AG/.test(fs.readFileSync(path.join(__dirname, 'views', 'acessos.html'), 'utf8')));
       ok('a tela de PIN explica os dois motivos e pede para bipar de novo', /caiu/.test(telaLogin) && /sem uso/.test(telaLogin) && /bipe de novo/i.test(telaLogin) && /corte/.test(telaLogin));
+
+      console.log('\n── 14. uma sessao por pessoa (LOGIN-PESSOAL fase 3) ──');
+      /* Entrar em outro aparelho derruba o anterior; o derrubado vai ao PIN
+         dizendo a hora; o novo avisa uma vez. So quem tem a marca "mais de um
+         aparelho" (varios_aparelhos, 901, so o Admin Geral) fica nos dois. */
+      const loginCom = async (id, pin, cookie) => {
+        const r = await fetch(base + '/api/auth/login', { method:'POST',
+          headers: Object.assign({ 'content-type':'application/json' }, cookie ? { cookie } : {}), body: JSON.stringify({ id, pin }) });
+        return { status: r.status, body: await r.json(), cookie: r.headers.get('set-cookie') || '' };
+      };
+      ok('a marca "mais de um aparelho" mora no cadastro, no fim (§17)',
+         db.prepare("SELECT name FROM pragma_table_info('usuarios')").all().map(c => c.name).pop() === 'varios_aparelhos');
+      const PEDRO = pessoa('Pedro', '313131', 'painel'); db.prepare('UPDATE usuarios SET pin_curto=0, varios_aparelhos=0 WHERE id=?').run(PEDRO);
+      const D7 = RELOGIO.somarDias(DESDE.slice(0, 10), 40);
+      em(D7, '09:00:00');
+      let rA = await loginCom(PEDRO, '313131');
+      eq('o primeiro aparelho entra sem aviso (ninguem derrubado)', rA.body.derrubou, 0);
+      const cPA = sess(rA.cookie);
+      em(D7, '09:12:30');
+      let rB = await loginCom(PEDRO, '313131');
+      eq('entrar no segundo aparelho derruba o primeiro, e a resposta diz quantos', rB.body.derrubou, 1);
+      const cPB = sess(rB.cookie);
+      let eA = await eu(cPA);
+      eq('o primeiro aparelho deixa de valer', eA.logado, false);
+      eq('   dizendo que foi outro aparelho', eA.sessao_caiu, 'outro_aparelho');
+      eq('   e a hora em que caiu', eA.caiu_em, '09:12');
+      eq('   e a linha fecha como "outro_aparelho"', linha(cPA).como_saiu, 'outro_aparelho');
+      eq('   marcada como derrubada', linha(cPA).derrubada, 1);
+      ok('   com o evento', !!db.prepare("SELECT 1 FROM sessao_evento WHERE sessao_id=? AND tipo='outro_aparelho'").get(linha(cPA).id));
+      eq('o segundo aparelho vale', (await eu(cPB)).logado, true);
+      q = await fetch(base + '/api/coisa', { headers:{ cookie:cPA } });
+      let jA = await q.json();
+      eq('a API do aparelho derrubado e 401', q.status, 401);
+      ok('   com o motivo e a hora', jA.sessao_caiu === 'outro_aparelho' && jA.caiu_em === '09:12', JSON.stringify(jA));
+      const antesA = escritas;
+      eq('o bipe no aparelho derrubado e 401', await acao(cPA), 401);
+      eq('   e nao grava', escritas, antesA);
+      q = await fetch(base + '/painel', { headers:{ cookie:cPA }, redirect:'manual' });
+      ok('a tela do aparelho derrubado manda ao PIN com o motivo e a hora', q.status === 302 && /\/login\?r=%2Fpainel&caiu=outro_aparelho&as=09%3A12$/.test(q.headers.get('location') || ''), q.status + ' ' + q.headers.get('location'));
+      q = await fetch(base + '/sobmedida/corte', { headers:{ cookie:cPA }, redirect:'manual' });
+      ok('   no sob medida tambem', q.status === 302 && /caiu=outro_aparelho&as=09%3A12$/.test(q.headers.get('location') || ''), q.status + ' ' + q.headers.get('location'));
+
+      /* o proprio aparelho nao conta como "outro" */
+      em(D7, '09:20:00');
+      let rC = await loginCom(PEDRO, '313131', cPB);
+      eq('entrar de novo no MESMO aparelho nao conta como outro aparelho', rC.body.derrubou, 0);
+      const cPC = sess(rC.cookie);
+      eq('   e a sessao antiga desse aparelho fecha calada (sem o motivo de outro aparelho)', linha(cPB).como_saiu, 'novo_login');
+      eq('   e nao volta a valer', (await eu(cPB)).logado, false);
+      eq('   sem dizer "outro aparelho" a quem guardou o cookie', (await eu(cPB)).sessao_caiu, null);
+      eq('   e a sessao nova vale', (await eu(cPC)).logado, true);
+
+      /* outra pessoa entra no tablet onde o Pedro estava */
+      const LIA = pessoa('Lia', '424242', 'painel'); db.prepare('UPDATE usuarios SET pin_curto=0, varios_aparelhos=0 WHERE id=?').run(LIA);
+      em(D7, '09:25:00');
+      eq('a Lia entra no tablet onde o Pedro estava: ninguem DELA foi derrubado', (await loginCom(LIA, '424242', cPC)).body.derrubou, 0);
+      eq('   e a sessao do Pedro naquele tablet fecha calada', linha(cPC).como_saiu, 'novo_login');
+      em(D7, '09:26:00');
+      eq('quando o Pedro entra em outro tablet, nao ha aviso falso de "outro aparelho"', (await loginCom(PEDRO, '313131')).body.derrubou, 0);
+
+      /* a sessao que ja tinha caido pela fase 2 nao conta */
+      em(D7, '10:00:00');
+      const cPX = sess((await loginCom(PEDRO, '313131')).cookie);
+      em(D7, '10:20:00');
+      eq('a sessao esquecida ha 20 minutos (ja caida por falta de uso) nao conta como outro aparelho', (await loginCom(PEDRO, '313131')).body.derrubou, 0);
+      eq('   e fecha pelo motivo dela', linha(cPX).como_saiu, 'inativo');
+
+      /* o "Sair" passa a invalidar o cookie */
+      em(D7, '11:00:00');
+      const cSair = sess((await loginCom(PEDRO, '313131')).cookie);
+      await fetch(base + '/api/auth/logout', { method:'POST', headers:{ cookie:cSair } });
+      let eS = await eu(cSair);
+      eq('depois do "Sair", o cookie guardado nao vale mais', eS.logado, false);
+      eq('   e nao diz que foi derrubado', eS.sessao_caiu, null);
+      eq('   a linha fecha como "logout"', linha(cSair).como_saiu, 'logout');
+
+      /* a exceção: mais de um aparelho */
+      const LU = pessoa('Lu', '525252', 'admin'); db.prepare('UPDATE usuarios SET pin_curto=0, varios_aparelhos=1 WHERE id=?').run(LU);
+      em(D7, '12:00:00');
+      const cL1 = sess((await loginCom(LU, '525252')).cookie);
+      em(D7, '12:05:00');
+      const rL2 = await loginCom(LU, '525252');
+      eq('quem tem a marca "mais de um aparelho" nao derruba ninguem', rL2.body.derrubou, 0);
+      eq('   e os dois aparelhos valem', (await eu(cL1)).logado && (await eu(sess(rL2.cookie))).logado, true);
+      em(D7, '12:06:00');
+      eq('   mas entrar de novo no MESMO aparelho fecha a sessao antiga dele', ((await loginCom(LU, '525252', cL1)), linha(cL1).como_saiu), 'novo_login');
+      eq('   e as outras regras continuam: 15 minutos sem uso derrubam', (em(D7, '12:21:01'), (await eu(sess(rL2.cookie))).logado), false);
+
+      /* a troca de PIN continua derrubando todos */
+      em(D7, '13:00:00');
+      const cT1 = sess((await loginCom(LU, '525252')).cookie);
+      const cT2 = sess((await loginCom(LU, '525252')).cookie);
+      const tp = await fetch(base + '/api/auth/trocar-pin', { method:'POST', headers:{ cookie:cT2, 'content-type':'application/json' }, body: JSON.stringify({ atual:'525252', novo:'626262' }) });
+      eq('a troca de PIN continua funcionando', tp.status, 200);
+      eq('   e continua derrubando os outros aparelhos, mesmo com a marca', (await eu(cT1)).logado, false);
+      eq('   com o motivo dela', (await eu(cT1)).sessao_caiu, 'troca_pin');
+
+      /* ③ REVISÃO: o deploy da fase 3 nao derruba ninguem. Ate a fase 2 entrar
+         num aparelho nao fechava as outras linhas, e cada pessoa tem linhas
+         velhas abertas de tablets onde ela ja nem esta; antes do primeiro corte
+         depois da fase 2 elas ainda "valem". Elas nao contam como outro
+         aparelho: ficam ate cair pelo corte, e ai fecham com o motivo delas. */
+      const RITA = pessoa('Rita', '616161', 'painel'); db.prepare('UPDATE usuarios SET pin_curto=0, varios_aparelhos=0 WHERE id=?').run(RITA);
+      const UMDESDE = cfg('sessao_um_desde');
+      ok('o deploy da fase 3 grava, uma vez, desde quando ela vale', /^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/.test(UMDESDE || ''), UMDESDE);
+      const velha = (dia) => db.prepare("INSERT INTO sessao (usuario_id,usuario_nome,entrou_em) VALUES (?,?,?)").run(RITA, 'Rita', RELOGIO.somarDias(UMDESDE.slice(0, 10), dia) + ' 08:00:00').lastInsertRowid;
+      const v1 = velha(-29), v2 = velha(-17);
+      const corpoV = Buffer.from(JSON.stringify({ id:RITA, s:Number(v2) })).toString('base64');
+      const cVelha = 'sess=' + encodeURIComponent(corpoV + '.' + crypto.createHmac('sha256', SEG12).update(corpoV).digest('hex').slice(0, 32));
+      const corteF3 = (UMDESDE.slice(11) < '05:00:00' ? UMDESDE.slice(0, 10) : RELOGIO.somarDias(UMDESDE.slice(0, 10), 1)) + ' 05:00:00';
+      RELOGIO.fixar(UMDESDE > DESDE ? UMDESDE : DESDE);
+      let rR = await loginCom(RITA, '616161');
+      eq('no dia do deploy, as sessoes de antes NAO contam como outro aparelho', rR.body.derrubou, 0);
+      ok('   e nenhuma fecha como outro aparelho', !db.prepare("SELECT 1 FROM sessao WHERE id IN (?,?) AND como_saiu='outro_aparelho'").get(v1, v2));
+      eq('   o tablet que ainda usava uma delas nao cai na hora do deploy', (await eu(cVelha)).logado, true);
+      RELOGIO.fixar(corteF3.slice(0, 11) + '05:00:01');
+      rR = await loginCom(RITA, '616161', sess(rR.cookie));
+      eq('depois do corte, entrar de novo nao avisa', rR.body.derrubou, 0);
+      eq('   e as de antes fecham pelo corte, com o motivo delas', db.prepare('SELECT como_saiu c FROM sessao WHERE id=?').get(v1).c, 'corte_diario');
+      eq('   o tablet de antes vai ao PIN pelo corte, e nao por outro aparelho', (await eu(cVelha)).sessao_caiu, 'corte_diario');
+      /* ③ REVISAO, 2a rodada: quem tem as duas marcas de "nao cai" nunca cai pela
+         fase 2 — a sessao de antes do deploy dela so tem graca ate o primeiro
+         corte; depois conta como outro aparelho, como qualquer outra. */
+      const MARC = pessoa('Marcos', '717171', 'painel');
+      db.prepare('UPDATE usuarios SET pin_curto=0, varios_aparelhos=0, sessao_sem_corte=1, sessao_sem_inativo=1 WHERE id=?').run(MARC);
+      const vm = db.prepare("INSERT INTO sessao (usuario_id,usuario_nome,entrou_em) VALUES (?,?,?)").run(MARC, 'Marcos', RELOGIO.somarDias(UMDESDE.slice(0, 10), -10) + ' 08:00:00').lastInsertRowid;
+      RELOGIO.fixar(UMDESDE > DESDE ? UMDESDE : DESDE);
+      let rM = await loginCom(MARC, '717171');
+      eq('com as duas marcas, no dia do deploy a sessao de antes tambem nao conta', rM.body.derrubou, 0);
+      RELOGIO.fixar(corteF3.slice(0, 11) + '05:00:01');
+      rM = await loginCom(MARC, '717171', sess(rM.cookie));
+      eq('   mas depois do primeiro corte ela conta como outro aparelho (nao fica aberta para sempre)', rM.body.derrubou, 1);
+      eq('   e fecha como outro aparelho', db.prepare('SELECT como_saiu c FROM sessao WHERE id=?').get(vm).c, 'outro_aparelho');
+
+      /* a tela */
+      const telaL = fs.readFileSync(path.join(__dirname, 'public', 'login.html'), 'utf8');
+      const avisoL = fs.readFileSync(path.join(__dirname, 'public', 'sessao_aviso.js'), 'utf8');
+      ok('a tela de PIN diz que o login foi conectado a outro terminal, com a hora', /conectado a outro terminal/.test(telaL) && /q\.get\('as'\)/.test(telaL));
+      ok('   e manda avisar e trocar o PIN', /troque seu PIN/.test(telaL));
+      ok('   e a hora so passa se for HH:MM (nada mais entra na frase)', /\^\\d\{2\}:\\d\{2\}\$/.test(telaL) || /\^\[0-2\]\\d:\[0-5\]\\d\$/.test(telaL));
+      ok('o aparelho novo avisa que o outro foi desconectado', /estava aberto em outro aparelho/.test(telaL) && /derrubou/.test(telaL));
+      ok('   e quem entrou com o PIN de 4 ve o aviso depois da troca (③ REVISAO)', /derrubouAntes=r\.j\.derrubou>0/.test(telaL) && /derrubouAntes \? avisarDerrubou/.test(telaL));
+      ok('   o login vai uma vez so: o Enter no meio dos 120 ms nao manda de novo (③ REVISAO)', /if\(entrando\) return; entrando=true;/.test(telaL));
+      ok('   e a rede pendurada nao trava a tela: o login desiste em 15 s e solta o envio (③ REVISAO)', /ctl\.abort\(\); \},15000\)/.test(telaL) && /clearTimeout\(prazo\); entrando=false;/.test(telaL));
+      ok('   a graca das sessoes de antes do deploy olha o corte que vale (com a hora antiga)', /const cv=corteVigente\(agora\), graca=!cv\|\|cv<=UM_DESDE;/.test(fs.readFileSync(path.join(__dirname, 'auth.js'), 'utf8')));
+      ok('   o Continuar e um botao de verdade, com o foco', /createElement\('button'\)[^\n]*id='continuar'/.test(telaL) && /b\.focus\(\)/.test(telaL));
+      ok('o aviso da tela leva a hora ate o PIN', /caiu_em/.test(avisoL) && /&as=/.test(avisoL));
+      ok('a 901 tem a caixinha "mais de um aparelho", travada para quem nao e Admin Geral', /pVarios[^\n]*SOU_AG/.test(fs.readFileSync(path.join(__dirname, 'views', 'acessos.html'), 'utf8')));
     } finally {
       RELOGIO.fixar(null);
     }
