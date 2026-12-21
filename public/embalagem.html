@@ -374,7 +374,7 @@ async function stats(){
     var bloqAtr=A.atrasadas.bloqueadas||0;
     d=Object.assign({},d,{hoje:A.total-bloqueadasTot+AG.total, atrasados:A.atrasadas.total-bloqAtr+AG.atrasadas, coleta_hoje:0});
     ctxQ=[];
-    if(A.total>0) ctxQ.push('<span style="color:#4b2a91;font-weight:700">'+(A.total-bloqueadasTot)+' na coleta</span>');
+    if(A.total-bloqueadasTot>0) ctxQ.push('<span style="color:#4b2a91;font-weight:700">'+(A.total-bloqueadasTot)+' na coleta</span>');
     if(AG.total>0) ctxQ.push(AG.total+' na agência');
     if(bloqueadasTot>0) ctxQ.push('<span style="color:var(--amber);font-weight:700">🔒 '+bloqueadasTot+(bloqueadasTot===1?' bloqueada':' bloqueadas')+' (Pendências)</span>');
   }
@@ -797,7 +797,7 @@ function caixaNaColuna(v){
        empurrando o cliente para baixo. A borda âmbar já diz que é uma caixa. */
     +'<b style="color:#8a5a00;font-size:14px">📦 '+v.pecas+' PERSIANAS</b>'
     +'<b style="color:'+(ehAtrasada(v)?'#c0392b':'#b26a00')+';font-size:22px;line-height:1">1</b></div>'
-    +(ehAtrasada(v)?'<div style="color:#c0392b;font-size:12px;font-weight:700;margin-top:3px">⚠ '+(atrasada(v)?'fora do prazo':'atrasada: a coleta dela já passou')+'</div>':'')
+    +(ehAtrasada(v)?'<div style="color:#c0392b;font-size:12px;font-weight:700;margin-top:3px">⚠ '+(atrasada(v)?'fora do prazo':'atrasada: a saída dela já passou')+'</div>':'')
     +blocoCaixa(v,false,true)
     +'<div style="background:#fff4e5;border-radius:6px;padding:6px 8px;font-size:13px;font-weight:700;color:#8a5a00">'+fita(v.pecas)+'</div>'
     +'</div>';
@@ -1012,7 +1012,7 @@ function linhasPend(l, marcar){
       +'<b style="color:'+(atr||atrSemData?'#c0392b':'#b26a00')+';font-size:22px;line-height:1">'+r.qtd+'</b></div>'
       +(desc?'<div style="font-size:15px;font-weight:600;margin-top:2px">'+esc(desc)+'</div>':'')
       +(atr?'<div style="color:#c0392b;font-size:12px;font-weight:700;margin-top:3px">⚠ '+r.atrasados+' fora do prazo</div>':'')
-      +(atrSemData?'<div style="color:#c0392b;font-size:12px;font-weight:700;margin-top:3px">⚠ atrasada: a coleta dela já passou</div>':'')
+      +(atrSemData?'<div style="color:#c0392b;font-size:12px;font-weight:700;margin-top:3px">⚠ atrasada: a saída dela já passou</div>':'')
       +(semEst?'<div style="color:#c0392b;font-size:12px;font-weight:700;margin-top:3px">'+esc(semEst)+'</div>':'')
       +'</div>';
   }

@@ -788,6 +788,10 @@ const corteDe = (data, inicio) => (H.dia(db, data).coletas.find(c => c.inicio ==
     ok('...nem na lista', Object.values(pAg).filter(x => x && x.codigo && x.modalidade === 'agencia').every(x => x.atrasada === 0), JSON.stringify(pAg));
     ok('...e a ordem do bipe da agência é a de antes (a sem data primeiro)', r.pedido && r.pedido.id === aA, JSON.stringify(r.pedido));
     limparLote();
+    ins({ despacho:ontem, mod:'agencia', sku:'BK120160CINZA' });
+    r = await chamar('GET /api/proximo/:sku', {}, ANA, { sku:'BK120160CINZA' });
+    ok('③2 a agência de prazo vencido não ganha o aviso novo de "venda atrasada" (fica como estava)', r.pedido && !r.atrasada, JSON.stringify(r.atrasada));
+    limparLote();
     const vVenc = ins({ despacho:ontem, horario:Ca.id, sku:'BK140140BEGE' });
     const B6 = H.blocos(db), b6 = B6.coletas.find(c => c.id === Ca.id), st6 = H.status(db).coletas.find(c => c.id === Ca.id);
     ok('③ a venda de prazo vencido marcada na coleta de hoje fica na coleta (não aparece "entregue")',
@@ -797,6 +801,8 @@ const corteDe = (data, inicio) => (H.dia(db, data).coletas.find(c => c.inicio ==
     ok('...e a lista a põe no bloco da coleta, com o "fora do prazo" da data', pV.some(x => x.horario_id === Ca.id && x.atrasada === 0 && x.atrasados === 1), JSON.stringify(pV));
     ok('③ a tela não conta a bloqueada em "pra imprimir agora", e pinta a atrasada sem data como atrasada',
        /bloqueadasTot/.test(t5) && /function ehAtrasada/.test(t5) && /ehAtrasada\(v\)\?'#c0392b'/.test(t5) && /r\.atrasada/.test(t5.slice(t5.indexOf('function linhasPend'))));
+    ok('③2 a frase da atrasada sem data não fala em coleta (a que subiu sem coleta nunca teve uma), e o "0 na coleta" não aparece',
+       !/a coleta dela já passou/.test(t5) && /A\.total-bloqueadasTot>0/.test(t5));
     void vB; void vC; void vD; void vF; void vG; void vVenc; void aB;
     limparLote();
   }

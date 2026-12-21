@@ -156,7 +156,8 @@ module.exports=function(app,db){
     /* A ATRASADA DIZ DE ONDE VEIO: quem bipa confere no Mercado Livre se ela
        ainda não saiu por fora (o aviso da decisão B). Só avisa: imprime igual. */
     let atrasada=null;
-    if(p && p.atrasada){ try{ const o=require('./coleta_horario').rotuloOrigem(db,{origem:p.origem,subiu:p.data,subiu_ate:p.data});
+    /* só na COLETA: a agência fica como estava (decisão do dono), sem aviso novo */
+    if(p && p.atrasada && ehColeta(p)){ try{ const o=require('./coleta_horario').rotuloOrigem(db,{origem:p.origem,subiu:p.data,subiu_ate:p.data});
       atrasada={rotulo:o.rotulo, sub:o.sub, tipo:o.tipo}; }catch(e){ atrasada={rotulo:'venda atrasada', sub:'', tipo:''}; } }
     if(p){ delete p.atrasada; delete p.origem; delete p.data; }
     let coleta_da_venda=null;
