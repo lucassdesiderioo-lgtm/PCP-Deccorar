@@ -18,6 +18,7 @@ const ONDE = {
   rev_minimo_seg:       [101],
   conf_carregamento:    [202],
   etiqueta_parada_dias: [401],   // a etiqueta da producao parada (PRODUCAO-MAPA-E-MOTOR v7)
+  rastro_conferencia_min: [904],   // o rastro do login emprestado (LOGIN-PESSOAL fase 4)
   // sob medida: o plano de corte
   larguraMinimaSobra:   [602],
   alturaMinimaSobra:    [602],

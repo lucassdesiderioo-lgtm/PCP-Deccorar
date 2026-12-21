@@ -149,7 +149,7 @@ module.exports=function(app, db){
   db.exec(`CREATE TABLE IF NOT EXISTS sessao (
       id INTEGER PRIMARY KEY AUTOINCREMENT, usuario_id INTEGER NOT NULL, usuario_nome TEXT,
       entrou_em TEXT DEFAULT (datetime('now','localtime')), saiu_em TEXT, como_saiu TEXT,
-      ip TEXT, aparelho TEXT, derrubada INTEGER, ultima_acao TEXT);
+      ip TEXT, aparelho TEXT, derrubada INTEGER, ultima_acao TEXT, aparelho_id TEXT);
     CREATE INDEX IF NOT EXISTS idx_sessao_aberta ON sessao(saiu_em);
     CREATE TABLE IF NOT EXISTS sessao_evento (
       id INTEGER PRIMARY KEY AUTOINCREMENT, sessao_id INTEGER, usuario_id INTEGER, usuario_nome TEXT,
@@ -181,6 +181,13 @@ module.exports=function(app, db){
      marca, na ficha da pessoa na 901; nasce desmarcada para todo mundo. No fim
      (§17), depois das duas marcas da fase 2. */
   try{ if(db.prepare("SELECT name FROM pragma_table_info('usuarios')").all().every(c=>c.name!=='varios_aparelhos')) db.exec("ALTER TABLE usuarios ADD COLUMN varios_aparelhos INTEGER"); }catch(e){ console.log('[auth] coluna varios_aparelhos falhou: '+e.message); }
+  /* O NUMERO DO APARELHO (LOGIN-PESSOAL fase 4, 21/12/2026): o IP e o da fabrica
+     para todo mundo e o "aparelho" e so o navegador, entao nada dizia qual tablet
+     e qual. O login da a cada navegador um numero proprio, num cookie assinado
+     (`apar`) que nao depende de quem esta logado e nao sai no "Sair"; cada sessao
+     grava o numero. E o que o rastro da 904 usa para dizer "o login de B abriu no
+     tablet onde A trabalhava". No fim (§17), depois da fase 2. */
+  try{ if(db.prepare("SELECT name FROM pragma_table_info('sessao')").all().every(c=>c.name!=='aparelho_id')) db.exec("ALTER TABLE sessao ADD COLUMN aparelho_id TEXT"); }catch(e){ console.log('[auth] coluna aparelho_id falhou: '+e.message); }
   /* O auth.js sobe antes de quem cria o `config` (mont_route): cria aqui, com o
      mesmo schema, senao a marca do deploy nao grava, calada (§10, #28). */
   db.exec('CREATE TABLE IF NOT EXISTS config (chave TEXT PRIMARY KEY, valor TEXT)');
@@ -194,6 +201,9 @@ module.exports=function(app, db){
      pelas regras da fase 2, e ai fecha com o motivo dela. Ninguem cai no deploy. */
   try{ db.prepare("INSERT OR IGNORE INTO config (chave,valor) VALUES ('sessao_um_desde',?)").run(RELOGIO.agora()); }catch(e){ console.log('[auth] marca da sessao por pessoa falhou: '+e.message); }
   const UM_DESDE=lerCfg('sessao_um_desde')||RELOGIO.agora();
+  /* Desde quando a sessao grava o numero do aparelho (fase 4), gravado UMA vez: o
+     rastro da 904 so olha dali para frente, e a tela diz a data. */
+  try{ db.prepare("INSERT OR IGNORE INTO config (chave,valor) VALUES ('sessao_aparelho_desde',?)").run(RELOGIO.agora()); }catch(e){ console.log('[auth] marca do aparelho falhou: '+e.message); }
   /* No minimo 3 minutos (③ REVISAO): o aviso de toque sai no maximo um por
      minuto, e com 1 minuto a sessao caia com a pessoa mexendo na tela. */
   const CORTE_PADRAO='05:00', INATIVO_PADRAO=15, INATIVO_MIN=3, INATIVO_MAX=480;
@@ -492,14 +502,32 @@ module.exports=function(app, db){
   /* Abre a linha da sessao e manda o cookie com o numero dela. O login usa, e
      a troca de PIN feita pelo cookie de antes (sem numero) tambem: sem isso a
      pessoa cairia do proprio tablet ao trocar. */
+  /* O numero do aparelho que o cookie `apar` traz, se a assinatura bate; senao
+     null (o login da um novo). Escolher o numero a mao nao vale: sem o segredo,
+     ninguem se poe no tablet de outra pessoa. */
+  function aparelhoDoCookie(req){
+    const raw=(req&&req.headers&&req.headers.cookie)||'';
+    const par=raw.split(';').map(s=>s.trim()).find(s=>s.startsWith('apar='));
+    if(!par) return null;
+    let val; try{ val=decodeURIComponent(par.slice(5)); }catch(e){ return null; }
+    const i=val.lastIndexOf('.');
+    if(i<1) return null;
+    const num=val.slice(0,i);
+    return /^[0-9a-f]{16}$/.test(num)&&assina('apar:'+num)===val.slice(i+1)?num:null;
+  }
   function abrirSessao(u,req,res,tipo){
     let sessaoId=null;
-    try{ sessaoId=db.prepare('INSERT INTO sessao (usuario_id,usuario_nome,ip,aparelho,entrou_em) VALUES (?,?,?,?,?)')
-      .run(u.id,u.nome,ipDe(req),aparelhoDe(req),RELOGIO.agora()).lastInsertRowid; }
+    const veio=aparelhoDoCookie(req), apar=veio||crypto.randomBytes(8).toString('hex');
+    try{ sessaoId=db.prepare('INSERT INTO sessao (usuario_id,usuario_nome,ip,aparelho,entrou_em,aparelho_id) VALUES (?,?,?,?,?,?)')
+      .run(u.id,u.nome,ipDe(req),aparelhoDe(req),RELOGIO.agora(),apar).lastInsertRowid; }
     catch(e){ console.log('[auth] abrir sessao falhou: '+e.message); }
     sessEvento(sessaoId,u,tipo,null,req);
     const corpo=Buffer.from(JSON.stringify(sessaoId?{id:u.id,s:Number(sessaoId)}:{id:u.id})).toString('base64');
-    res.setHeader('Set-Cookie','sess='+encodeURIComponent(corpo+'.'+assina(corpo))+'; Path=/; Max-Age=31536000; HttpOnly; SameSite=Lax'+seguro(req));
+    const cookies=['sess='+encodeURIComponent(corpo+'.'+assina(corpo))+'; Path=/; Max-Age=31536000; HttpOnly; SameSite=Lax'+seguro(req)];
+    /* O cookie do aparelho so sai quando nao veio (ou veio adulterado): o que ja
+       esta certo nao muda. */
+    if(!veio) cookies.push('apar='+encodeURIComponent(apar+'.'+assina('apar:'+apar))+'; Path=/; Max-Age=31536000; HttpOnly; SameSite=Lax'+seguro(req));
+    res.setHeader('Set-Cookie',cookies);
     return sessaoId;
   }
   /* Troca o PIN e derruba as outras sessoes da pessoa (LOGIN-PESSOAL fase 1),
@@ -657,8 +685,12 @@ module.exports=function(app, db){
   /* A HORA DO CORTE E OS MINUTOS SEM USO, na 906 Parametros. Ler: quem abre a
      906 (o portao decide). Mudar: so o Admin Geral (sao de seguranca). Campo
      ausente fica; valor impossivel e 400 dizendo qual, e NADA grava. */
+  /* Os minutos do rastro da 904 (fase 4): a conta e do rastro_dominio, e o
+     numero mora aqui, ao lado dos minutos sem uso, porque e de seguranca. */
+  const RASTRO=require('./rastro_dominio');
   app.get('/api/config/sessao',(req,res)=>res.json({corte_hora:horaCorte(),inatividade_min:minutosSemUso(),
-    padrao:{corte_hora:CORTE_PADRAO,inatividade_min:INATIVO_PADRAO},min_min:INATIVO_MIN,max_min:INATIVO_MAX}));
+    padrao:{corte_hora:CORTE_PADRAO,inatividade_min:INATIVO_PADRAO},min_min:INATIVO_MIN,max_min:INATIVO_MAX,
+    rastro_min:RASTRO.minutos(db),rastro_min_min:RASTRO.MIN,rastro_min_max:RASTRO.MAX,rastro_padrao:RASTRO.PADRAO}));
   app.post('/api/config/sessao',(req,res)=>{
     if(!QUEM.exigir(req,res)) return;
     const ac=app.locals.acesso;
@@ -675,7 +707,12 @@ module.exports=function(app, db){
       if(!/^[0-9]+$/.test(t)||!Number.isSafeInteger(n)||n<INATIVO_MIN||n>INATIVO_MAX) return res.status(400).json({erro:'Minutos sem uso inválidos: um número inteiro de '+INATIVO_MIN+' a '+INATIVO_MAX+'.'});
       grava.push(['sessao_inatividade_min',String(n)]);
     }
-    const antes={corte_hora:horaCorte(),inatividade_min:minutosSemUso()};
+    if(b.rastro_min!==undefined){
+      const t=String(b.rastro_min).trim(), n=Number(t);
+      if(!/^[0-9]+$/.test(t)||!Number.isSafeInteger(n)||n<RASTRO.MIN||n>RASTRO.MAX) return res.status(400).json({erro:'Minutos do rastro inválidos: um número inteiro de '+RASTRO.MIN+' a '+RASTRO.MAX+'.'});
+      grava.push(['rastro_conferencia_min',String(n)]);
+    }
+    const antes={corte_hora:horaCorte(),inatividade_min:minutosSemUso(),rastro_min:RASTRO.minutos(db)};
     /* A hora que mudou vale do proximo corte: grava quando mudou. */
     const horaMudou=grava.some(([k,v])=>k==='sessao_corte_hora'&&v!==antes.corte_hora);
     /* O corte que ja valia na hora antiga continua valendo (calculado ANTES de gravar). */
@@ -685,8 +722,8 @@ module.exports=function(app, db){
       grava.forEach(([k,v])=>db.prepare('INSERT OR REPLACE INTO config (chave,valor) VALUES (?,?)').run(k,v));
       if(horaMudou) db.prepare("INSERT OR REPLACE INTO config (chave,valor) VALUES ('sessao_corte_desde',?)").run(RELOGIO.agora());
     })();
-    const depois={corte_hora:horaCorte(),inatividade_min:minutosSemUso()};
-    if(grava.length) aud(req,'sistema','sessao_regra','sessao','corte '+antes.corte_hora+' → '+depois.corte_hora+' · sem uso '+antes.inatividade_min+' → '+depois.inatividade_min+' min');
+    const depois={corte_hora:horaCorte(),inatividade_min:minutosSemUso(),rastro_min:RASTRO.minutos(db)};
+    if(grava.length) aud(req,'sistema','sessao_regra','sessao','corte '+antes.corte_hora+' → '+depois.corte_hora+' · sem uso '+antes.inatividade_min+' → '+depois.inatividade_min+' min · rastro '+antes.rastro_min+' → '+depois.rastro_min+' min');
     res.json({ok:true,...depois});
   });
 
