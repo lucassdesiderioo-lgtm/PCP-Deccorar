@@ -1,0 +1,130 @@
+<!DOCTYPE html>
+<html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Protótipo — a trava da 201 resolvida na 202</title>
+<style>
+:root{--red:#c0392b;--redbg:#fbe9e8;--line:#d9dee5;--muted:#5a6472;--green:#1e7a46;--amber:#9a6200;--ambg:#fbf1db;--blue:#1f4b82;--roxo:#5b3a9e}
+*{box-sizing:border-box}body{margin:0;font-family:system-ui,-apple-system,Segoe UI,sans-serif;background:#eef1f5;color:#1d232b}
+.topo{background:#1d232b;color:#fff;padding:14px 20px}.topo h1{margin:0;font-size:18px}.topo p{margin:4px 0 0;color:#c9d1db;font-size:14px}
+.passos{display:flex;gap:8px;flex-wrap:wrap;padding:12px 20px;background:#fff;border-bottom:1px solid var(--line);position:sticky;top:0;z-index:5}
+.passos button{min-height:44px;border:2px solid var(--line);background:#fff;border-radius:10px;padding:6px 12px;font-size:14px;cursor:pointer}
+.passos button.on{border-color:var(--blue);background:#e8f0fb;font-weight:700}
+.wrap{max-width:1180px;margin:0 auto;padding:16px 20px 60px}
+.nota{background:#fff;border-left:5px solid var(--blue);border-radius:8px;padding:12px 16px;margin-bottom:14px;font-size:15px;line-height:1.45}
+.nota b{color:var(--blue)}
+.tela{background:#fff;border:1px solid var(--line);border-radius:14px;overflow:hidden;box-shadow:0 2px 10px #0001}
+.barra{display:flex;align-items:center;gap:10px;padding:10px 16px;background:#f6f8fa;border-bottom:1px solid var(--line);font-size:14px}
+.barra .t{font-weight:800;font-size:17px}.barra .q{margin-left:auto;color:var(--muted)}
+.corpo{padding:16px}
+.col2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.3fr);gap:16px}
+@media(max-width:820px){.col2{grid-template-columns:1fr}}
+.scan{width:100%;min-height:52px;font-size:20px;border:2px solid var(--line);border-radius:10px;padding:8px 12px;color:#999}
+.card{border:1px solid var(--line);border-radius:12px;padding:12px 14px;margin-top:12px}
+.card h3{margin:0 0 8px;font-size:15px;text-transform:uppercase;letter-spacing:.03em;color:var(--muted)}
+.trava{border:3px solid var(--red);background:var(--redbg);border-radius:16px;padding:22px;text-align:center}
+.trava h2{margin:0 0 8px;color:var(--red);font-size:26px}
+.trava .grande{font-size:19px;margin:6px 0 16px}
+.btn{display:inline-flex;align-items:center;justify-content:center;min-height:52px;padding:0 22px;border-radius:12px;font-size:18px;font-weight:800;border:0;cursor:pointer}
+.btn.vermelho{background:var(--red);color:#fff}.btn.ghost{background:#fff;border:2px solid var(--line);color:#1d232b;font-weight:600;font-size:15px;min-height:44px}
+.btn.verde{background:var(--green);color:#fff}
+.miuda{font-size:14px;color:var(--muted);margin-top:12px}
+.ok{border:3px solid var(--green);background:#e6f4ec;border-radius:16px;padding:18px;text-align:center}
+.ok h2{margin:0;color:var(--green)}
+.lin{display:flex;gap:10px;align-items:center;border-top:1px solid var(--line);padding:10px 0;flex-wrap:wrap}
+.lin .q{flex:1 1 280px;min-width:0}.sku{font-family:ui-monospace,monospace;background:#eef1f5;border-radius:5px;padding:1px 5px}
+.chip{display:inline-block;font-size:12px;font-weight:700;border-radius:6px;padding:3px 7px}
+.c-red{background:var(--redbg);color:var(--red)}.c-am{background:var(--ambg);color:var(--amber)}.c-ok{background:#e6f4ec;color:var(--green)}.c-mu{background:#eef1f5;color:var(--muted)}
+.bloco202{border:3px solid var(--red);background:var(--redbg);border-radius:16px;padding:14px 16px;margin-bottom:14px}
+.bloco202 h2{margin:0 0 4px;color:var(--red);font-size:21px}
+.bloco202 .lin{border-color:#efb1ad}
+.passo{font-weight:800;color:var(--red)}
+.filtros{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px}.filtros span{border:1px solid var(--line);border-radius:20px;padding:6px 12px;font-size:14px}.filtros span.on{background:#1d232b;color:#fff}
+.dec{border:2px solid #e7cb8c;background:var(--ambg);border-radius:14px;padding:12px 16px;margin-top:14px}
+.dec h3{margin:0 0 6px;font-size:16px}
+input.mot{min-height:44px;font-size:16px;padding:8px 10px;border:1px solid var(--line);border-radius:8px;width:min(340px,100%)}
+.ap{opacity:.45;pointer-events:none}
+.fluxo{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px;margin:6px 0 4px}
+.fluxo div{background:#fff;border:1px solid var(--line);border-radius:10px;padding:10px 12px;font-size:14px}
+.fluxo b{display:block;font-size:15px;margin-bottom:3px}
+.perg{background:#fff;border:2px dashed var(--amber);border-radius:12px;padding:12px 16px;margin-top:16px}
+.perg h3{margin:0 0 6px;color:var(--amber)}
+table{border-collapse:collapse;width:100%;font-size:14px}td,th{border-top:1px solid var(--line);padding:8px;text-align:left;vertical-align:top}
+.rola{overflow-x:auto}
+</style></head><body>
+<div class="topo"><h1>Protótipo — a trava da Etiqueta de Venda resolvida na Conferência</h1>
+<p>Só desenho, sem dado real. Toque nos passos para seguir o dia de trabalho.</p></div>
+<div class="passos" id="passos"></div>
+<div class="wrap" id="tela"></div>
+<script>
+var P=[
+['fluxo','0 · O fluxo'],
+['201op','1 · 201 travada (quem imprime)'],
+['202op','2 · 202 — quem confere resolve'],
+['202sup','3 · 202 — Supervisor (caixa sumiu)'],
+['201ok','4 · 201 destrava sozinha'],
+['dia','5 · Venda do dia seguinte'],
+['quem','6 · Trava de quem?']];
+var cur='fluxo';
+function barra(n,t){ return '<div class="barra"><span class="t">'+n+' '+t+'</span><span class="q">☰ Menu · Trocar setor · Sair</span></div>'; }
+var CX=[
+ {b:'Maria Aparecida Souza',nf:'10412',sku:'BK160140BEGE',o:'impressa 20/12 por Renato · nunca bipada',a:'<span class="passo">Bipe esta caixa</span> — ela está na área / num carrinho'},
+ {b:'João Pedro Lima',nf:'10415',sku:'BK120160CINZA',o:'impressa 20/12 por Renato · nunca bipada',a:'<span class="passo">Bipe esta caixa</span>'},
+ {b:'Ana Clara Ribeiro',nf:'10398',sku:'BK140140BRANCO',o:'conferida 20/12 · no Carrinho B · entrega não fechada',a:'<span class="passo">Feche a entrega do Carrinho B</span> (com a foto) ou marque "a coleta não passou"'}];
+function linhas202(sup){ return CX.map(function(c,i){
+  return '<div class="lin"><div class="q"><b>'+c.b+'</b> · NF <b>'+c.nf+'</b> · <span class="sku">'+c.sku+'</span><br><span style="font-size:13px;color:#5a6472">'+c.o+'</span><br>'+c.a+'</div>'
+   +(sup?(i===1?'<div><input class="mot" placeholder="por que não foi encontrada?"> <button class="btn vermelho" style="min-height:44px;font-size:15px">Confirmar</button></div>':'<button class="btn ghost">Caixa não encontrada</button>'):'')+'</div>'; }).join(''); }
+var T={
+fluxo:function(){ return '<div class="nota"><b>A ideia:</b> o problema nasce na Conferência, e é lá que ele se resolve. A Etiqueta de Venda deixa de listar caixa por caixa: ela mostra que está parada e leva a pessoa até a 202, que mostra exatamente o que falta fazer.</div>'
+ +'<div class="fluxo">'
+ +'<div><b>Ontem</b>Caixas impressas na 201 e não bipadas na 202, ou bipadas e deixadas no carrinho sem fechar a entrega.</div>'
+ +'<div><b>Hoje cedo · 201</b>Aviso grande: "Sistema travado por pendência no processo anterior", com o botão para a 202. Não imprime etiqueta nova. A reimpressão continua.</div>'
+ +'<div><b>202 Conferência</b>Bloco vermelho no topo, "Travando a Etiqueta de Venda", com cada caixa e o que fazer: bipar, fechar a entrega ou marcar "a coleta não passou".</div>'
+ +'<div><b>Caixa sumiu?</b>O Supervisor toca em "Caixa não encontrada", na própria 202, e escreve o motivo. A venda vai para a 204 para decidir com o ML.</div>'
+ +'<div><b>Zerou</b>O bloco da 202 some, e a 201 libera sozinha em poucos segundos, sem recarregar.</div>'
+ +'</div><div class="nota" style="border-color:#9a6200">O que <b>não</b> muda: quem trava, o que solta, a reimpressão liberada e o saldo do estoque. Muda só <b>onde</b> a pendência aparece e <b>onde</b> se resolve.</div>'; },
+'201op':function(){ return '<div class="nota"><b>Quem imprime</b> abre a 201 de manhã. Em vez da lista de caixas e das vendas que não podem sair, ele vê um aviso só.</div>'
+ +'<div class="tela">'+barra('201','Etiqueta de Venda')+'<div class="corpo"><div class="col2"><div><div class="scan">bipe aqui (reimpressão)</div>'
+ +'<div class="card"><h3>Já impressos — reimprimir</h3><div style="color:#5a6472;font-size:14px">continua igual: a reimpressão nunca trava</div></div></div>'
+ +'<div><div class="trava"><h2>🔒 Sistema travado por pendência no processo anterior</h2>'
+ +'<div class="grande"><b>3 caixas</b> de dias anteriores esperam na <b>202 Conferência</b>.<br>Nenhuma etiqueta nova sai até elas serem resolvidas.</div>'
+ +'<button class="btn vermelho" onclick="ir(\'202op\')">Ir resolver na Conferência →</button>'
+ +'<div class="miuda">Assim que a Conferência resolver, esta tela libera sozinha.</div></div>'
+ +'<div class="miuda" style="text-align:center">As listas "Faltam imprimir" ficam escondidas enquanto a tela estiver travada.</div>'
+ +'<div class="card" style="border-style:dashed"><h3>Quem não abre a 202</h3>No lugar do botão: <i>"Avise quem faz a Conferência: a 201 está parada esperando 3 caixas."</i></div>'
+ +'</div></div></div></div>'; },
+'202op':function(){ return '<div class="nota">O botão abre a 202 já neste bloco. <b>Quem confere</b> vê só as caixas que travam a 201 e, ao lado de cada uma, o que fazer. Nas listas de baixo, as mesmas caixas ganham o selo vermelho.</div>'
+ +'<div class="tela">'+barra('202','Conferência')+'<div class="corpo">'
+ +'<div class="bloco202"><h2>🔒 Travando a Etiqueta de Venda (3)</h2><div style="font-size:15px">A 201 não imprime etiqueta nova até estas caixas serem resolvidas.</div>'+linhas202(false)
+ +'<div class="miuda">Não achou a caixa? Chame um Supervisor: ele marca "Caixa não encontrada" aqui.</div></div>'
+ +'<div class="filtros"><span class="on">Faltam bipar 7</span><span>Nos carrinhos 12</span><span>Entregues hoje 0</span></div>'
+ +'<div class="lin"><div class="q"><b>Maria Aparecida Souza</b> · NF 10412 · <span class="sku">BK160140BEGE</span></div><span class="chip c-red">travando a 201</span></div>'
+ +'<div class="lin"><div class="q"><b>João Pedro Lima</b> · NF 10415 · <span class="sku">BK120160CINZA</span></div><span class="chip c-red">travando a 201</span></div>'
+ +'<div class="lin"><div class="q"><b>Carla Mendes</b> · NF 10450 · <span class="sku">BK100140BEGE</span> <span style="color:#5a6472">· impressa hoje</span></div></div>'
+ +'</div></div>'; },
+'202sup':function(){ return '<div class="nota">O <b>Supervisor</b> vê o mesmo bloco, com o botão "Caixa não encontrada" ao lado de cada caixa. Embaixo ficam as decisões que hoje moram na 201: a caixa reimpressa no dia seguinte e a caixa não encontrada que espera a resposta do ML. <b>Tudo passa para a 202</b>, e a 204 Pendências passa a levar para lá.</div>'
+ +'<div class="tela">'+barra('202','Conferência')+'<div class="corpo">'
+ +'<div class="bloco202"><h2>🔒 Travando a Etiqueta de Venda (3)</h2>'+linhas202(true)+'</div>'
+ +'<div class="dec"><h3>Esperando decisão (Supervisor)</h3>'
+ +'<div class="lin"><div class="q"><b>Caixa reimpressa no dia seguinte</b> — Paulo Reis · NF 10377 · <span class="sku">BK160160CINZA</span><br><span style="font-size:13px">Pode haver uma persiana perdida.</span></div><button class="btn ghost">Achei a caixa velha</button><button class="btn ghost">Foi só a etiqueta</button><button class="btn ghost">Persiana perdida</button></div>'
+ +'<div class="lin"><div class="q"><b>Caixa não encontrada</b> — Lúcia Prado · NF 10360 · motivo: não estava no carrinho A</div><input class="mot" placeholder="o que foi decidido com o ML?"> <button class="btn vermelho" style="min-height:44px;font-size:15px">Resolver</button></div>'
+ +'</div></div></div>'; },
+'201ok':function(){ return '<div class="nota">As 3 caixas foram resolvidas na 202. A 201 atualiza sozinha: o aviso some e as listas voltam.</div>'
+ +'<div class="tela">'+barra('201','Etiqueta de Venda')+'<div class="corpo"><div class="ok"><h2>✓ Liberada</h2><div style="margin-top:6px">A Conferência resolveu as pendências. Bipe o SKU da caixa.</div></div>'
+ +'<div class="card"><h3>🟣 Coleta 10:15–12:15 · faltam imprimir 18</h3><div style="color:#5a6472">… as listas voltam como sempre …</div></div></div></div>'; },
+dia:function(){ return '<div class="nota">A outra trava, das <b>vendas do dia seguinte</b>, acontece no mesmo dia: o caminhão passou e o carrinho ficou sem a entrega fechada. Ela <b>não para a tela inteira</b>, só segura o adiantamento. A venda de hoje continua imprimindo. Por isso o aviso é menor e fica só no bloco "Pra despachar depois".</div>'
+ +'<div class="tela">'+barra('201','Etiqueta de Venda')+'<div class="corpo">'
+ +'<div class="card"><h3>🟣 Coleta 15:00–17:00 · faltam imprimir 9</h3><div style="color:#5a6472">imprimindo normalmente</div></div>'
+ +'<div class="card" style="border:2px solid var(--red);background:var(--redbg)"><h3 style="color:var(--red)">🔒 Vendas do dia seguinte paradas</h3>O Carrinho B (6 caixas, coleta 10:15–12:15) ainda não teve a entrega fechada.<br><br><button class="btn vermelho" style="min-height:44px;font-size:15px" onclick="ir(\'202op\')">Fechar a entrega na Conferência →</button></div>'
+ +'</div></div>'; },
+quem:function(){ return '<div class="nota"><b>Hoje a trava é da empresa inteira, não da pessoa</b> (decisão D11, cartão R-TRV-01). Uma caixa de ontem sem bipe para a 201 em todos os tablets, mesmo para quem não imprimiu nada. Existem três caminhos, e só o primeiro está pronto para construir:</div>'
+ +'<div class="rola"><table><tr><th>Opção</th><th>Como funciona</th><th>A favor</th><th>Contra</th></tr>'
+ +'<tr><td><b>A · Continua de todos</b> (este plano)</td><td>Ninguém imprime até a Conferência resolver. A 201 leva todo mundo à 202.</td><td>O problema não fica para trás: a fábrica para e resolve na hora. Nada muda na regra.</td><td>Quem não tem culpa também espera. Por isso o aviso precisa levar rápido à solução.</td></tr>'
+ +'<tr><td><b>B · Só de quem imprimiu</b></td><td>Trava só para a pessoa cujo login imprimiu a caixa. Os outros continuam.</td><td>Quem fez o certo não para.</td><td>Quem imprime raramente confere. A pendência é da Conferência, e a pessoa travada não consegue resolver sozinha. Basta trocar de login para fugir. A caixa pode ficar parada dias.</td></tr>'
+ +'<tr><td><b>C · De todos, mas com prazo</b></td><td>Até uma hora (ex.: 10h) só avisa; depois trava todo mundo.</td><td>Dá a manhã para a Conferência limpar sem parar a impressão.</td><td>Muda a regra (REGRA, precisa de spec). A primeira coleta pode sair antes da hora.</td></tr>'
+ +'</table></div>'
+ +'<div class="perg"><h3>Minha recomendação</h3>Ficar com a <b>A</b>. A frequência diminui porque o problema fica visível onde ele nasce, e não porque uma pessoa deixa de travar. Numa segunda etapa, com spec, um aviso na 202 antes do fim do dia ("a entrega do dia não fechou") e a pendência na bolinha do ☰ Menu de quem confere. Assim a trava quase não chega a acontecer.</div>'; }
+};
+function ir(k){ cur=k; desenhar(); window.scrollTo({top:0}); }
+function desenhar(){ document.getElementById('passos').innerHTML=P.map(function(p){ return '<button class="'+(p[0]===cur?'on':'')+'" onclick="ir(\''+p[0]+'\')">'+p[1]+'</button>'; }).join('');
+ document.getElementById('tela').innerHTML=T[cur](); }
+desenhar();
+</script></body></html>
