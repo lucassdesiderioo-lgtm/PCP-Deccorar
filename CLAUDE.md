@@ -4092,7 +4092,7 @@ Fase 6 da spec `QUEM-FEZ-E-REVISAO` (linha em `docs/DECISOES.md`). O `auth.js`
 
 ### ⚠️ CADA UM TROCA O PRÓPRIO PIN, E A TROCA DERRUBA OS OUTROS APARELHOS (26/11/2026)
 
-Spec `docs/specs/LOGIN-PESSOAL.md`, fase 1 (no ar desde 12/12/2026, no deploy do PR #388; ainda não
+Spec `docs/arquivo/LOGIN-PESSOAL.md`, fase 1 (no ar desde 12/12/2026, no deploy do PR #388; ainda não
 provado com dado real: a primeira troca de PIN derrubando os outros aparelhos); duas linhas em
 `docs/DECISOES.md`. O caso: uma pessoa imprimia as etiquetas com o próprio login e
 conferia na 202 com o login de outra, e a R-SEG-01 virava uma pessoa só.
@@ -4127,7 +4127,7 @@ Doze defeitos foram reintroduzidos um a um, e cada um reprova.
 
 ### ⚠️ A SESSÃO CAI TODO DIA NO CORTE E DEPOIS DE 15 MINUTOS SEM USO (18/12/2026)
 
-Spec `docs/specs/LOGIN-PESSOAL.md`, fase 2 (R-LOG-02 e R-LOG-03); linha em `docs/DECISOES.md`.
+Spec `docs/arquivo/LOGIN-PESSOAL.md`, fase 2 (R-LOG-02 e R-LOG-03); linha em `docs/DECISOES.md`.
 O tablet não fica mais aberto no nome de ninguém: a pessoa entra de novo com o PIN e volta
 à tela onde estava (o `r` do login). O que parece bug e não é:
 
@@ -4196,7 +4196,7 @@ escreve como não feita.
 
 ### ⚠️ UMA SESSÃO POR PESSOA: ENTRAR EM OUTRO APARELHO DERRUBA O ANTERIOR (19/12/2026)
 
-Spec `docs/specs/LOGIN-PESSOAL.md`, fase 3 (R-LOG-04); linha em `docs/DECISOES.md`. O que
+Spec `docs/arquivo/LOGIN-PESSOAL.md`, fase 3 (R-LOG-04); linha em `docs/DECISOES.md`. O que
 parece bug e não é:
 
 - **Ao entrar, as outras sessões abertas da pessoa fecham como `outro_aparelho`**, marcadas
@@ -4250,6 +4250,51 @@ no script. ⚠️ Os testes que entram duas vezes com a mesma pessoa (os blocos 
 `teste_login.js`) dão a ela a marca; a regra se prova no bloco 14, sem a marca. ✅ **No ar desde
 19/12/2026** (PR #406): o dono fez o deploy e disse *"deu certo o deploy"*. ⚠️ **Ainda não provado com dado real:** o primeiro aparelho derrubado na bancada com a
 hora, e o aviso do aparelho novo.
+
+### ⚠️ O RASTRO DO LOGIN EMPRESTADO NA 904 (21/12/2026)
+
+Spec `docs/arquivo/LOGIN-PESSOAL.md`, fase 4 (R-LOG-05, D-C14); linha em `docs/DECISOES.md`.
+Na **904 Relatórios, aba Por pessoa**, só para quem tem `produtividade.nominal` (a mesma
+regra dos nomes), o card **"O login emprestado — o rastro"** mostra no período escolhido
+os **logins derrubados por outro aparelho** e as **conferências suspeitas**. O que parece
+bug e não é:
+
+- ⚠️ **"MESMO APARELHO" É UM NÚMERO NUM COOKIE, E NÃO O IPAD**: ao entrar, o navegador
+  ganha o cookie assinado `apar` (16 letras, um ano, `HttpOnly`, `Secure` por https), e o
+  número vai para `sessao.aparelho_id` (no `CREATE` e no `ALTER` guardado do `auth.js`, no
+  fim, §17). Só se manda quando não veio, ou veio adulterado; o "Sair" não o apaga. O Safari
+  e o app da Tela de Início do mesmo iPad são dois aparelhos (a mesma régua da fase 3).
+- **A conferência suspeita**: caixa impressa por A e conferida por B (pelo id do login, os
+  dois gravados), de 0 a N minutos depois, com uma sessão de A e uma de B abertas **no
+  mesmo aparelho** nas duas horas. N é `config.rastro_conferencia_min` (10, de 1 a 120), na
+  linha nova do card Sessão da **906**, que só o Admin Geral muda; o valor impossível vale
+  como 10. A caixa de teste fica de fora; os minutos contam em segundos inteiros (a de 10
+  minutos exatos entra).
+- ⚠️ **O SINAL "A E B NOS MESMOS MINUTOS EM ESTAÇÕES DIFERENTES" FICOU DE FORA** (decisão do
+  dono no PLANO): é o trabalho de todo dia na bancada, e a lista viraria paisagem.
+- ⚠️ **CONTA DO DEPLOY EM DIANTE**: a sessão de antes não tem o número
+  (`config.sessao_aparelho_desde`, gravada uma vez), e os derrubados contam desde a fase 3
+  (`sessao_um_desde`). A 904 diz desde quando. **No primeiro dia a lista sai vazia**, e
+  vazio ali não é "ninguém emprestou o login".
+- ⚠️ **SÓ MOSTRA, E NÃO PROVA QUEM FEZ**: nada trava, e a tela escreve isso.
+  `rastro_dominio.js` é o dono da conta e **só lê** (há caso recusando escrita nele); a rota
+  é `GET /api/rel/rastro`, com linha própria no `permDaRota` antes do `pre('/api/rel')`.
+  Nenhum valor em R$.
+- O parâmetro novo diz na 906 que vale na 904 (`parametros_onde.js`).
+- ⚠️ **A CONTA LÊ AS SESSÕES DO PERÍODO UMA VEZ, E NÃO CAIXA A CAIXA** (③ REVISÃO): duas
+  consultas em `sessao` por caixa davam 96 s num ano, com o servidor parado (o better-sqlite3
+  é síncrono, e nenhum bipe é atendido). Um índice não resolve (a sessão de quem não cai no
+  corte não tem limite de baixo); hoje a sessão curta se acha por busca binária em memória e
+  a longa (ou aberta) numa lista à parte — um ano de dados sai em ~0,1 s, com o mesmo resultado.
+
+**Rode `node teste_rastro.js` (38) ao mexer no cookie `apar`, no `rastro_dominio.js`, na
+rota, no card da 904 ou na linha da 906** — e `node teste_login.js` (309) e `node
+teste_parametros_onde.js`. Três defeitos foram reintroduzidos um a um (sem o mesmo
+aparelho, o cookie sem assinatura, a caixa de teste contando), e cada um reprova.
+✅ **No ar desde 21/12/2026** (PR #408): o dono fez o deploy e disse *"deu certo o deploy"*.
+⚠️ **Ainda não provado com dado real:** o primeiro login derrubado e a primeira
+conferência suspeita aparecendo no card da 904. Prova que não foi feita se escreve
+como não feita.
 
 ### ⚠️ O HTTPS ENTRA PELO TRAEFIK QUE JÁ EXISTE NO SERVIDOR (26/10/2026)
 
@@ -5175,7 +5220,7 @@ Ordenadas por risco. Não são bugs desconhecidos — são decisões adiadas.
 | 7 | ~~SKU `BK110X240BEGE` fora do padrão~~ **RESOLVIDO em 23/08/2026** — não há mais padrão de SKU; etiqueta e seletor leem as colunas (§7) | — |
 | 8 | ~~`/devolucao` não está no menu do rodapé (`nav.js`)~~ **RESOLVIDO em 02/10/2026** — botão "Devoluções" no rodapé, ao lado de Inventário | — |
 | 9 | ~~Revisão e embalagem não gravam **quem** fez (só `rejeicao` grava)~~ **RESOLVIDO em 26/10/2026** (fase 4 da `ACESSOS-UNIFICADOS`, R-ACE-06) — `revisao` e `montagem` ganharam `usuario_id` e `usuario_nome` (o nome como retrato), gravados pelo bipe; o ALTER guardado está na rota que grava (`revisao_route.js`) e no dono da tabela (`mont_route.js`). ~~**Fica aberto:** nenhuma tela ainda mostra produtividade por pessoa~~ — **fechado em 08/11/2026**: a 905 Minha produção e a aba Por pessoa da 904 (§21) · `teste_revisao.js` e `teste_montagem.js` | — |
-| 10 | Sem testes automatizados na maior parte — hoje há `teste_parse.js` (27 casos), `teste_carga.js` (63), `teste_divergencia.js` (70) `teste_estoque.js` (90), `teste_contagem.js` (36), `teste_inventario.js` (98), `teste_regras_estoque.js` (97, com o servidor de verdade), `teste_ajuste.js` (53), `teste_backup.js` (10), `teste_livro.js` (65), `teste_cruzamento.js` (18), `teste_etiqueta.js` (86), `teste_ficha.js` (40), `teste_ordem_dia.js` (17), `teste_acesso.js` (378), `teste_acessos_f2.js` (89), `teste_setor_salvar.js` (26), `teste_cobertura.js` (10), `teste_kit.js` (133), `teste_qr.js` (45), `teste_skus.js` (63), `teste_montagem.js` (158), `teste_carregados.js` (28), `teste_arrumar_sobmedida.js` (63), `teste_compras_sobmedida.js` (29), `teste_componentes.js` (43), `teste_saida.js` (87), `teste_area.js` (30), `teste_segunda_pessoa.js` (26), `teste_quem_carregamento.js` (56), `teste_quem_devolucao_contagem.js` (89), `teste_quem.js` (347), `teste_saida_coleta.js` (57), `teste_saida_agencia.js` (45), `teste_media.js` (25), `teste_cancelada.js` (38), `teste_caminhos.js` (7), `teste_destino.js` (15), `teste_linguagem.js` (13) `teste_correcao.js` (112), `teste_correcao2.js` (98), `teste_correcao3.js` (23), `teste_acuracidade.js` (23), `teste_pecas_carga.js` (37), `teste_tablets.js` (83), `teste_sobra.js` (102), `teste_modo_teste_caixa.js` (18), `teste_coleta_vps.js` (76), `teste_atalho.js` (8), `teste_carregamento_tela.js` (11), `teste_etiqueta_sku.js` (54), `teste_revisao.js` (122), `teste_upload.js` (84), `teste_impressos.js` (42), `teste_quantidade.js` (42), `teste_casos_reais.js` (85), `teste_sem_etiqueta.js` (36), `teste_devolucao.js` (48), `teste_login.js` (309), `teste_conferencia_antiga.js` (64), `teste_baixa_conferencia.js` (69), `teste_pendencias.js` (67), `teste_conta_aberta.js` (42) e `teste_religar_sem_etiqueta.js` (9) e `teste_devolucao_casos.js` (1104) e `teste_devolucao_casos_tela.js` (247, precisa de navegador), `teste_conferencia_expedicao.js` (91) e `teste_conferencia_tela.js` (38, precisa de navegador), `teste_conferir_contagem_persianas.js` (22), `teste_aplicar_contagem_persianas.js` (41), `teste_ajustar_fila_embalagem.js` (26), `teste_etiqueta_envios.js` (46), `teste_mapa.js` (46), `teste_nivel.js` (115), `teste_admin_telas.js` (66), `teste_menu.js` (42), `teste_horario_coleta.js` (168), `teste_tarja_estoque.js` (23), `teste_diagnosticar_tarja_estoque.js` (13), `teste_revisao_compras.js` (46), `teste_migrar_simula.js` (4), `teste_acesso_compras.js` (78), `teste_tarja_modo_teste.js` (26), `teste_audit.js` (6), `teste_vendas_futuras.js` (134), `teste_relatorios.js` (68), `teste_corte_separacao.js` (32), `teste_lugar.js` (25), `teste_menu_unico.js` (27), `teste_valor.js` (109), `teste_501_so_compra.js` (93), `teste_custo_historico.js` (15), `teste_parametros.js` (113), `teste_gravar_nf_da_nota.js` (28), `teste_pendencias_caminho.js` (87), `teste_fichas_material.js` (64), `teste_pendencias_menu.js` (52), `teste_pendencias_sobmedida.js` (67), `teste_roteiro.js` (25), `teste_diagnosticar_diferenca_telas.js` (27), `teste_tempo_operador.js` (28), `teste_tempos_minimos.js` (35), `teste_parametros_onde.js` (62), `teste_defeito_volta.js` (65), `teste_embalagem_prioridade.js` (90), `teste_embalagem_coletas.js` (29), `teste_embalagem_bipe_tela.js` (42, precisa de navegador), `teste_revisao_problema_tela.js` (29, precisa de navegador), `teste_revisao_tela_unica.js` (66), `teste_revisao_tela_unica_tela.js` (37, precisa de navegador); `teste_etiqueta_producao.js` (63), `teste_producao_motor.js` (112), `teste_producao_revisao.js` (47), `teste_carrinhos.js` (44), `teste_entrega.js` (28), `teste_mesa_ir_tela.js` (8, precisa de navegador), `teste_trava_dia.js` (66), `teste_prioridade_dia.js` (47), `teste_material_ficha.js` (6), `teste_coleta_sequencia.js` (198), `teste_venda_ml_sobmedida.js` (22), `teste_diagnosticar_sessoes.js` (18); o resto não tem | Médio a longo prazo |
+| 10 | Sem testes automatizados na maior parte — hoje há `teste_parse.js` (27 casos), `teste_carga.js` (63), `teste_divergencia.js` (70) `teste_estoque.js` (90), `teste_contagem.js` (36), `teste_inventario.js` (98), `teste_regras_estoque.js` (97, com o servidor de verdade), `teste_ajuste.js` (53), `teste_backup.js` (10), `teste_livro.js` (65), `teste_cruzamento.js` (18), `teste_etiqueta.js` (86), `teste_ficha.js` (40), `teste_ordem_dia.js` (17), `teste_acesso.js` (378), `teste_acessos_f2.js` (89), `teste_setor_salvar.js` (26), `teste_cobertura.js` (10), `teste_kit.js` (133), `teste_qr.js` (45), `teste_skus.js` (63), `teste_montagem.js` (158), `teste_carregados.js` (28), `teste_arrumar_sobmedida.js` (63), `teste_compras_sobmedida.js` (29), `teste_componentes.js` (43), `teste_saida.js` (87), `teste_area.js` (30), `teste_segunda_pessoa.js` (26), `teste_quem_carregamento.js` (56), `teste_quem_devolucao_contagem.js` (89), `teste_quem.js` (347), `teste_saida_coleta.js` (57), `teste_saida_agencia.js` (45), `teste_media.js` (25), `teste_cancelada.js` (38), `teste_caminhos.js` (7), `teste_destino.js` (15), `teste_linguagem.js` (13) `teste_correcao.js` (112), `teste_correcao2.js` (98), `teste_correcao3.js` (23), `teste_acuracidade.js` (23), `teste_pecas_carga.js` (37), `teste_tablets.js` (83), `teste_sobra.js` (102), `teste_modo_teste_caixa.js` (18), `teste_coleta_vps.js` (76), `teste_atalho.js` (8), `teste_carregamento_tela.js` (11), `teste_etiqueta_sku.js` (54), `teste_revisao.js` (122), `teste_upload.js` (84), `teste_impressos.js` (42), `teste_quantidade.js` (42), `teste_casos_reais.js` (85), `teste_sem_etiqueta.js` (36), `teste_devolucao.js` (48), `teste_login.js` (309), `teste_conferencia_antiga.js` (64), `teste_baixa_conferencia.js` (69), `teste_pendencias.js` (67), `teste_conta_aberta.js` (42) e `teste_religar_sem_etiqueta.js` (9) e `teste_devolucao_casos.js` (1104) e `teste_devolucao_casos_tela.js` (247, precisa de navegador), `teste_conferencia_expedicao.js` (91) e `teste_conferencia_tela.js` (38, precisa de navegador), `teste_conferir_contagem_persianas.js` (22), `teste_aplicar_contagem_persianas.js` (41), `teste_ajustar_fila_embalagem.js` (26), `teste_etiqueta_envios.js` (46), `teste_mapa.js` (46), `teste_nivel.js` (115), `teste_admin_telas.js` (66), `teste_menu.js` (42), `teste_horario_coleta.js` (168), `teste_tarja_estoque.js` (23), `teste_diagnosticar_tarja_estoque.js` (13), `teste_revisao_compras.js` (46), `teste_migrar_simula.js` (4), `teste_acesso_compras.js` (78), `teste_tarja_modo_teste.js` (26), `teste_audit.js` (6), `teste_vendas_futuras.js` (134), `teste_relatorios.js` (68), `teste_corte_separacao.js` (32), `teste_lugar.js` (25), `teste_menu_unico.js` (27), `teste_valor.js` (109), `teste_501_so_compra.js` (93), `teste_custo_historico.js` (15), `teste_parametros.js` (113), `teste_gravar_nf_da_nota.js` (28), `teste_pendencias_caminho.js` (87), `teste_fichas_material.js` (64), `teste_pendencias_menu.js` (52), `teste_pendencias_sobmedida.js` (67), `teste_roteiro.js` (25), `teste_diagnosticar_diferenca_telas.js` (27), `teste_tempo_operador.js` (28), `teste_tempos_minimos.js` (35), `teste_parametros_onde.js` (63), `teste_defeito_volta.js` (65), `teste_embalagem_prioridade.js` (90), `teste_embalagem_coletas.js` (29), `teste_embalagem_bipe_tela.js` (42, precisa de navegador), `teste_revisao_problema_tela.js` (29, precisa de navegador), `teste_revisao_tela_unica.js` (66), `teste_revisao_tela_unica_tela.js` (37, precisa de navegador); `teste_etiqueta_producao.js` (63), `teste_producao_motor.js` (112), `teste_producao_revisao.js` (47), `teste_carrinhos.js` (44), `teste_entrega.js` (28), `teste_mesa_ir_tela.js` (8, precisa de navegador), `teste_trava_dia.js` (66), `teste_prioridade_dia.js` (47), `teste_material_ficha.js` (6), `teste_coleta_sequencia.js` (198), `teste_venda_ml_sobmedida.js` (22), `teste_diagnosticar_sessoes.js` (18), `teste_rastro.js` (38); o resto não tem | Médio a longo prazo |
 | 11 | ~~**A investigar: o que é o `Quantidade` da folha**~~ **RESPONDIDA em 15/09/2026** — é o pacote de vários produtos do ML: uma etiqueta com mais de uma persiana. Ver §5, armadilha #23 | — |
 | 12 | **NO RADAR: trazer para o PCP o que o sob medida já tem** — decisão de 03/09/2026, sem prazo. Quatro coisas, em ordem de valor: (a) tabela `parametro` com rótulo, unidade e a explicação do que o número muda, no lugar do `config` chave/valor cru; (b) migrações numeradas com tabela `migracao`, que mata a dívida do §17 de vez; ~~(c) registro de rotas em que rota sem permissão declarada nasce negada~~ **FEITO em 17/09/2026** com a dívida 16 (§10, armadilha #29): o padrão é negar e a cobertura varre o Express; (d) envelope único `{ok,dados}` / `{ok,motivo,mensagem}`, hoje cada rota responde de um jeito | Nenhum enquanto não for feito — é melhoria, não correção. Mas cada mês que passa é mais rota nova no padrão antigo |
 | 13 | ~~**Carregamento aceita volume que não foi embalado**~~ **RESOLVIDO em 17/09/2026** — o bipe exige `estagio='embalado'` (a régua do `carga.js`), recusa dizendo por onde imprimir e registra na auditoria; o `GET /api/print/:id` deixou de imprimir volume `pendente`, que era a boca do buraco. Ver §5, armadilha #27. **Fica aberto**: os volumes que já saíram assim continuam com o saldo alto. `node conferir_carregados.js` conta esse passivo (só lê); a correção é contagem + Admin → Estoque, nunca os scripts do §5 | — |
@@ -6503,7 +6548,7 @@ assunto mora** — a 501 Compras ganhou dez abas, seis que não são compra.
 > /api/parametros/onde`, de quem abre a 906), nunca escritos à mão. A tela que a
 > pessoa abre vira link; a que ela não abre fica só escrita; sem tela conhecida,
 > nada. **Parâmetro novo na 906 entra no `ONDE` do `parametros_onde.js`** — o
-> `teste_parametros_onde.js` (62) reprova o do sob medida (lido do banco novo de
+> `teste_parametros_onde.js` (63) reprova o do sob medida (lido do banco novo de
 > lá) e os da medida padrão sem a tela. ✅ **No ar desde 24/11/2026** (PR #372): o dono
 > fez o deploy e disse *"deu certo o deploy"*.
 >

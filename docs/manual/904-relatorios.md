@@ -2,7 +2,7 @@
 tela: 904
 titulo: Relatórios
 situacao: rascunho
-atualizada_em: 2026-11-26
+atualizada_em: 2026-12-21
 cartoes: R-EST-23
 parametros: 
 ---
@@ -23,3 +23,4 @@ parametros:
 - 21/11/2026 — ficha criada em rascunho
 - 26/11/2026 — A falta de estoque passou a contar as vendas até a próxima saída: a venda de amanhã cujo PDF subiu hoje já entra hoje e, se continuar sem peça, entra de novo no dia dela. A tela diz isso.
 - 26/11/2026 — Correção da linha acima: a venda que continua sem peça entra de novo em cada dia de coleta até sair, e não só no dia dela.
+- 21/12/2026 — Na aba Por pessoa, para quem vê os nomes, entrou o card "O login emprestado": os logins que caíram porque a pessoa entrou em outro aparelho, e as caixas conferidas por outra pessoa poucos minutos depois de impressas, no mesmo aparelho. Só mostra: é sinal de onde olhar, não prova quem fez. Conta a partir desta data.

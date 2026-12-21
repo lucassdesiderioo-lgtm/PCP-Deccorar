@@ -198,6 +198,7 @@
   <section id="secPessoas" hidden>
     <div class="card"><h3 id="peTit">Por pessoa</h3><div id="peCorpo"><div class="vazio">carregando…</div></div>
       <div class="nota">Só quantidade e tempo. O tempo é a mediana, com o maior ao lado. Conta desde que o sistema grava quem fez cada coisa: revisão e embalagem desde 26/10/2026, o resto desde 05/11/2026.</div></div>
+    <div class="card" id="peRastro" hidden><h3>O login emprestado — o rastro</h3><div id="peRastroCorpo"></div></div>
   </section>
 
   <!-- ═════════ SOB MEDIDA (fase 4): a rota dos indicadores de lá ═════════ -->
@@ -450,6 +451,8 @@ async function pessoas(){
   const d=await pegar('/api/rel/pessoas'+qsP());
   if(!d){ $('#peCorpo').innerHTML='<div class="vazio">Não consegui carregar.</div>'; return; }
   $('#peTit').textContent = d.com_nome ? 'Por pessoa — com nome' : 'A equipe — sem identificar quem';
+  $('#peRastro').hidden=true;
+  if(d.com_nome) rastro();
   const tempo=e=>e.tempo_mediana!=null?fmt(e.tempo_mediana):'—';
   if(d.com_nome){
     $('#peCorpo').innerHTML = d.etapas.filter(e=>!e.sem_registro && e.total).map(e=>
@@ -461,6 +464,31 @@ async function pessoas(){
       + d.etapas.filter(e=>!e.sem_registro).map(e=>'<tr><td>'+esc(e.nome)+'</td><td>'+nf(e.total)+'</td><td>'+nf(e.pessoas)+'</td><td>'+(e.por_pessoa?nf(e.por_pessoa.menor):'—')+'</td><td>'+(e.por_pessoa?nf(e.por_pessoa.mediana):'—')+'</td><td>'+(e.por_pessoa?nf(e.por_pessoa.maior):'—')+'</td><td>'+tempo(e)+'</td></tr>').join('')
       + '</tbody></table></div><div class="nota">Menor, mediana e maior são de quanto cada pessoa fez no período. Na etapa feita por menos de 3 pessoas aparece só o total — senão o número seria o de alguém.</div>';
   }
+}
+
+/* ═════════ O RASTRO (LOGIN-PESSOAL fase 4) ═════════
+   Só para quem vê com nome (a rota recusa os outros). Só mostra. */
+async function rastro(){
+  const caixa=$('#peRastro'), corpo=$('#peRastroCorpo');
+  const d=await pegar('/api/rel/rastro'+qsP());
+  if(!d){ caixa.hidden=false; corpo.innerHTML='<div class="vazio">Não consegui carregar o rastro.</div>'; return; }
+  caixa.hidden=false;
+  const dh=t=>t?esc(t.slice(8,10)+'/'+t.slice(5,7)+' '+t.slice(11,16)):'—';
+  const desde=d.desde?esc(d.desde.slice(8,10)+'/'+d.desde.slice(5,7)+'/'+d.desde.slice(0,4)):'—';
+  const dd=t=>t?esc(t.slice(8,10)+'/'+t.slice(5,7)+'/'+t.slice(0,4)):'—';
+  const esq=' style="text-align:left"';
+  let h='<p class="nota">É sinal, e não prova quem fez: mostra onde olhar.</p>';
+  h+='<h3 style="margin:14px 0 6px">Conferências suspeitas — '+nf(d.suspeitas.length)+'</h3>'
+    +'<p class="nota">Caixa conferida até '+nf(d.minutos)+' min depois de impressa, por outra pessoa, com o login dela aberto no mesmo aparelho em que quem imprimiu estava. Conta desde '+desde+', quando o sistema passou a reconhecer cada aparelho. Os minutos mudam na 906 Parâmetros.</p>';
+  h+=d.suspeitas.length?'<div class="rola"><table><thead><tr><th>Caixa</th><th'+esq+'>Imprimiu</th><th'+esq+'>Conferiu</th><th>Minutos</th></tr></thead><tbody>'
+      +d.suspeitas.map(x=>'<tr><td>NF '+esc(x.nf||'—')+' · '+esc(x.codigo||'')+'<br><span class="nota">'+esc(x.comprador||'')+'</span></td><td'+esq+'>'+esc(x.impresso_por||'—')+'<br><span class="nota">'+dh(x.impresso_em)+'</span></td><td'+esq+'>'+esc(x.conferido_por||'—')+'<br><span class="nota">'+dh(x.conferido_em)+'</span></td><td>'+nf(x.minutos)+'</td></tr>').join('')
+      +'</tbody></table></div>':'<div class="vazio">Nenhuma no período.</div>';
+  h+='<h3 style="margin:14px 0 6px">Logins derrubados por outro aparelho — '+nf(d.derrubadas.length)+'</h3>'
+    +'<p class="nota">A pessoa entrou num aparelho e o login dela, que estava aberto em outro, caiu. Conta desde '+dd(d.derrubadas_desde)+', quando passou a valer uma sessão por pessoa.</p>';
+  h+=d.derrubadas.length?'<div class="rola"><table><thead><tr><th>Pessoa</th><th>Quando</th></tr></thead><tbody>'
+      +d.derrubadas.map(x=>'<tr><td>'+esc(x.nome||'—')+'</td><td>'+dh(x.em)+'</td></tr>').join('')
+      +'</tbody></table></div>':'<div class="vazio">Nenhum no período.</div>';
+  corpo.innerHTML=h;
 }
 
 /* ═════════ SOB MEDIDA (a rota dos indicadores de lá) ═════════ */

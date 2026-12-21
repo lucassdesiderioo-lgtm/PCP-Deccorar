@@ -1324,6 +1324,8 @@ module.exports = function(app, db){
        do `pre('/api/rel')`, senao cairiam em "Ver relatorios". */
     if(eq('/api/rel/minha')) return 'produtividade.propria';
     if(eq('/api/rel/pessoas')) return ['produtividade.equipe','produtividade.nominal'];
+    /* O rastro da 904 (LOGIN-PESSOAL fase 4): diz nomes, entao so com o nome. */
+    if(eq('/api/rel/rastro')) return 'produtividade.nominal';
     if(pre('/api/rel')) return 'relatorios.ver';
     if(eq('/api/cruzamento') || pre('/api/planejamento') || eq('/api/fechamento')) return '@admin';
 

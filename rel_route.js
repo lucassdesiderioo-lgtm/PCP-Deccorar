@@ -6,6 +6,7 @@
 const REL = require('./relatorios_dominio');
 const PROD = require('./produtividade_dominio');
 const QUEM = require('./quem');
+const RASTRO = require('./rastro_dominio');
 module.exports=function(app,db){
   const responder = (res, f) => { try{ res.json(f()); }
     catch(e){ console.log('[relatorios] ' + (e && e.stack || e)); res.status(500).json({ erro:'não consegui montar o relatório' }); } };
@@ -24,6 +25,11 @@ module.exports=function(app,db){
     try{ comNome = !!app.locals.acesso.podePermissao(req.usuario, 'produtividade.nominal'); }catch(e){}
     return { de:p.de, ate:p.ate, com_nome:comNome, desde:PROD.desde(db), etapas:PROD.daEquipe(db, p.de, p.ate, comNome) };
   }));
+
+  /* O RASTRO (LOGIN-PESSOAL fase 4): os logins derrubados por outro aparelho e
+     as conferencias suspeitas do periodo. So "Ver producao com nome"
+     (permDaRota). So mostra: nao trava nada e nao decide quem fez. */
+  app.get('/api/rel/rastro', (req,res) => responder(res, () => { const p = per(req); return RASTRO.montar(db, p.de, p.ate); }));
 
   /* A MINHA PRODUCAO (905): o que a pessoa LOGADA fez — hoje, nesta semana
      (de segunda ate hoje) e neste mes. Quem e a pessoa vem do servidor

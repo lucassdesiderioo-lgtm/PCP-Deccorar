@@ -2,17 +2,17 @@
 
 ```
 STATUS
-Situação: APROVADA pelo dono em 26/11/2026 ("pode ser o painel, eu caio às 5h, pode seguir")
+Situação: CONCLUÍDA — as quatro fases no ar (21/12/2026). APROVADA pelo dono em 26/11/2026 ("pode ser o painel, eu caio às 5h, pode seguir")
 Criada em: 26/11/2026
-Última atualização: 19/12/2026 (fase 3 no ar)
+Última atualização: 21/12/2026 (fase 4 no ar; spec arquivada)
 Fase atual: 1 no ar desde 12/12/2026 (deploy do PR #388; falta a prova com dado real) · 2 no ar desde
   19/12/2026 (PR #404; falta a prova com dado real) · 3 no ar desde 19/12/2026 (PR #406; falta a prova com dado real)
-  · próxima: fase 4
-Fases: 1 ☑  2 ☑  3 ☑  4 ☐
+  · 4 no ar desde 21/12/2026 (PR #408; falta a prova com dado real)
+Fases: 1 ☑  2 ☑  3 ☑  4 ☑
 Respostas do dono (26/11/2026): P1 sim, o login "Painel da fábrica" isento do corte e da
   inatividade · P2 o Lucas cai às 5h; a inatividade dele virou
   uma das duas marcas da 901 (D-C5, 18/12/2026) · P3 15 minutos
-  em todas as telas · P4 em aberto
+  em todas as telas · P4 entra agora ("Seguir com a fase 4", 21/12/2026)
 Divergências na construção (valem sobre o texto da spec):
   D-C1 o administrador que ZERA o PIN de alguém na 901 também derruba todas as sessões dessa
        pessoa (a spec dizia "como hoje"; confirmado pelo dono em 26/11/2026). E o PRÓPRIO PIN
@@ -58,6 +58,16 @@ Divergências na construção (valem sobre o texto da spec):
        fase 2 (a de quem tem as duas marcas passa a contar). Sem isso, as linhas velhas abertas
        de antes da fase 2 dariam o aviso falso a cada pessoa no dia do deploy. E a tela de PIN
        manda o login uma vez só (dois envios no mesmo aparelho davam o aviso falso).
+  D-C14 (fase 4, proposta no PLANO e aceita pelo dono em 21/12/2026) a conferência suspeita é
+       SÓ a do mesmo aparelho: caixa impressa por A e conferida por B até N minutos depois
+       (`config.rastro_conferencia_min`, padrão 10, de 1 a 120, na 906, só o Admin Geral),
+       com uma sessão de A e uma de B abertas no MESMO aparelho nas duas horas. O sinal "A e B
+       trabalhando nos mesmos minutos em estações diferentes" ficou de fora: é o trabalho de
+       todo dia na bancada, e a lista viraria paisagem. O aparelho é um número num cookie
+       assinado (`apar`), gravado ao entrar (`sessao.aparelho_id`); conta só do deploy em
+       diante (`config.sessao_aparelho_desde`), e a sessão sem o número fica de fora. Os
+       minutos contam em segundos inteiros (a caixa de 10 minutos exatos entra). A 906 passa a
+       ter três números da sessão, não dois.
 Risco: 🔴 (acesso e login da fábrica inteira)
 Tipo: REGRA (muda como o login funciona) + NOVIDADE (o botão de trocar o PIN, o aviso)
 Depende de: QUEM-FEZ-E-REVISAO fase 6 (as tabelas `sessao` e `sessao_evento`, o número
@@ -151,6 +161,7 @@ contorna só cega (armadilha #6).
   derrubadas por outro aparelho e as **conferências suspeitas** — caixa conferida por
   B poucos minutos depois de impressa por A, com A e B trabalhando nos mesmos minutos
   em estações diferentes, ou com o login de B aberto no aparelho onde A trabalhava.
+  (Construído só o segundo sinal, o do mesmo aparelho: ver D-C14 no STATUS.)
 - Só mostra. Não trava nada e não decide quem fez.
 
 ### O que fica de fora
@@ -171,7 +182,8 @@ contorna só cega (armadilha #6).
 - Telas novas: nenhuma.
 - Ações novas: nenhuma chave nova. "Trocar meu PIN" é do próprio login (rota do portão,
   como o logout). Marcar `varios_aparelhos` é só do Admin Geral, como o nível da pessoa.
-  Os dois parâmetros da 906: só o Admin Geral muda (são de segurança). As duas marcas de
+  Os três parâmetros da 906 (o corte, os minutos sem uso e, desde a fase 4, os minutos do
+  rastro): só o Admin Geral muda (são de segurança). As duas marcas de
   quem não cai (fase 2, D-C5) — "não cai no corte diário" e "não cai por falta de uso", na
   ficha da pessoa na 901 (`POST /api/acesso/usuario/:id/sessao`, na regra `pre('/api/acesso')`
   → `pessoas.gerenciar`) — só o Admin Geral marca, com auditoria; nascem desmarcadas.
@@ -199,4 +211,4 @@ segurança da §10 continuam passando. Depois do deploy de cada fase, recarregar
   sem uso só no tablet (no computador do escritório, 15 minutos derruba durante uma
   leitura longa).
 - ~~**P3 — 15 minutos vale para todas as telas, ou mais curto na 202 Conferência?**~~ Todas (dono, 26/11/2026).
-- **P4 — A fase 4 entra agora, ou depois de as fases 1 a 3 rodarem algumas semanas?**
+- ~~**P4 — A fase 4 entra agora, ou depois de as fases 1 a 3 rodarem algumas semanas?**~~ Agora (dono, 21/12/2026).
