@@ -58,11 +58,20 @@ table{border-collapse:collapse;width:100%;font-size:14px}td,th{border-top:1px so
 var P=[
 ['fluxo','0 · O fluxo'],
 ['201op','1 · 201 travada (quem imprime)'],
-['202op','2 · 202 — quem confere resolve'],
-['202sup','3 · 202 — Supervisor (caixa sumiu)'],
+['202op','2 · 202 abre no caminho guiado'],
+['g2','2b · Achei → bipar'],
+['g3','2c · Bipou outra caixa (D1)'],
+['g4','2d · Não achei'],
+['g5','2e · Carrinho de ontem'],
+['202sup','3 · 202 — Supervisor'],
 ['201ok','4 · 201 destrava sozinha'],
 ['dia','5 · Venda do dia seguinte'],
 ['quem','6 · Trava de quem?']];
+function guia(n,de,corpo,esp){ esp=esp||[]; return '<div class="tela">'+barra('202','Conferência')+'<div class="corpo">'
+ +'<div class="bloco202" style="padding:10px 16px"><h2 style="font-size:18px">🔒 A Etiqueta de Venda está parada — '+de+' caixas para resolver</h2>'
+ +'<div style="display:flex;gap:6px;margin-top:6px">'+[1,2,3].map(function(i){ return esp.indexOf(i)>=0?'<span class="chip c-am">caixa '+i+' · espera Supervisor</span>':'<span class="chip '+(i<n?'c-ok':(i===n?'c-red':'c-mu'))+'">'+(i<n?'✓ ':'')+'caixa '+i+'</span>'; }).join('')+'</div></div>'
+ +'<div class="card" style="border:2px solid #1d232b;padding:18px">'+corpo+'</div>'
+ +'<div class="miuda">Enquanto houver caixa nesta lista, a conferência do dia espera (decisão D1, a confirmar).</div></div></div>'; }
 var cur='fluxo';
 function barra(n,t){ return '<div class="barra"><span class="t">'+n+' '+t+'</span><span class="q">☰ Menu · Trocar setor · Sair</span></div>'; }
 var CX=[
@@ -91,7 +100,35 @@ fluxo:function(){ return '<div class="nota"><b>A ideia:</b> o problema nasce na 
  +'<div class="miuda" style="text-align:center">As listas "Faltam imprimir" ficam escondidas enquanto a tela estiver travada.</div>'
  +'<div class="card" style="border-style:dashed"><h3>Quem não abre a 202</h3>No lugar do botão: <i>"Avise quem faz a Conferência: a 201 está parada esperando 3 caixas."</i></div>'
  +'</div></div></div></div>'; },
-'202op':function(){ return '<div class="nota">O botão abre a 202 já neste bloco. <b>Quem confere</b> vê só as caixas que travam a 201 e, ao lado de cada uma, o que fazer. Nas listas de baixo, as mesmas caixas ganham o selo vermelho.</div>'
+'202op':function(){ return '<div class="nota">O botão da 201 abre a 202 <b>direto no caminho guiado</b>. É uma caixa de cada vez, com o que fazer escrito, e não há atalho. A ordem é: primeiro as caixas impressas e nunca bipadas, da mais antiga para a mais nova, depois os carrinhos de ontem.</div>'
+ +guia(1,3,'<div style="font-size:14px;color:#5a6472;text-transform:uppercase;font-weight:700">Caixa 1 de 3 · impressa e nunca bipada</div>'
+ +'<div style="font-size:24px;font-weight:800;margin:6px 0">Procure a caixa</div>'
+ +'<div style="font-size:19px"><b>Maria Aparecida Souza</b> · NF <b>10412</b> · <span class="sku">BK160140BEGE</span><br>impressa em 20/12 por <b>Renato</b> · 🟣 coleta</div>'
+ +'<div style="margin-top:16px;display:flex;gap:10px;flex-wrap:wrap"><button class="btn verde" onclick="ir(\'g2\')">Achei a caixa</button><button class="btn ghost" style="min-height:52px" onclick="ir(\'g4\')">Não achei</button></div>'); },
+g2:function(){ return '<div class="nota">Ela achou a caixa. Como é de coleta, o sistema pede primeiro o carrinho e depois a etiqueta. O bipe é a conferência de sempre, com a baixa de −1 por peça.</div>'
+ +guia(1,3,'<div style="font-size:14px;color:#5a6472;text-transform:uppercase;font-weight:700">Caixa 1 de 3 · Maria Aparecida · NF 10412</div>'
+ +'<div style="font-size:20px;margin:10px 0"><span class="chip c-ok">✓ Carrinho A bipado</span></div>'
+ +'<div style="font-size:24px;font-weight:800">Agora bipe a etiqueta da caixa</div>'
+ +'<div class="scan" style="margin-top:12px">bipe aqui</div>'
+ +'<div class="miuda">Bipou → "✓ Conferida, no Carrinho A" → a caixa 2 aparece sozinha.</div>'); },
+g3:function(){ return '<div class="nota">Ela bipou uma caixa de <b>hoje</b>, que não trava a 201. Pela decisão D1 (b), o sistema recusa e mantém a pessoa no caminho. Se ela bipar <b>outra caixa que também trava</b>, o bipe vale e resolve aquela.</div>'
+ +guia(1,3,'<div class="trava" style="padding:16px"><h2 style="font-size:20px">Esta caixa é de hoje</h2>'
+ +'<div class="grande" style="font-size:17px;margin-bottom:0">Carla Mendes · NF 10450. Resolva primeiro as caixas que travam a Etiqueta de Venda.<br>Você está procurando: <b>Maria Aparecida · NF 10412</b>.</div></div>'); },
+g4:function(){ return '<div class="nota">Quem confere não solta a trava. O "Não achei" grava quem procurou e quando, e a caixa fica esperando um Supervisor. A pessoa passa para a próxima caixa (D3), e a 201 continua parada até o Supervisor decidir.</div>'
+ +guia(2,3,'<div class="dec" style="margin:0 0 14px"><b>Caixa 1 · Maria Aparecida · NF 10412</b> — procurada e não achada por Pedro às 08:12. <b>Chame um Supervisor.</b></div>'
+ +'<div style="font-size:14px;color:#5a6472;text-transform:uppercase;font-weight:700">Caixa 2 de 3 · impressa e nunca bipada</div>'
+ +'<div style="font-size:24px;font-weight:800;margin:6px 0">Procure a caixa</div>'
+ +'<div style="font-size:19px"><b>João Pedro Lima</b> · NF <b>10415</b> · <span class="sku">BK120160CINZA</span><br>impressa em 20/12 por Renato · 🚗 agência</div>'
+ +'<div style="margin-top:16px;display:flex;gap:10px;flex-wrap:wrap"><button class="btn verde" onclick="ir(\'g5\')">Achei a caixa</button><button class="btn ghost" style="min-height:52px">Não achei</button></div>',[1]); },
+g5:function(){ return '<div class="nota">É um carrinho que foi conferido ontem e ficou sem a entrega fechada. O sistema faz <b>uma pergunta</b>, e cada resposta leva a um caminho que já existe. A resposta "Sim, estão aqui" depende da decisão D2: hoje não há como marcar "a coleta de ontem não passou".</div>'
+ +guia(3,3,'<div style="font-size:14px;color:#5a6472;text-transform:uppercase;font-weight:700">Caixa 3 de 3 · carrinho de ontem</div>'
+ +'<div style="font-size:22px;font-weight:800;margin:6px 0">O Carrinho B tem 6 caixas conferidas em 20/12, sem a entrega fechada.</div>'
+ +'<div style="font-size:19px">As caixas ainda estão no carrinho?</div>'
+ +'<div style="margin-top:16px;display:grid;gap:10px">'
+ +'<button class="btn ghost" style="min-height:56px;font-size:17px;justify-content:flex-start">🚚 Não, o caminhão levou → fechar a entrega com a foto</button>'
+ +'<button class="btn ghost" style="min-height:56px;font-size:17px;justify-content:flex-start">📦 Sim, estão aqui → "a coleta de 20/12 não passou", e vão na de hoje</button>'
+ +'<button class="btn ghost" style="min-height:56px;font-size:17px;justify-content:flex-start">🔎 Algumas sim, outras não → bipar as que estão (recontagem)</button></div>',[1]); },
+'202op_old':function(){ return '<div class="nota">O botão abre a 202 já neste bloco. <b>Quem confere</b> vê só as caixas que travam a 201 e, ao lado de cada uma, o que fazer. Nas listas de baixo, as mesmas caixas ganham o selo vermelho.</div>'
  +'<div class="tela">'+barra('202','Conferência')+'<div class="corpo">'
  +'<div class="bloco202"><h2>🔒 Travando a Etiqueta de Venda (3)</h2><div style="font-size:15px">A 201 não imprime etiqueta nova até estas caixas serem resolvidas.</div>'+linhas202(false)
  +'<div class="miuda">Não achou a caixa? Chame um Supervisor: ele marca "Caixa não encontrada" aqui.</div></div>'
