@@ -524,7 +524,7 @@ disse. Tela **206 Horários de coleta** (`/coleta-horarios`) e o quadro
 - **Por quê:** em 21/12/2026 o topo dizia 233 e os blocos 199 + 17; as 17 eram vendas de 07 a 18/12 sem etiqueta e sem data de despacho, que caíam em "sem horário marcado" com cara de venda de hoje. O dono: *"o time fica confuso com essa informação"*.
 - **Exceções:** sem a conta do servidor (página nova, servidor antigo), a tela volta ao desenho de antes. A 102 Embalagem ainda agrupa a atrasada só pelo prazo (`prioridade_dia.pedidoPorGrupo`).
 - **Teste que trava:** `teste_coleta_sequencia.js` (R-SEQ-05).
-- **Status:** construído em 21/12/2026, falta subir.
+- **Status:** no ar desde 21/12/2026 (PR #410); ainda não provado com dado real (o quadro fechando com o que o time vê num dia de duas coletas).
 
 ## A saída do caminhão (coleta)
 

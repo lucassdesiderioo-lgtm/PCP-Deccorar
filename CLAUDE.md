@@ -2666,6 +2666,10 @@ nada. **(AJUSTE D12 construído, falta subir.)**
 > diagnosticar_trava.js` antes e depois do `--aplicar`. O script grava a data também
 > nas caixas que já saíram (é a data verdadeira): o despacho no prazo e o adiantado
 > desses dias, na 904, mudam.
+> ⚠️ **Construído, falta subir, e o `--aplicar` ainda não rodou no servidor.** Ainda
+> não provado com dado real: o próximo PDF com "dec" entrando com a data, o backfill
+> gravando as vendas dos últimos 7 dias, e a 201 conferida antes e depois. O PDF real
+> com "21/dec" ainda não entrou no caderno de casos reais (está só no servidor).
 > ⚠️ **Nada acusou isto, e o aviso de etiqueta diferente é NOVIDADE** que espera a
 > spec `docs/specs/AVISO-ETIQUETA-DIFERENTE.md`. `node teste_parse.js` (caso 15-B)
 > e `node teste_backfill_despacho.js`.
