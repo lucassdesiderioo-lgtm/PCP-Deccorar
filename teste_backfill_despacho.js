@@ -120,6 +120,18 @@ function banco(){
     caso('rodar de novo nao grava nada', e);
   }
   {
+    /* ③ REVISAO r2: a pagina gravada comeca em ZERO. Duas paginas da mesma
+       venda (o mesmo PDF com a etiqueta repetida): so a conta certa da pagina
+       escolhe a de labelPage+1; sem o "+1" vinha a anterior. */
+    const e=[];
+    const pags={1:{texto:'A',venda:'5'},2:{texto:'B',venda:'5'}};
+    const r=B.acharPagina(pags,{venda:'5',labelPage:1});
+    if(!r || r.texto!=='B') e.push('labelPage 1 deu a pagina '+(r&&r.texto)+' (esperado a 2 do pdf.js)');
+    const r0=B.acharPagina(pags,{venda:'5',labelPage:0});
+    if(!r0 || r0.texto!=='A') e.push('labelPage 0 deu a pagina '+(r0&&r0.texto)+' (esperado a 1 do pdf.js)');
+    caso('a pagina gravada conta a partir de zero, como o upload grava', e);
+  }
+  {
     const e=[];
     let erro=null;
     try{ B.abrir(path.join(tmp,'nao-existe','dados.db')); }catch(x){ erro=x; }

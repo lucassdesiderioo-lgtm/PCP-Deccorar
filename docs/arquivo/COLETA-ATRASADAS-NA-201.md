@@ -3,7 +3,7 @@
 > **STATUS — 21/12/2026: APROVADA PELO DONO** (protótipo
 > [201 Etiqueta de Venda — coletas e atrasadas](https://claude.ai/artifact/8vkR4mm76dG8kg9j72Na8c):
 > *"Aprovar o desenho"*; as decisões A e B: *"pode seguir com as duas propostas"*) ·
-> **construída em 21/12/2026, falta subir** · `teste_coleta_sequencia.js` (198) ·
+> **construída em 21/12/2026, NO AR desde 21/12/2026** (PR #410: o dono fez o deploy e disse *"deu certo o deploy"*; ainda não provado com dado real: o quadro fechando com o que o time vê num dia de duas coletas) · **arquivada em 21/12/2026** · `teste_coleta_sequencia.js` (198) ·
 > cartão **R-SEQ-05** em `docs/regras/carregamento.md`; linha em `docs/DECISOES.md`.
 >
 > **O que mudou na construção** (vale o que está aqui):
