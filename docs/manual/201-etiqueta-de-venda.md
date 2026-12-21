@@ -41,3 +41,4 @@ parametros:
 - 21/12/2026 — O número da coleta no topo virou um quadro que é a soma dos blocos: as atrasadas, cada coleta de hoje e as sem coleta marcada, com a conta escrita. As atrasadas ganharam um bloco próprio em cima, em vermelho, separado pela coleta de onde a venda veio — inclusive a venda de uma coleta que já passou e ficou sem etiqueta. A venda bloqueada conta no bloco dela, marcada. O bipe pega a atrasada primeiro e avisa para conferir no Mercado Livre se ela ainda não saiu.
 - 21/12/2026 — A venda marcada numa coleta de hoje fica no bloco dessa coleta, mesmo com o prazo vencido. A agência continua como antes: só é atrasada pelo prazo. A linha embaixo do bipe não conta a venda bloqueada como "pra imprimir agora"; ela aparece à parte, com o caminho para Pendências.
 - 21/12/2026 — O aviso de venda atrasada ao bipar aparece só na coleta: a venda de agência continua sem ele.
+- 21/12/2026 — O quadro das atrasadas e das coletas está no ar nesta tela.

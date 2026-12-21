@@ -27,7 +27,13 @@ const {mesmoCliente} = require('./nome');
  * atraso de despacho e curto (dias), enquanto envio programado legitimo chega a
  * semanas — entao o limite do futuro tem que ser folgado e o do passado, nao.
  */
-const MESES={jan:1,fev:2,mar:3,abr:4,mai:5,jun:6,jul:7,ago:8,set:9,out:10,nov:11,dez:12};
+/* ⚠️ O MES VEM EM PORTUGUES OU EM INGLES (CONSERTO de 21/12/2026). Desde
+ * 01/12/2026 a etiqueta escreve "Despachar: segunda 21/dec": so "dez" era
+ * conhecido, e a data de TODA venda de dezembro entrou vazia, calada, por 20
+ * dias — a coleta e a agencia continuavam certas, e nada na tela acusava. Os
+ * dois idiomas valem; mes que nao existe em nenhum continua sem data. */
+const MESES={jan:1,fev:2,feb:2,mar:3,abr:4,apr:4,mai:5,may:5,jun:6,jul:7,ago:8,aug:8,
+             set:9,sep:9,out:10,oct:10,nov:11,dez:12,dec:12};
 function dataDespacho(texto, hoje){
   const m=String(texto||'').match(/Despachar:[^\n]*?(\d{1,2})\s*\/\s*([a-zç]{3,})/i);
   if(!m) return null;

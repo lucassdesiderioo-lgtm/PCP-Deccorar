@@ -380,6 +380,38 @@ function conferir(nome, orders, esperado){
     else console.log('ok      coleta e agencia se separam pela hora da linha Despachar');
   }
 
+  /* ── 15-B. O MES EM INGLES (CONSERTO de 21/12/2026) ───────────────────────
+        Desde 01/12/2026 a etiqueta do ML escreve "Despachar: segunda 21/dec":
+        o mes em ingles. So "dez" era conhecido, e a data de toda venda de
+        dezembro entrou vazia, calada, por 20 dias. Os dois idiomas valem, e
+        a virada do ano continua valendo com o mes em ingles. */
+  casos++;
+  {
+    const erros=[];
+    const {dataDespacho}=require('./parse');
+    const ref=new Date('2026-12-21T12:00:00');
+    [['segunda 21/dec','2026-12-21'],['terca 5/jan','2027-01-05'],['qua 3/feb','2027-02-03'],
+     ['qua 3/fev','2027-02-03'],['qui 9/apr','2027-04-09'],['sex 7/may','2027-05-07'],
+     ['seg 9/aug','2027-08-09'],['ter 9/sep','2027-09-09'],['qua 7/oct','2027-10-07'],
+     ['qui 22/dez','2026-12-22'],['Dec 23','x']].forEach(([l,esp])=>{
+      const d=dataDespacho('Despachar: '+l, ref);
+      if(esp==='x'){ if(d!==null) erros.push('"'+l+'" sem barra virou data: '+d); return; }
+      if(d!==esp) erros.push('"'+l+'" deu '+JSON.stringify(d)+', esperado '+esp);
+    });
+    /* o mes que nao existe em lingua nenhuma continua sem data */
+    if(dataDespacho('Despachar: seg 21/xyz', ref)!==null) erros.push('mes inventado virou data');
+    /* e pela leitura do PDF inteiro, como o upload le */
+    const os_=await montar([{pack:'777',venda:'977',sku:'BK150150BEGE',medida:'1,50x1,50',cor:'Bege',comprador:'Julia Souza'}],
+      [{pack:'777',nf:'6777',comprador:'Julia Souza',despachar:'Despachar: segunda 21/dec'}]);
+    const o=os_.find(x=>x.packId==='777')||{};
+    if(!/-12-21$/.test(o.despacharEm||'')) erros.push('o PDF com "21/dec" nao trouxe a data: '+JSON.stringify(o.despacharEm));
+    if(o.modalidade!=='coleta') erros.push('"21/dec" deixou de ser coleta: '+JSON.stringify(o.modalidade));
+    if(o.conflito) erros.push('reteve a toa: '+o.conflito);
+    if(erros.length){ falhas++; console.log('FALHOU  o mes da etiqueta vale em portugues e em ingles');
+      erros.forEach(e=>console.log('        '+e)); }
+    else console.log('ok      o mes da etiqueta vale em portugues e em ingles');
+  }
+
   /* ── 16. A NOTA DE DUAS FOLHAS: imprime a PRIMEIRA, nunca a continuacao ────
         Cliente que leva duas persianas na mesma NF tem uma nota so, e ela pode
         estourar para uma pagina de continuacao — as duas com o mesmo "Numero".
