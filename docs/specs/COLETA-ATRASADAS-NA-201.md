@@ -1,8 +1,21 @@
 # COLETA-ATRASADAS-NA-201 — o número do topo é a soma dos blocos, e a atrasada tem bloco próprio
 
-> **STATUS — 21/12/2026: DESENHO APROVADO PELO DONO** (protótipo
+> **STATUS — 21/12/2026: APROVADA PELO DONO** (protótipo
 > [201 Etiqueta de Venda — coletas e atrasadas](https://claude.ai/artifact/8vkR4mm76dG8kg9j72Na8c):
-> *"Aprovar o desenho"*) · **duas decisões em aberto (§5)** · nada construído.
+> *"Aprovar o desenho"*; as decisões A e B: *"pode seguir com as duas propostas"*) ·
+> **construída em 21/12/2026, falta subir** · `teste_coleta_sequencia.js` (189) ·
+> cartão **R-SEQ-05** em `docs/regras/carregamento.md`; linha em `docs/DECISOES.md`.
+>
+> **O que mudou na construção** (vale o que está aqui):
+> - **com data de despacho, a data manda**: a venda marcada numa coleta passada com
+>   data de hoje não é atrasada (cai em "sem coleta marcada");
+> - **a linha embaixo do bipe** ("N pra imprimir agora") passou a somar o quadro da
+>   coleta e a lista da agência, e diz "atrasadas" — ela contava por outra régua e
+>   dizia "11 pra coleta" ao lado de um quadro com 12;
+> - **a bloqueada** aparece como uma marca no bloco ("N vendas bloqueadas — conta
+>   aqui, e se resolve em Pendências (204)"), e não como linha de SKU: a lista do
+>   `/api/pendentes` não traz a bloqueada, e ela não se imprime pela 201;
+> - **a 102 Embalagem não mudou**: ela ainda agrupa a atrasada só pelo prazo.
 
 ## 1. O problema
 
@@ -78,7 +91,7 @@ continua só avisando.
 Telas novas: nenhuma · ações novas: nenhuma · setores novos: nenhum. As rotas são
 as que a 201 já lê.
 
-## 5. Decisões em aberto
+## 5. Decisões (respondidas: as duas propostas, 21/12/2026)
 
 - **A — a venda sem coleta marcada e sem data: quando é atrasada?** Ela pode ser
   a venda do dia seguinte subida ontem (é de hoje) ou uma venda esquecida de

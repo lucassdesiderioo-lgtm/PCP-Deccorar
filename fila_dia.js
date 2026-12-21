@@ -42,16 +42,50 @@ function filaDoDia(alias){
    como urgente. */
 const ORDEM_URGENCIA = "despachar_em ASC, id ASC";
 
+/* A VENDA ATRASADA (COLETA-ATRASADAS-NA-201, R-SEQ-05, 21/12/2026). Dona
+   única da pergunta "esta venda já perdeu a saída dela?", para a 201 (os
+   blocos, a lista, a caixa de várias) e o bipe. Três casos, nesta ordem:
+   - a data de despacho da etiqueta existe: ela manda (venceu antes de hoje);
+   - sem data, marcada numa coleta: a coleta é de um dia anterior (tirada ou não);
+   - sem data e sem coleta marcada (ou marcada numa coleta que não existe mais
+     no banco): subiu antes do último dia de coleta antes de hoje (`anterior`,
+     do `prioridade_dia.saidaAnterior` — decisão A do dono).
+   `anterior` entra escrito no SQL, e por isso é conferido. */
+const ISO_DIA = /^\d{4}-\d{2}-\d{2}$/;
+function conferirDia(d){
+  if(!ISO_DIA.test(String(d))) throw new Error('fila_dia: dia inválido: ' + d);
+  return d;
+}
+function ATRASADA(alias, anterior){
+  const p = alias ? alias+'.' : '', a = conferirDia(anterior);
+  const dataCol = `(SELECT h.data FROM saida_horario h WHERE h.id=${p}horario_id)`;
+  return `(CASE WHEN ${p}despachar_em IS NOT NULL THEN ${p}despachar_em<date('now','localtime')
+    WHEN ${dataCol} IS NOT NULL THEN ${dataCol}<date('now','localtime')
+    ELSE COALESCE(${p}data,'')<'${a}' END)`;
+}
+/* De onde a atrasada veio, como chave do grupo na tela: o prazo do ML que
+   venceu ('p:AAAA-MM-DD'), a coleta em que foi marcada ('h:<id>') ou o dia em
+   que subiu sem coleta ('d:AAAA-MM-DD'). Só tem sentido na atrasada. */
+function ORIGEM(alias){
+  const p = alias ? alias+'.' : '';
+  return `(CASE WHEN ${p}despachar_em IS NOT NULL THEN 'p:'||${p}despachar_em
+    WHEN (SELECT h.id FROM saida_horario h WHERE h.id=${p}horario_id) IS NOT NULL THEN 'h:'||${p}horario_id
+    ELSE 'd:'||COALESCE(${p}data,'') END)`;
+}
+
 /* A ORDEM DO BIPE DA 201 (COLETA-EM-SEQUENCIA, R-SEQ-02, 12/12/2026): a data
    continua mandando primeiro (ORDEM_URGENCIA); dentro da mesma data, a venda da
    coleta de HOJE que começa mais cedo, depois a coleta sem horário marcado, e a
    agência por último. O horário da coleta é o lançado na 206 (`saida_horario`);
    a marca de outro dia ou de coleta tirada conta como "sem horário". */
-function ORDEM_BIPE(alias){
+/* Com `anterior` (COLETA-ATRASADAS-NA-201, decisão B, 21/12/2026), a ATRASADA
+   vem antes de tudo, como a tela diz: inclusive a de coleta de dia anterior sem
+   data, que antes ia para o fim ("98:00"). Sem `anterior`, a ordem de antes. */
+function ORDEM_BIPE(alias, anterior){
   const p = alias ? alias+'.' : '';
-  return `${p}despachar_em ASC, COALESCE((SELECT h.inicio FROM saida_horario h WHERE h.id=${p}horario_id
+  return (anterior ? `CASE WHEN ${ATRASADA(alias, anterior)} THEN 0 ELSE 1 END ASC, ` : '') + `${p}despachar_em ASC, COALESCE((SELECT h.inicio FROM saida_horario h WHERE h.id=${p}horario_id
       AND h.removido_em IS NULL AND h.data=date('now','localtime')),
     CASE WHEN COALESCE(${p}modalidade,'agencia')='coleta' THEN '98:00' ELSE '99:00' END) ASC, ${p}id ASC`;
 }
 
-module.exports = { VENCE_HOJE, ORDEM_URGENCIA, ORDEM_BIPE, filaDoDia };
+module.exports = { VENCE_HOJE, ORDEM_URGENCIA, ORDEM_BIPE, ATRASADA, ORIGEM, filaDoDia };

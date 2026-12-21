@@ -2,8 +2,8 @@
 tela: 201
 titulo: Etiqueta de Venda
 situacao: rascunho
-atualizada_em: 2026-12-12
-cartoes: R-EST-03, R-EST-04, R-VOL-05, R-VOL-06, R-VOL-07, R-COL-01, R-COL-02, R-QUEM-01, R-CAR-02, R-PDF-08, R-TRV-01, R-TRV-02, R-TRV-03, R-TRV-04, R-SEQ-02, R-SEQ-03, R-SEQ-04, R-SMJ-05
+atualizada_em: 2026-12-21
+cartoes: R-EST-03, R-EST-04, R-VOL-05, R-VOL-06, R-VOL-07, R-COL-01, R-COL-02, R-QUEM-01, R-CAR-02, R-PDF-08, R-TRV-01, R-TRV-02, R-TRV-03, R-TRV-04, R-SEQ-02, R-SEQ-03, R-SEQ-04, R-SEQ-05, R-SMJ-05
 parametros: 
 ---
 
@@ -38,3 +38,4 @@ parametros:
 - 12/12/2026 — O pedido do sob medida que ainda está em rascunho (ou foi reaberto) aparece em âmbar como rascunho, para pedir ao escritório que o envie.
 - 12/12/2026 — no ar: a venda do Mercado Livre ligada ao pedido do sob medida (fase 1) passou a valer na fábrica
 - 12/12/2026 — no ar: a coleta em sequência (os blocos por coleta, a saída obrigatória no upload, o corte calculado pelo tempo de preparação e a trava do dia seguinte) passou a valer na fábrica
+- 21/12/2026 — O número da coleta no topo virou um quadro que é a soma dos blocos: as atrasadas, cada coleta de hoje e as sem coleta marcada, com a conta escrita. As atrasadas ganharam um bloco próprio em cima, em vermelho, separado pela coleta de onde a venda veio — inclusive a venda de uma coleta que já passou e ficou sem etiqueta. A venda bloqueada conta no bloco dela, marcada. O bipe pega a atrasada primeiro e avisa para conferir no Mercado Livre se ela ainda não saiu.

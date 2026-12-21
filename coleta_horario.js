@@ -555,8 +555,19 @@ function blocos(db){
   const hoje = R.hoje(), agora = min(R.hora());
   const d = dia(db, hoje);
   const valem = d.rascunho ? [] : d.coletas;
+  /* A RÉGUA DO QUE FALTA IMPRIMIR (COLETA-ATRASADAS-NA-201, R-SEQ-05): a venda
+     de coleta sem etiqueta que vence até hoje — a da fila do dia (`fila_dia`),
+     e também a BLOQUEADA, que espera etiqueta igual (decisão do dono). Cada uma
+     cai num grupo só: atrasada · uma coleta de hoje · sem coleta marcada. O
+     topo da 201 é a soma dos grupos. */
+  const F = require('./fila_dia');
+  const anterior = require('./prioridade_dia').saidaAnterior(db, hoje);
+  const ATR = F.ATRASADA('', anterior);
+  const FALTA = `((estagio='pendente' AND codigo IS NOT NULL) OR estagio='bloqueado')
+    AND COALESCE(modalidade,'agencia')='coleta' AND ${F.VENCE_HOJE} AND COALESCE(teste,0)=0`;
   const q = db.prepare(`SELECT
-      SUM(CASE WHEN estagio IN ('pendente','bloqueado') THEN 1 ELSE 0 END) por_imprimir,
+      SUM(CASE WHEN ${FALTA} AND NOT ${ATR} THEN 1 ELSE 0 END) por_imprimir,
+      SUM(CASE WHEN ${FALTA} AND NOT ${ATR} AND estagio='bloqueado' THEN 1 ELSE 0 END) bloqueadas,
       SUM(CASE WHEN estagio='embalado' AND conferido_em IS NULL AND saida_id IS NULL AND saiu_em IS NULL AND retirado_em IS NULL THEN 1 ELSE 0 END) por_conferir,
       SUM(CASE WHEN conferido_em IS NOT NULL AND saida_id IS NULL AND saiu_em IS NULL AND retirado_em IS NULL
                AND estagio IN ('carregado','embalado') THEN 1 ELSE 0 END) no_destino,
@@ -569,7 +580,7 @@ function blocos(db){
     const k = x => +(x || 0);
     const b = { id:c.id, ordem:c.ordem, inicio:c.inicio, fim:c.fim, corte:c.corte, corte_vespera:!!c.corte_vespera,
       estado: agora < min(c.inicio) ? 'antes' : agora < min(c.fim) ? 'janela' : 'passou',
-      por_imprimir:k(n.por_imprimir), por_conferir:k(n.por_conferir), no_destino:k(n.no_destino), saiu:k(n.saiu), total:k(n.total) };
+      por_imprimir:k(n.por_imprimir), bloqueadas:k(n.bloqueadas), por_conferir:k(n.por_conferir), no_destino:k(n.no_destino), saiu:k(n.saiu), total:k(n.total) };
     b.vazia = b.total === 0;
     b.entregue = b.total > 0 && b.por_imprimir === 0 && b.por_conferir === 0 && b.no_destino === 0;
     return b;
@@ -582,8 +593,35 @@ function blocos(db){
      || out.find(b => b.por_imprimir > 0)
      || out.find(b => !b.vazia && !b.entregue) || null;
   out.forEach(b => { b.da_vez = vez === b; });
+  /* AS ATRASADAS, por onde vieram (a coleta de dia anterior, o dia em que
+     subiram sem coleta, o prazo do ML que venceu), e a SEM COLETA MARCADA: o
+     que não é atrasada nem de uma coleta que vale hoje. */
+  const ids = valem.map(c => c.id);
+  const naColeta = ids.length ? `COALESCE(horario_id IN (${ids.map(Number).join(',')}),0)` : '0';
+  const origens = db.prepare(`SELECT ${F.ORIGEM('')} origem, COUNT(*) n,
+      SUM(CASE WHEN estagio='bloqueado' THEN 1 ELSE 0 END) bloqueadas, MIN(data) subiu, MAX(data) subiu_ate
+    FROM lote WHERE ${FALTA} AND ${ATR} GROUP BY origem ORDER BY MIN(COALESCE(despachar_em,data)), origem`).all()
+    .map(o => Object.assign(o, rotuloOrigem(db, o)));
+  const sem = db.prepare(`SELECT COUNT(*) n, SUM(CASE WHEN estagio='bloqueado' THEN 1 ELSE 0 END) bloqueadas
+    FROM lote WHERE ${FALTA} AND NOT ${ATR} AND NOT ${naColeta}`).get() || {};
+  const atrasadas = { total:origens.reduce((t, o) => t + o.n, 0), bloqueadas:origens.reduce((t, o) => t + (o.bloqueadas || 0), 0), origens };
+  const sem_coleta = { total:+(sem.n || 0), bloqueadas:+(sem.bloqueadas || 0) };
+  const total = atrasadas.total + out.reduce((t, b) => t + b.por_imprimir, 0) + sem_coleta.total;
   return { data:hoje, agora:R.hora(), preparacao_horas:preparacao(db), lancado:d.lancado && !d.rascunho,
-    rascunho:d.rascunho, sem_coleta:d.sem_coleta, coletas:out, vez: vez ? vez.id : null };
+    rascunho:d.rascunho, sem_coleta:d.sem_coleta, coletas:out, vez: vez ? vez.id : null,
+    a_imprimir:{ total, atrasadas, sem_coleta, saida_anterior:anterior } };
+}
+/* O nome do grupo da atrasada, para a pessoa ir conferir no Mercado Livre. */
+function rotuloOrigem(db, o){
+  const br = d => { const m = String(d || '').match(/^(\d{4})-(\d{2})-(\d{2})$/); return m ? m[3] + '/' + m[2] : String(d || '—'); };
+  const subiu = o.subiu === o.subiu_ate ? 'subiu em ' + br(o.subiu) : 'subiram de ' + br(o.subiu) + ' a ' + br(o.subiu_ate);
+  const k = String(o.origem || '');
+  if(k.startsWith('h:')){
+    const h = db.prepare('SELECT data,inicio,fim,removido_em FROM saida_horario WHERE id=?').get(+k.slice(2));
+    if(h) return { tipo:'coleta', data:h.data, rotulo:'Coleta de ' + br(h.data) + ' · ' + h.inicio + '–' + h.fim + (h.removido_em ? ' (tirada)' : ''), sub:subiu };
+  }
+  if(k.startsWith('p:')) return { tipo:'prazo', data:k.slice(2), rotulo:'Prazo do ML venceu em ' + br(k.slice(2)), sub:subiu };
+  return { tipo:'sem_coleta', data:o.subiu, rotulo:'Sem coleta marcada', sub:subiu };
 }
 
 /* ── AS COLETAS DE HOJE NA 103: SUBIR, TROCAR E SUBIR DE NOVO (15/12/2026) ──
@@ -983,5 +1021,5 @@ function painelUpload(db, pessoa, qualquer){
     destinos: coletas.filter(c => c.aceita).map(c => ({ id:c.id, rotulo:c.rotulo })) };
 }
 
-module.exports = { registrarUpload, contaDoPdf, painelUpload, moverPdf, moverCaixas, repetidasFora, garantirSchema, preparacao, corteDe, mudarPreparacao, acrescentarColeta, blocos, dia, lancar, semana, infoSemana, historia, saidaDeHoje, motivoSemMarca, rotulo,
+module.exports = { registrarUpload, contaDoPdf, painelUpload, moverPdf, moverCaixas, repetidasFora, garantirSchema, preparacao, corteDe, mudarPreparacao, acrescentarColeta, blocos, rotuloOrigem, dia, lancar, semana, infoSemana, historia, saidaDeHoje, motivoSemMarca, rotulo,
   status, agenciaDeHoje, garantirSemana, confirmarSemana, conferir, tarefas, proximaColeta, MAX_COLETAS };
