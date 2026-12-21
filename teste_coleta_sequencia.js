@@ -721,6 +721,92 @@ const corteDe = (data, inicio) => (H.dia(db, data).coletas.find(c => c.inicio ==
     limparLote();
   }
 
+  console.log('\n── R-SEQ-05: o topo da 201 é a soma dos blocos, e a atrasada tem bloco próprio ──');
+  {
+    const P = require('./prioridade_dia'), F = require('./fila_dia');
+    RELOGIO.fixar(hojeSql + ' 12:00');
+    limparLote();
+    H.lancar(db, hojeSql, { coletas:[{ inicio:'15:00', fim:'17:00' }] }, ANA, 'tela');
+    const Ca = H.dia(db, hojeSql).coletas.find(c => c.inicio === '15:00');
+    const anterior = P.saidaAnterior(db, hojeSql);
+    const velho = P.addDias(anterior, -3);
+    ok('o último dia de coleta é antes de hoje e não cai em sábado nem domingo',
+       anterior < hojeSql && ![0, 6].includes(new Date(anterior + 'T12:00:00').getDay()), anterior);
+    const passada = db.prepare("INSERT INTO saida_horario (data,tipo,ordem,inicio,fim,corte) VALUES (?,'coleta',1,'10:15','12:15','05:15')").run(velho).lastInsertRowid;
+    const dataDe = (id, d) => db.prepare('UPDATE lote SET data=? WHERE id=?').run(d, id);
+    const vA = ins({ despacho:null, horario:passada, sku:'BK100100BRANCO' }); dataDe(vA, velho);       // coleta de dia anterior, sem data
+    const vB = ins({ despacho:null, horario:null, sku:'BK120160CINZA' }); dataDe(vB, velho);           // sem coleta, subiu antes do último dia de coleta
+    const vC = ins({ despacho:null, horario:null, sku:'BK120160CINZA' }); dataDe(vC, anterior);        // sem coleta, subiu no último dia de coleta (é de hoje)
+    const vD = ins({ despacho:ontem, horario:null, sku:'BK140140BEGE' });                              // prazo do ML vencido
+    const vE = ins({ despacho:null, horario:Ca.id, sku:'BK100100BRANCO' });                            // coleta de hoje
+    const vF = ins({ despacho:null, horario:Ca.id, sku:'BK140140BEGE', estagio:'bloqueado', impresso:null }); // bloqueada na coleta de hoje
+    const vG = ins({ despacho:hojeSql, horario:passada, sku:'BK140140BEGE' });                         // a data diz hoje: a data manda
+    ins({ despacho:null, mod:'agencia' });                                                             // agência: fica fora do quadro
+    ins({ despacho:amanha, horario:null });                                                            // do dia seguinte: fora
+    const B5 = H.blocos(db), A5 = B5.a_imprimir, b5 = B5.coletas.find(c => c.id === Ca.id);
+    ok('R-SEQ-05 atrasadas: a coleta de dia anterior, a sem coleta que subiu antes e o prazo vencido (3)',
+       A5.atrasadas.total === 3, JSON.stringify(A5.atrasadas));
+    ok('...agrupadas pela origem: a coleta passada, o dia em que subiu, o prazo',
+       A5.atrasadas.origens.map(o => o.origem).sort().join(',') === ['h:' + passada, 'd:' + velho, 'p:' + ontem].sort().join(','),
+       JSON.stringify(A5.atrasadas.origens));
+    const oh = A5.atrasadas.origens.find(o => o.origem === 'h:' + passada) || {};
+    ok('...e a da coleta passada diz a coleta e o dia dela', /^Coleta de \d{2}\/\d{2} · 10:15–12:15$/.test(oh.rotulo || '') && oh.n === 1, JSON.stringify(oh));
+    ok('a coleta de hoje tem 2, contando a bloqueada (decisão 2), marcada à parte', b5.por_imprimir === 2 && b5.bloqueadas === 1, JSON.stringify(b5));
+    ok('sem coleta marcada: a que subiu no último dia de coleta e a de data de hoje (2) — decisão A',
+       A5.sem_coleta.total === 2, JSON.stringify(A5.sem_coleta));
+    ok('o total é a soma dos grupos (3 + 2 + 2 = 7), sem a agência e sem a do dia seguinte',
+       A5.total === 7 && A5.total === A5.atrasadas.total + B5.coletas.reduce((t, c) => t + c.por_imprimir, 0) + A5.sem_coleta.total, JSON.stringify(A5));
+    const velhoTopo = (await chamar('GET /api/etiqueta/coletas', {}, ANA)).a_imprimir;
+    ok('a 201 recebe a conta pelo GET /api/etiqueta/coletas', velhoTopo && velhoTopo.total === 7, JSON.stringify(velhoTopo));
+    const pend5 = await chamar('GET /api/pendentes', {}, ANA);
+    const ls5 = Array.isArray(pend5) ? pend5 : Object.values(pend5).filter(x => x && x.codigo);
+    const linA = ls5.find(x => x.codigo === 'BK100100BRANCO' && x.atrasada === 1);
+    ok('a lista marca a atrasada pela régua nova, com a origem (para o bloco ATRASADAS)', linA && linA.origem === 'h:' + passada, JSON.stringify(ls5));
+    ok('...e a que subiu no último dia de coleta não é atrasada', ls5.some(x => x.codigo === 'BK120160CINZA' && x.atrasada === 0 && x.origem === null));
+    r = await chamar('GET /api/proximo/:sku', {}, ANA, { sku:'BK100100BRANCO' });
+    ok('decisão B: o bipe pega a atrasada antes da venda da coleta de hoje', r.pedido && r.pedido.id === vA, JSON.stringify(r.pedido));
+    ok('...e diz de onde ela veio, para conferir no ML', r.atrasada && /^Coleta de /.test(r.atrasada.rotulo), JSON.stringify(r.atrasada));
+    ok('...sem o aviso de fora da vez', !r.fora_da_vez);
+    db.prepare("UPDATE lote SET estagio='cancelado' WHERE id=?").run(vA);
+    r = await chamar('GET /api/proximo/:sku', {}, ANA, { sku:'BK100100BRANCO' });
+    ok('sem a atrasada, o bipe volta à coleta de hoje, sem o aviso de atrasada', r.pedido && r.pedido.id === vE && !r.atrasada, JSON.stringify(r));
+    ok('a ordem do bipe sem o último dia de coleta é a de antes', !/CASE WHEN/.test(F.ORDEM_BIPE('l').split(',')[0]));
+    let recusou = false; try{ F.ATRASADA('l', "2026-01-01' OR 1=1 --"); }catch(e){ recusou = true; }
+    ok('a régua recusa um dia fora do formato (ele entra escrito no SQL)', recusou);
+    const t5 = fs.readFileSync(path.join(__dirname, 'public', 'embalagem.html'), 'utf8');
+    ok('a 201 desenha o quadro do topo e o bloco ATRASADAS pela conta do servidor (a_imprimir)',
+       /id="quadro201"/.test(t5) && /function desenharQuadro/.test(t5) && /function blocoAtrasadas/.test(t5) && /a_imprimir/.test(t5) && /ATRASADAS/.test(t5));
+    ok('...e a frase de antes ("N pra coleta" no despacho) só sem o quadro', /pendentes_coleta>0 && !\(SEQ&&SEQ\.a_imprimir\)/.test(t5));
+    /* ③ REVISÃO (21/12/2026) */
+    limparLote();
+    const agPassada = db.prepare("INSERT INTO saida_horario (data,tipo,ordem,inicio,fim,corte) VALUES (?,'agencia',1,NULL,'15:00',NULL)").run(velho).lastInsertRowid;
+    const aA = ins({ despacho:null, horario:agPassada, mod:'agencia', sku:'BK120160CINZA' }); dataDe(aA, velho);
+    const aB = ins({ despacho:hojeSql, mod:'agencia', sku:'BK120160CINZA' });
+    r = await chamar('GET /api/proximo/:sku', {}, ANA, { sku:'BK120160CINZA' });
+    ok('③ a agência fica como estava: sem data, marcada numa saída de agência passada, não é atrasada', !r.atrasada, JSON.stringify(r.atrasada));
+    const pAg = await chamar('GET /api/pendentes', {}, ANA);
+    ok('...nem na lista', Object.values(pAg).filter(x => x && x.codigo && x.modalidade === 'agencia').every(x => x.atrasada === 0), JSON.stringify(pAg));
+    ok('...e a ordem do bipe da agência é a de antes (a sem data primeiro)', r.pedido && r.pedido.id === aA, JSON.stringify(r.pedido));
+    limparLote();
+    ins({ despacho:ontem, mod:'agencia', sku:'BK120160CINZA' });
+    r = await chamar('GET /api/proximo/:sku', {}, ANA, { sku:'BK120160CINZA' });
+    ok('③2 a agência de prazo vencido não ganha o aviso novo de "venda atrasada" (fica como estava)', r.pedido && !r.atrasada, JSON.stringify(r.atrasada));
+    limparLote();
+    const vVenc = ins({ despacho:ontem, horario:Ca.id, sku:'BK140140BEGE' });
+    const B6 = H.blocos(db), b6 = B6.coletas.find(c => c.id === Ca.id), st6 = H.status(db).coletas.find(c => c.id === Ca.id);
+    ok('③ a venda de prazo vencido marcada na coleta de hoje fica na coleta (não aparece "entregue")',
+       b6.por_imprimir === 1 && !b6.entregue && B6.a_imprimir.atrasadas.total === 0, JSON.stringify({ b6, A:B6.a_imprimir }));
+    ok('...e o bloco e a faixa da próxima coleta dizem o mesmo número', st6 && st6.por_imprimir === b6.por_imprimir, JSON.stringify(st6));
+    const pV = Object.values(await chamar('GET /api/pendentes', {}, ANA)).filter(x => x && x.codigo);
+    ok('...e a lista a põe no bloco da coleta, com o "fora do prazo" da data', pV.some(x => x.horario_id === Ca.id && x.atrasada === 0 && x.atrasados === 1), JSON.stringify(pV));
+    ok('③ a tela não conta a bloqueada em "pra imprimir agora", e pinta a atrasada sem data como atrasada',
+       /bloqueadasTot/.test(t5) && /function ehAtrasada/.test(t5) && /ehAtrasada\(v\)\?'#c0392b'/.test(t5) && /r\.atrasada/.test(t5.slice(t5.indexOf('function linhasPend'))));
+    ok('③2 a frase da atrasada sem data não fala em coleta (a que subiu sem coleta nunca teve uma), e o "0 na coleta" não aparece',
+       !/a coleta dela já passou/.test(t5) && /A\.total-bloqueadasTot>0/.test(t5));
+    void vB; void vC; void vD; void vF; void vG; void vVenc; void aB;
+    limparLote();
+  }
+
   /* 2. o seq_desde nasce no dia seguinte ao do deploy */
   const db2 = new (require('better-sqlite3'))(':memory:');
   db2.exec("CREATE TABLE lote (id INTEGER PRIMARY KEY)");

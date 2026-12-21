@@ -216,6 +216,7 @@
   "R-SEQ-02": "41c8018c87ae1f58",
   "R-SEQ-03": "c3f6aa4ae19f7914",
   "R-SEQ-04": "c1548ed9ef3b5421",
+  "R-SEQ-05": "fcecdaeff11d6269",
   "R-SMA-01": "7dde84f5e0feab88",
   "R-SMA-02": "586462077e1730c1",
   "R-SMA-03": "a11f6b74aa1c4d1d",
@@ -542,7 +543,10 @@
     "12/12/2026 — O quadro do pedido do sob medida fica âmbar quando ainda falta persiana pronta, ou quando a caixa tem outro número de persianas que o pedido; só aparece pedido já enviado.",
     "12/12/2026 — O pedido do sob medida que ainda está em rascunho (ou foi reaberto) aparece em âmbar como rascunho, para pedir ao escritório que o envie.",
     "12/12/2026 — no ar: a venda do Mercado Livre ligada ao pedido do sob medida (fase 1) passou a valer na fábrica",
-    "12/12/2026 — no ar: a coleta em sequência (os blocos por coleta, a saída obrigatória no upload, o corte calculado pelo tempo de preparação e a trava do dia seguinte) passou a valer na fábrica"
+    "12/12/2026 — no ar: a coleta em sequência (os blocos por coleta, a saída obrigatória no upload, o corte calculado pelo tempo de preparação e a trava do dia seguinte) passou a valer na fábrica",
+    "21/12/2026 — O número da coleta no topo virou um quadro que é a soma dos blocos: as atrasadas, cada coleta de hoje e as sem coleta marcada, com a conta escrita. As atrasadas ganharam um bloco próprio em cima, em vermelho, separado pela coleta de onde a venda veio — inclusive a venda de uma coleta que já passou e ficou sem etiqueta. A venda bloqueada conta no bloco dela, marcada. O bipe pega a atrasada primeiro e avisa para conferir no Mercado Livre se ela ainda não saiu.",
+    "21/12/2026 — A venda marcada numa coleta de hoje fica no bloco dessa coleta, mesmo com o prazo vencido. A agência continua como antes: só é atrasada pelo prazo. A linha embaixo do bipe não conta a venda bloqueada como \"pra imprimir agora\"; ela aparece à parte, com o caminho para Pendências.",
+    "21/12/2026 — O aviso de venda atrasada ao bipar aparece só na coleta: a venda de agência continua sem ele."
    ],
    "situacao": "rascunho"
   },

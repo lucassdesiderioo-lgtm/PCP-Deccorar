@@ -77,7 +77,22 @@
   .blc.depois{opacity:.7}
   .blc.feita{border-color:#a9d8b4}.blc.feita .cab{background:#e7f5eb}.blc.feita .num{background:var(--green);color:#fff;border-color:var(--green)}
   .blc.parada{border-color:#efb1ad}.blc.parada .cab{background:#fbe9e8}.blc.parada .num{border-color:var(--red);color:var(--red)}
-  .blc.atr{border-color:#efb1ad}.blc.atr .cab{background:#fbe9e8}
+  .blc.atr{border-color:#c62828}.blc.atr .cab{background:#fbe9e8}.blc.atr .num{background:var(--red);color:#fff;border-color:var(--red)}
+  .blc .orig{padding:10px 0 4px;border-bottom:2px solid #f0d4d2;display:flex;justify-content:space-between;align-items:baseline;gap:10px;margin-top:6px}
+  .blc .orig b{font-size:15px}.blc .orig .n{font-size:20px;font-weight:800;color:var(--red)}
+  .bloq{color:var(--amber);font-size:13px;font-weight:700;padding:6px 0}
+  /* O TOPO DA 201 (COLETA-ATRASADAS-NA-201, R-SEQ-05): o total é a soma dos
+     quadros, e cada quadro leva ao bloco dele */
+  .quadro{border:2px solid var(--line);border-radius:14px;padding:14px 16px;margin-bottom:14px;background:var(--panel)}
+  .quadro .tot{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}
+  .quadro .tot b{font-size:34px;line-height:1}.quadro .tot span{font-size:17px;font-weight:700}
+  .quadro .conta{margin-left:auto;font-size:13px;color:var(--muted)}
+  .quadro .qs{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px;margin-top:12px}
+  .quadro .q{text-align:left;border:2px solid var(--line);background:#fff;border-radius:12px;padding:10px 12px;cursor:pointer;min-height:44px;font-family:inherit;color:var(--txt)}
+  .quadro .q .r{font-size:11px;font-weight:800;letter-spacing:.5px;text-transform:uppercase;color:var(--muted)}
+  .quadro .q .v{font-size:26px;font-weight:800;line-height:1.15}.quadro .q .s{font-size:12px;color:var(--muted)}
+  .quadro .q.atr{border-color:#efb1ad;background:#fbe9e8}.quadro .q.atr .r,.quadro .q.atr .v{color:var(--red)}.quadro .q.atr .s{color:#8a1f1f}
+  .quadro .q.vez{border-color:#6f42c1;background:#f1ebfd;box-shadow:0 0 0 3px #e6dcfa}.quadro .q.vez .r,.quadro .q.vez .v,.quadro .q.vez .s{color:#4b2a91}
   .selo{font-size:11px;font-weight:800;padding:3px 9px;border-radius:12px;text-transform:uppercase;letter-spacing:.5px;white-space:nowrap}
   .selo.vez{background:#6f42c1;color:#fff}.selo.prox{background:#edf0f4;color:var(--muted)}.selo.ok{background:var(--green);color:#fff}.selo.par{background:var(--red);color:#fff}
   #travaEntrega .te{border:3px solid var(--red);background:#fbe9e8;border-radius:16px;padding:14px 18px;margin-bottom:14px}
@@ -211,6 +226,7 @@
          quadro vermelho da trava de entrega (R-SEQ-03) vem antes de tudo. -->
     <div class="direita seq">
       <div id="travaEntrega"></div>
+      <div id="quadro201"></div>
       <div class="lista col" id="cardCol"><div id="pendCol"></div><b id="totCol" style="display:none"></b></div>
       <div class="card lista ag" id="cardAg"><div class="ttl">🚗 Faltam imprimir — Agência <span style="font-weight:400;text-transform:none;letter-spacing:0">(vai no carro)</span><b id="totAg" style="margin-left:auto;font-size:18px"></b></div><div id="pendAg"></div></div>
       <div class="card span2" id="futBox" style="display:none;border-left:4px solid #7aa3d8"></div>
@@ -346,17 +362,33 @@ async function stats(){
   var d=null;
   try{ var rq=await fetch('/api/fila/resumo'); if(!rq.ok) return; d=await rq.json(); }catch(e){ return; }
   var el=$('#resumo'); if(!el) return;
+  /* COM O QUADRO DA COLETA (R-SEQ-05), A LINHA SOMA OS MESMOS BLOCOS: o quadro
+     da coleta (com a bloqueada) + a lista da agência. Antes ela contava por
+     outra régua ("11 pra coleta" ao lado de um quadro dizendo 12), e a
+     atrasada só pela data. Sem o quadro (servidor antigo), a conta de antes. */
+  var A=SEQ&&SEQ.a_imprimir, ctxQ=null;
+  if(A && AG && AG.ok){
+    /* "pra imprimir agora" é o que sai pela 201: sem a bloqueada (§6), que o
+       quadro conta, mas se resolve em Pendências (③ REVISÃO) */
+    var bloqueadasTot=A.atrasadas.bloqueadas+A.sem_coleta.bloqueadas+(SEQ.coletas||[]).reduce(function(t,b){ return t+(b.bloqueadas||0); },0);
+    var bloqAtr=A.atrasadas.bloqueadas||0;
+    d=Object.assign({},d,{hoje:A.total-bloqueadasTot+AG.total, atrasados:A.atrasadas.total-bloqAtr+AG.atrasadas, coleta_hoje:0});
+    ctxQ=[];
+    if(A.total-bloqueadasTot>0) ctxQ.push('<span style="color:#4b2a91;font-weight:700">'+(A.total-bloqueadasTot)+' na coleta</span>');
+    if(AG.total>0) ctxQ.push(AG.total+' na agência');
+    if(bloqueadasTot>0) ctxQ.push('<span style="color:var(--amber);font-weight:700">🔒 '+bloqueadasTot+(bloqueadasTot===1?' bloqueada':' bloqueadas')+' (Pendências)</span>');
+  }
   var h='';
   if(d.hoje>0){
     h='<b style="font-size:26px;color:var(--amber)">'+d.hoje+'</b>'
       +'<span style="font-size:16px;font-weight:700"> pra imprimir agora</span>';
-    if(d.atrasados>0) h+='<span style="color:var(--red);font-weight:700"> · '+d.atrasados+' fora do prazo</span>';
+    if(d.atrasados>0) h+='<span style="color:var(--red);font-weight:700"> · '+d.atrasados+(ctxQ?(d.atrasados===1?' atrasada':' atrasadas'):' fora do prazo')+'</span>';
   } else {
     // "Acabou por hoje" é o que a pessoa precisa ouvir. "Nada pendente" faz ela
     // procurar o que fazer; isto encerra a dúvida.
     h='<b style="font-size:22px;color:var(--green)">✓ Acabou por hoje</b>';
   }
-  var ctx=[];
+  var ctx=ctxQ||[];
   if(d.coleta_hoje>0) ctx.push('<span style="color:#4b2a91;font-weight:700">'+d.coleta_hoje+' pra coleta</span>');
   if(d.futuros>0) ctx.push(d.futuros+' pra adiantar');
   if(d.impressas_hoje>0) ctx.push(d.impressas_hoje+(d.impressas_hoje===1?' impressa hoje':' impressas hoje'));
@@ -471,6 +503,12 @@ async function scanSku(sku){
   /* A caixa com mais de uma persiana tem tela própria: ali o que decide não é
      "confira esta venda", é "confira as PEÇAS". Os avisos de coleta e de
      adiantamento vão junto, no topo — eles continuam valendo. */
+  /* A ATRASADA (COLETA-ATRASADAS-NA-201, decisão B): o bipe a pega antes de
+     tudo, e o aviso diz de onde ela veio — quem bipa confere no Mercado Livre
+     se ela ainda não saiu por fora. Só avisa; imprime igual. */
+  if(r.atrasada) col='<div style="background:#fbe9e8;border:2px solid #efb1ad;border-radius:8px;padding:8px 10px;margin-bottom:8px;font-weight:800;color:#c62828">'
+      +'⚠ VENDA ATRASADA — '+esc(r.atrasada.rotulo)
+      +'<div style="font-weight:400;font-size:13px;margin-top:2px;color:#8a1f1f">'+(r.atrasada.sub?esc(r.atrasada.sub)+'. ':'')+'Confira no Mercado Livre se ela ainda não saiu antes de imprimir.</div></div>'+col;
   /* FORA DA VEZ (R-SEQ-02): só avisa; imprime igual. */
   if(r.fora_da_vez) col='<div style="background:#fbf1db;border:2px solid #e7cb8c;border-radius:8px;padding:8px 10px;margin-bottom:8px;font-weight:700;color:#7a5200">'
       +'⚠ Ainda faltam '+r.fora_da_vez.faltam+' da coleta '+esc(r.fora_da_vez.coleta)+' — ela vem primeiro.'
@@ -748,6 +786,9 @@ function atrasada(v){
   var d=new Date(), h=d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
   return v.despachar_em<h;
 }
+/* A atrasada é a do servidor (`fila_dia.ATRASADA`, R-SEQ-05), que conta também
+   a de coleta passada sem data; sem o campo (servidor antigo), a da data. */
+function ehAtrasada(v){ return v.atrasada!==undefined ? !!v.atrasada : atrasada(v); }
 function caixaNaColuna(v){
   return '<div style="border:2px solid #e0a63f;background:#fffdf7;border-radius:10px;padding:8px 10px;margin:8px 0">'
     +'<div style="display:flex;justify-content:space-between;align-items:baseline;gap:10px">'
@@ -755,8 +796,8 @@ function caixaNaColuna(v){
        N PERSIANAS" (e até "N PERSIANAS NA CAIXA") quebrava em duas linhas,
        empurrando o cliente para baixo. A borda âmbar já diz que é uma caixa. */
     +'<b style="color:#8a5a00;font-size:14px">📦 '+v.pecas+' PERSIANAS</b>'
-    +'<b style="color:'+(atrasada(v)?'#c0392b':'#b26a00')+';font-size:22px;line-height:1">1</b></div>'
-    +(atrasada(v)?'<div style="color:#c0392b;font-size:12px;font-weight:700;margin-top:3px">⚠ fora do prazo</div>':'')
+    +'<b style="color:'+(ehAtrasada(v)?'#c0392b':'#b26a00')+';font-size:22px;line-height:1">1</b></div>'
+    +(ehAtrasada(v)?'<div style="color:#c0392b;font-size:12px;font-weight:700;margin-top:3px">⚠ '+(atrasada(v)?'fora do prazo':'atrasada: a saída dela já passou')+'</div>':'')
     +blocoCaixa(v,false,true)
     +'<div style="background:#fff4e5;border-radius:6px;padding:6px 8px;font-size:13px;font-weight:700;color:#8a5a00">'+fita(v.pecas)+'</div>'
     +'</div>';
@@ -767,7 +808,7 @@ function caixaNaColuna(v){
    depois recolhidas (um toque abre); a entregue, verde. A venda atrasada vem num
    bloco próprio, em cima; a de coleta sem horário marcado, depois das coletas.
    Os números de cada coleta vêm do servidor (`/api/etiqueta/coletas`). */
-var SEQ=null, ABERTOS={};
+var SEQ=null, ABERTOS={}, AG={ ok:false, total:0, atrasadas:0 };
 /* o aviso "fora da vez" só sai quando a da vez ainda tem o que imprimir (o mesmo
    critério do /api/proximo): sem isso, a frase prometia um aviso que não vem */
 function vezImprime(){ var v=SEQ&&(SEQ.coletas||[]).find(function(c){ return c.da_vez; }); return !!(v&&v.por_imprimir>0); }
@@ -782,6 +823,7 @@ function selo(b){
 function pills(b){
   var h='';
   if(b.por_imprimir) h+='<span class="pill r">'+b.por_imprimir+' a imprimir</span>';
+  if(b.bloqueadas) h+='<span class="pill a">🔒 '+b.bloqueadas+(b.bloqueadas===1?' bloqueada':' bloqueadas')+'</span>';
   if(b.por_conferir) h+='<span class="pill a">'+b.por_conferir+' a conferir</span>';
   if(b.no_destino) h+='<span class="pill g">'+b.no_destino+' no carrinho</span>';
   if(b.saiu && !b.entregue) h+='<span class="pill">'+b.saiu+' saíram</span>';
@@ -795,8 +837,11 @@ function blocoColeta(b, linhas, caixas, n){
   var aberto = b.da_vez || ABERTOS[b.id] || (b.estado==='passou' && !b.entregue && b.por_imprimir>0);
   var cls = b.entregue ? 'feita' : (b.estado==='passou' && !b.da_vez ? 'parada' : (b.da_vez ? 'vez' : 'depois'));
   if(b.da_vez && b.estado==='passou' && b.por_imprimir===0) cls='parada';
-  var corpo = linhas.length||caixas.length ? linhasPend(linhas)+caixas.map(caixaNaColuna).join('') : '<div class="vazio" style="color:var(--green);padding:8px 0">✓ Nada faltando imprimir desta coleta</div>';
-  return '<div class="blc '+cls+'"><div class="cab" data-blc="'+b.id+'">'
+  var corpo = (linhas.length||caixas.length ? linhasPend(linhas)+caixas.map(caixaNaColuna).join('')
+      : (b.bloqueadas ? '' : '<div class="vazio" style="color:var(--green);padding:8px 0">✓ Nada faltando imprimir desta coleta</div>'))
+    + bloqTxt(b.bloqueadas);
+  n = b.por_imprimir!=null ? b.por_imprimir : n;
+  return '<div class="blc '+cls+'" id="blc-'+b.id+'"><div class="cab" data-blc="'+b.id+'">'
     +'<div class="num">'+(b.entregue?'✓':b.ordem)+'</div><div><div class="nome">Coleta '+esc(b.inicio)+' – '+esc(b.fim)+' '+selo(b)+'</div>'
     +'<div class="meta">corte '+esc(b.corte||'—')+(b.corte_vespera?' do dia anterior':'')+' · '+b.total+(b.total===1?' venda':' vendas')+'</div></div>'
     +'<div class="cont">'+pills(b)+'</div></div>'
@@ -804,10 +849,71 @@ function blocoColeta(b, linhas, caixas, n){
       : '<div class="dobra">'+(b.entregue?'Toque para ver.':(n?n+' a imprimir. Recolhida até a coleta da vez terminar — toque para ver.'+(vezImprime()?' Imprimir daqui antes avisa, mas deixa.':''):'Toque para ver.'))+'</div>')
     +'</div>';
 }
-function blocoSimples(cls, titulo, sub, linhas, caixas){
-  return '<div class="blc '+cls+'"><div class="cab"><div><div class="nome">'+titulo+'</div>'+(sub?'<div class="meta">'+sub+'</div>':'')+'</div></div>'
-    +'<div class="corpo">'+linhasPend(linhas)+caixas.map(caixaNaColuna).join('')+'</div></div>';
+/* A venda bloqueada conta no bloco dela (decisão do dono, 21/12/2026), mas não
+   se imprime por aqui: a trava do SKU não cadastrado continua (§6). */
+function bloqTxt(n){
+  return n ? '<div class="bloq">🔒 '+n+(n===1?' venda bloqueada':' vendas bloqueadas')+' — conta aqui, e se resolve em Pendências (204)</div>' : '';
 }
+function blocoSimples(cls, titulo, sub, linhas, caixas, id, bloq){
+  return '<div class="blc '+cls+'"'+(id?' id="'+id+'"':'')+'><div class="cab"><div><div class="nome">'+titulo+'</div>'+(sub?'<div class="meta">'+sub+'</div>':'')+'</div></div>'
+    +'<div class="corpo">'+linhasPend(linhas)+caixas.map(caixaNaColuna).join('')+bloqTxt(bloq)+'</div></div>';
+}
+/* O BLOCO ATRASADAS (COLETA-ATRASADAS-NA-201, R-SEQ-05): em cima, vermelho, e
+   separado pela coleta de onde a venda veio — é por ela que se confere no
+   Mercado Livre se saiu ou foi cancelada. Os grupos e os números vêm do
+   servidor (`a_imprimir.atrasadas`); as linhas, do /api/pendentes (`origem`). */
+function blocoAtrasadas(A, linhas, caixas){
+  var origens=(A&&A.origens)||[], h='', usadas={};
+  origens.forEach(function(o){
+    usadas[o.origem]=1;
+    var li=linhas.filter(function(r){ return r.origem===o.origem; }), cb=caixas.filter(function(v){ return v.origem===o.origem; });
+    h+='<div class="orig"><div><b>'+esc(o.rotulo)+'</b><div class="meta">'+esc(o.sub||'')+'</div></div><span class="n">'+o.n+'</span></div>'
+      +linhasPend(li)+cb.map(caixaNaColuna).join('')+bloqTxt(o.bloqueadas);
+  });
+  /* linha sem grupo (servidor antigo, ou a conta mudou entre as duas leituras) não some */
+  var resto=linhas.filter(function(r){ return !usadas[r.origem]; }), cxResto=caixas.filter(function(v){ return !usadas[v.origem]; });
+  if(resto.length||cxResto.length) h+=linhasPend(resto)+cxResto.map(caixaNaColuna).join('');
+  var n=A?A.total:linhas.reduce(function(t,r){ return t+r.qtd; },caixas.length);
+  return '<div class="blc atr" id="blc-atr"><div class="cab"><div class="num">!</div><div><div class="nome" style="color:var(--red)">ATRASADAS <span class="selo par">vem antes de tudo</span></div>'
+    +'<div class="meta" style="color:#8a1f1f">a saída delas já passou e a etiqueta não foi impressa · confira no Mercado Livre se saiu ou foi cancelada</div></div>'
+    +'<div class="cont"><span class="pill r">'+n+' a imprimir</span></div></div>'
+    +'<div class="corpo">'+h
+    +'<div class="meta" style="padding:10px 0 4px">Saiu por fora: feche na 205 Correções. Cancelada: sai sozinha no próximo import da planilha (401).</div></div></div>';
+}
+/* O TOPO: o total e um quadro por grupo, e a conta escrita. Tocar num quadro
+   abre o bloco dele e rola até lá. Sem a conta do servidor (página nova com o
+   servidor antigo), o quadro não aparece e fica a frase de antes. */
+function desenharQuadro(){
+  var el=document.getElementById('quadro201'); if(!el) return;
+  var A=SEQ&&SEQ.a_imprimir;
+  if(!A){ el.innerHTML=''; return; }
+  var qs=[], h='';
+  if(A.atrasadas.total) qs.push({cls:'atr', alvo:'atr', r:'⚠ Atrasadas', v:A.atrasadas.total, s:'a saída delas já passou'});
+  (SEQ.coletas||[]).forEach(function(b){
+    if(b.vazia) return;
+    /* o horário não se parte ao meio (o "–" entre dois word joiners) */
+    qs.push({cls:b.da_vez?'vez':'', alvo:String(b.id), r:b.ordem+' · Coleta '+b.inicio+'\u2060–\u2060'+b.fim, v:b.por_imprimir,
+      s:b.entregue?'entregue':(b.da_vez?(b.estado==='passou'?'passou · imprimir já':'trabalhando agora'):(b.estado==='passou'?'passou':'depois da coleta da vez'))});
+  });
+  if(A.sem_coleta.total) qs.push({cls:'', alvo:'sem', r:'Sem coleta marcada', v:A.sem_coleta.total,
+    s:(SEQ.coletas||[]).length?'de hoje · subiram sem dizer a coleta':'o horário de hoje não foi lançado na 206'});
+  var conta=qs.map(function(q){ return q.v; }).join(' + ')+' = '+A.total;
+  h='<div class="quadro"><div class="tot"><b>'+A.total+'</b><span>'+(A.total===1?'etiqueta de coleta para imprimir':'etiquetas de coleta para imprimir')+'</span>'
+    +(qs.length>1?'<span class="conta">'+conta+'</span>':'')+'</div>';
+  if(qs.length) h+='<div class="qs">'+qs.map(function(q){
+    return '<button type="button" class="q '+q.cls+'" data-ir="'+q.alvo+'"><div class="r">'+esc(q.r)+'</div><div class="v">'+q.v+'</div><div class="s">'+esc(q.s)+'</div></button>';
+  }).join('')+'</div>';
+  el.innerHTML=h+'</div>';
+}
+document.addEventListener('click',function(e){
+  var q=e.target.closest && e.target.closest('[data-ir]'); if(!q) return;
+  var a=q.getAttribute('data-ir');
+  if(a!=='atr' && a!=='sem') ABERTOS[a]=true;
+  listaPend().then(function(){
+    var b=document.getElementById('blc-'+a); if(b) b.scrollIntoView({block:'start'});
+    var sc=document.getElementById('scan'); if(sc) try{ sc.focus({preventScroll:true}); }catch(x){}
+  });
+});
 function desenharTravaEntrega(){
   var el=document.getElementById('travaEntrega'); if(!el) return;
   var t=SEQ&&SEQ.trava_entrega;
@@ -838,7 +944,7 @@ async function listaPend(){
     if(rs[2].ok){ try{ seq=await rs[2].json(); }catch(e){} }
     if(!Array.isArray(l)) l=[]; if(!Array.isArray(cx)) cx=[];
   }catch(e){}
-  SEQ=seq; desenharTravaEntrega();
+  SEQ=seq; desenharTravaEntrega(); desenharQuadro();
   try{ renderFut(); }catch(e){}   // a linha "Travado" do Pra despachar depois na mesma hora (③ REVISÃO)
   var elAg=document.getElementById("pendAg"), elCo=document.getElementById("pendCol");
   if(!elAg||!elCo) return;
@@ -848,22 +954,31 @@ async function listaPend(){
   var cxCo=cx.filter(function(v){ return v.modalidade==='coleta'; });
   var soma=function(a,c){ var t=c.length; for(var i=0;i<a.length;i++) t+=a[i].qtd; return t; };
   var tAg=document.getElementById('totAg'); if(tAg) tAg.textContent=soma(ag,cxAg)||'';
+  var primeira=!(AG&&AG.ok);
+  AG={ ok:true, total:soma(ag,cxAg),
+    atrasadas:ag.reduce(function(t,r){ return t+(r.atrasada?r.qtd:0); },0)+cxAg.filter(ehAtrasada).length };
   elAg.innerHTML=(!ag.length && !cxAg.length) ? '<div class="vazio" style="color:var(--green)">✓ Nada faltando pra agência</div>' : linhasPend(ag)+cxAg.map(caixaNaColuna).join('');
   /* a coleta, por bloco */
   var blocos=(seq&&seq.coletas)||[], ids={};
   blocos.forEach(function(b){ ids[b.id]=1; });
-  var atr=co.filter(function(r){ return r.atrasada; }), cxAtr=cxCo.filter(atrasada);
-  var resto=co.filter(function(r){ return !r.atrasada; }), cxResto=cxCo.filter(function(v){ return !atrasada(v); });
+  /* a atrasada é a do servidor (`fila_dia.ATRASADA`, R-SEQ-05); sem o campo
+     (servidor antigo), a regra de antes, pela data */
+  var ehAtr=ehAtrasada;
+  var atr=co.filter(function(r){ return r.atrasada; }), cxAtr=cxCo.filter(ehAtr);
+  var resto=co.filter(function(r){ return !r.atrasada; }), cxResto=cxCo.filter(function(v){ return !ehAtr(v); });
+  var A=seq&&seq.a_imprimir;
   var h='';
-  if(atr.length||cxAtr.length) h+=blocoSimples('atr','⚠ Coleta atrasada — o prazo do ML já passou','vem antes de tudo',atr,cxAtr);
+  if(atr.length||cxAtr.length||(A&&A.atrasadas.total)) h+=blocoAtrasadas(A&&A.atrasadas, atr, cxAtr);
   blocos.forEach(function(b){
     var li=resto.filter(function(r){ return r.horario_id===b.id; }), cb=cxResto.filter(function(v){ return v.horario_id===b.id; });
     h+=blocoColeta(b, li, cb, soma(li,cb));
   });
   var sem=resto.filter(function(r){ return !r.horario_id || !ids[r.horario_id]; }), cxSem=cxResto.filter(function(v){ return !v.horario_id || !ids[v.horario_id]; });
-  if(sem.length||cxSem.length) h+=blocoSimples('', '🚚 Coleta sem horário marcado', blocos.length?'subiram sem dizer a coleta — vêm depois das coletas de cima':'o horário das coletas de hoje não foi lançado na 206', sem, cxSem);
+  var semBloq=A?A.sem_coleta.bloqueadas:0;
+  if(sem.length||cxSem.length||semBloq) h+=blocoSimples('', '🚚 Coleta sem horário marcado'+(A&&A.sem_coleta.total?' <span class="pill r" style="margin-left:6px">'+A.sem_coleta.total+' a imprimir</span>':''), blocos.length?'subiram sem dizer a coleta — vêm depois das coletas de cima':'o horário das coletas de hoje não foi lançado na 206', sem, cxSem, 'blc-sem', semBloq);
   if(!h) h='<div class="card"><div class="vazio" style="color:var(--green)">✓ Nada faltando pra coleta</div></div>';
   elCo.innerHTML=h;
+  if(primeira && seq) stats();   // a linha embaixo do bipe passa a somar os mesmos blocos já no primeiro desenho
 }
 /* `marcar` liga a etiqueta de modalidade na linha, e ela só é passada pelo
    painel "Pra despachar depois" quando o que está à vista tem AGÊNCIA E COLETA
@@ -876,7 +991,7 @@ function linhasPend(l, marcar){
   for(var i=0;i<l.length;i++){
     var r=l[i];
     // Atrasado em vermelho: o prazo do ML já passou e o volume continua aqui.
-    var atr=r.atrasados>0;
+    var atr=r.atrasados>0, atrSemData=!atr && !!r.atrasada;   // a atrasada sem data (R-SEQ-05) também é vermelha
     // O QUE PROCURAR NA PRATELEIRA, em português. Só o código serve pra quem
     // decorou o catálogo, e essa tela é usada por gente diferente a cada dia.
     var desc=(typeof pecaTexto==='function') ? pecaTexto({
@@ -894,9 +1009,10 @@ function linhasPend(l, marcar){
         ? '<span style="font-family:inherit;font-weight:700;font-size:11px;color:#4b2a91;margin-left:6px">🚚 COLETA</span>'
         : '<span style="font-family:inherit;font-weight:700;font-size:11px;color:#1f4b82;margin-left:6px">🚗 AGÊNCIA</span>'):'')
       +'</b>'
-      +'<b style="color:'+(atr?'#c0392b':'#b26a00')+';font-size:22px;line-height:1">'+r.qtd+'</b></div>'
+      +'<b style="color:'+(atr||atrSemData?'#c0392b':'#b26a00')+';font-size:22px;line-height:1">'+r.qtd+'</b></div>'
       +(desc?'<div style="font-size:15px;font-weight:600;margin-top:2px">'+esc(desc)+'</div>':'')
       +(atr?'<div style="color:#c0392b;font-size:12px;font-weight:700;margin-top:3px">⚠ '+r.atrasados+' fora do prazo</div>':'')
+      +(atrSemData?'<div style="color:#c0392b;font-size:12px;font-weight:700;margin-top:3px">⚠ atrasada: a saída dela já passou</div>':'')
       +(semEst?'<div style="color:#c0392b;font-size:12px;font-weight:700;margin-top:3px">'+esc(semEst)+'</div>':'')
       +'</div>';
   }
@@ -1197,7 +1313,9 @@ async function relogioDesp(){
   }
   /* A coleta nao entra no relogio (o caminhao nao tem hora), mas aparece ao
      lado: sumir daqui faria parecer que nao ha o que imprimir. */
-  if(d.pendentes_coleta>0) txt+=' · <span style="color:#4b2a91">'+d.pendentes_coleta+' pra coleta (sem hora — o caminhão busca)</span>';
+  /* Com o quadro do topo da coluna (R-SEQ-05), a coleta não se repete aqui:
+     eram dois números diferentes para a mesma pergunta. */
+  if(d.pendentes_coleta>0 && !(SEQ&&SEQ.a_imprimir)) txt+=' · <span style="color:#4b2a91">'+d.pendentes_coleta+' pra coleta (sem hora — o caminhão busca)</span>';
   el.style.background=cor||"transparent";
   el.style.border=bd?("1px solid "+bd):"0";
   el.style.padding=bd?"15px 18px":"0 0 10px";

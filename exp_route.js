@@ -1014,9 +1014,17 @@ module.exports=function(app,db){
      coleta a partir disto. */
   const HOR=a=>`(SELECT h.id FROM saida_horario h WHERE h.id=${a}.horario_id AND h.removido_em IS NULL
       AND h.tipo='coleta' AND h.data=date('now','localtime'))`;
-  const ATRASO=a=>`CASE WHEN ${a}.despachar_em IS NOT NULL AND ${a}.despachar_em<date('now','localtime') THEN 1 ELSE 0 END`;
-  const linhasDeSku=(filtro,porData)=>db.prepare(`SELECT l.codigo, COUNT(*) qtd,
-      ${porData?'l.despachar_em,':HOR('l')+' horario_id, '+ATRASO('l')+' atrasada,'}
+  /* A ATRASADA É A DO `fila_dia.ATRASADA` (COLETA-ATRASADAS-NA-201, R-SEQ-05,
+     21/12/2026): o prazo do ML vencido, ou, sem data, a coleta de dia anterior
+     ou a venda sem coleta que subiu antes do último dia de coleta. `origem` diz
+     de onde ela veio, e a tela a agrupa por isso. Até 21/12/2026 só o prazo
+     vencido contava, e a venda de coleta passada sem data caía em "sem horário
+     marcado", com cara de venda de hoje. */
+  const anteriorHoje=()=>require('./prioridade_dia').saidaAnterior(db);
+  const ATRASO=(a,ant)=>`CASE WHEN ${require('./fila_dia').ATRASADA(a,ant)} THEN 1 ELSE 0 END`;
+  const ORIG=(a,ant)=>`CASE WHEN ${require('./fila_dia').ATRASADA(a,ant)} THEN ${require('./fila_dia').ORIGEM(a)} ELSE NULL END`;
+  const linhasDeSku=(filtro,porData,ant=(porData?null:anteriorHoje()))=>db.prepare(`SELECT l.codigo, COUNT(*) qtd,
+      ${porData?'l.despachar_em,':HOR('l')+' horario_id, '+ATRASO('l',ant)+' atrasada, '+ORIG('l',ant)+' origem,'}
       SUM(COALESCE((SELECT SUM(i.qtd) FROM lote_item i WHERE i.lote_id=l.id),1)) pecas,
       CASE WHEN ${COLETA('l')} THEN 'coleta' ELSE 'agencia' END modalidade,
       MIN(l.despachar_em) vence_em,
@@ -1032,7 +1040,7 @@ module.exports=function(app,db){
     LEFT JOIN tecido t ON t.codigo=s.tecido_codigo
     LEFT JOIN modelo m ON m.id=s.modelo_id
     WHERE ${filtro} AND NOT COALESCE(${VARIAS('l')},0)
-    GROUP BY ${porData?'l.despachar_em, ':HOR('l')+', '+ATRASO('l')+', '}l.codigo, CASE WHEN ${COLETA('l')} THEN 'coleta' ELSE 'agencia' END
+    GROUP BY ${porData?'l.despachar_em, ':HOR('l')+', '+ATRASO('l',ant)+', '+ORIG('l',ant)+', '}l.codigo, CASE WHEN ${COLETA('l')} THEN 'coleta' ELSE 'agencia' END
     ORDER BY ${porData?'l.despachar_em, ':'atrasados DESC, '}qtd DESC`).all();
   /* O LIVRE, e nao o saldo (CONFERENCIA-E-BAIXA, fase 2-A, 22/10/2026): a peca
      da caixa impressa e nao conferida continua no saldo, e a lista diria "tem"
@@ -1082,7 +1090,9 @@ module.exports=function(app,db){
      persianas (§5, armadilha #23), e contar linha foi exatamente o que deixou a
      NF 6490 sair com uma de duas. */
   const caixasDeVarias=(filtro)=>{
+    const ant=anteriorHoje();
     const vols=db.prepare(`SELECT l.id, l.codigo, l.buyer, l.nf, l.despachar_em, ${HOR('l')} horario_id,
+        ${ATRASO('l',ant)} atrasada, ${ORIG('l',ant)} origem,
         CASE WHEN ${COLETA('l')} THEN 'coleta' ELSE 'agencia' END modalidade,
         (SELECT SUM(i.qtd) FROM lote_item i WHERE i.lote_id=l.id) pecas
       FROM lote l

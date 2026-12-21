@@ -1,4 +1,4 @@
-const {VENCE_HOJE,ORDEM_BIPE}=require('./fila_dia');
+const {VENCE_HOJE,ORDEM_BIPE,ATRASADA,ORIGEM}=require('./fila_dia');
 const {ehColeta,COLETA,AGENCIA}=require('./carga');
 const BAIXA=require('./baixa_dominio');
 const QUEM=require('./quem');
@@ -83,9 +83,14 @@ module.exports=function(app,db){
        mesma data, a venda da 1ª coleta de hoje vem antes da 2ª, depois a coleta
        sem horário marcado, e a agência por último. A data continua mandando
        antes (o atrasado e o sem data na frente; o futuro no fim). */
-    const p=db.prepare(`SELECT id,codigo,cor,buyer,city,nf,packId,venda,envio,despachar_em,modalidade,horario_id
+    /* A ATRASADA ANTES DE TUDO (COLETA-ATRASADAS-NA-201, decisão B, 21/12/2026):
+       a mesma régua da tela (`fila_dia.ATRASADA`), inclusive a venda de coleta
+       de dia anterior sem data, que antes ia para o fim. */
+    const ant=require('./prioridade_dia').saidaAnterior(db);
+    const p=db.prepare(`SELECT id,codigo,cor,buyer,city,nf,packId,venda,envio,despachar_em,modalidade,horario_id,data,
+        CASE WHEN ${ATRASADA('',ant)} THEN 1 ELSE 0 END atrasada, ${ORIGEM('')} origem
       FROM lote WHERE codigo=? AND estagio='pendente'`+FM+`
-      ORDER BY `+ORDEM_BIPE()+` LIMIT 1`).get(sku);
+      ORDER BY `+ORDEM_BIPE('',ant)+` LIMIT 1`).get(sku);
     /* Quando o filtro nao acha nada, a tela precisa saber se e porque NAO HA
        venda desse SKU ou porque ha, mas na OUTRA lista — sao dois avisos
        diferentes ("nenhuma de coleta; tem 3 na agencia" x "SKU nao esta no
@@ -143,15 +148,22 @@ module.exports=function(app,db){
     /* FORA DA VEZ (R-SEQ-02): a venda é de uma coleta de hoje que não é a da vez,
        e a da vez ainda tem o que imprimir. Só avisa: imprime igual. */
     let fora_da_vez=null;
-    if(p && p.horario_id && !(p.despachar_em && p.despachar_em>hoje)){
+    if(p && p.horario_id && !p.atrasada && !(p.despachar_em && p.despachar_em>hoje)){
       try{ const B=require('./coleta_horario').blocos(db); const v=B.coletas.find(c=>c.da_vez);
         if(v && v.id!==p.horario_id && v.por_imprimir>0 && B.coletas.some(c=>c.id===p.horario_id))
           fora_da_vez={coleta:v.inicio+'–'+v.fim, faltam:v.por_imprimir}; }catch(e){}
     }
+    /* A ATRASADA DIZ DE ONDE VEIO: quem bipa confere no Mercado Livre se ela
+       ainda não saiu por fora (o aviso da decisão B). Só avisa: imprime igual. */
+    let atrasada=null;
+    /* só na COLETA: a agência fica como estava (decisão do dono), sem aviso novo */
+    if(p && p.atrasada && ehColeta(p)){ try{ const o=require('./coleta_horario').rotuloOrigem(db,{origem:p.origem,subiu:p.data,subiu_ate:p.data});
+      atrasada={rotulo:o.rotulo, sub:o.sub, tipo:o.tipo}; }catch(e){ atrasada={rotulo:'venda atrasada', sub:'', tipo:''}; } }
+    if(p){ delete p.atrasada; delete p.origem; delete p.data; }
     let coleta_da_venda=null;
     if(p && p.horario_id){ try{ const h=db.prepare("SELECT inicio,fim,ordem,data FROM saida_horario WHERE id=? AND removido_em IS NULL").get(p.horario_id);
       if(h && h.data===hoje) coleta_da_venda={ordem:h.ordem, inicio:h.inicio, fim:h.fim}; }catch(e){} }
-    res.json({trava,trava_entrega,fora_da_vez,coleta_da_venda,cadastrado:true,estoque:s.sob_medida?s.estoque:BAIXA.disponivel(db,s.codigo),total,pendentes:pend,futuros:fut,
+    res.json({trava,trava_entrega,fora_da_vez,atrasada,coleta_da_venda,cadastrado:true,estoque:s.sob_medida?s.estoque:BAIXA.disponivel(db,s.codigo),total,pendentes:pend,futuros:fut,
               pedido:p||null,peca,sob_medida:!!s.sob_medida,adiantado,coleta,
               /* SOBMEDIDA-VENDA-ML fase 1: o pedido do sob medida ligado a esta
                  venda (ou o motivo de nao haver). So mostra; nao trava. */

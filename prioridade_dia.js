@@ -61,6 +61,20 @@ function proximaSaida(db, h){
   return addDias(h, 1);
 }
 
+/* O último dia de coleta ANTES de `h` (COLETA-ATRASADAS-NA-201, decisão A,
+   21/12/2026): na segunda, a sexta. A venda sem coleta marcada e sem data que
+   subiu antes dele já perdeu uma coleta, e é atrasada; a que subiu nele (a do
+   dia seguinte, subida na sexta para a segunda) é de hoje. */
+function saidaAnterior(db, h){
+  h = h || hoje(db);
+  let d = h;
+  for(let i = 0; i < 21; i++){
+    d = addDias(d, -1);
+    if(ehDiaDeColeta(db, d)) return d;
+  }
+  return addDias(h, -1);
+}
+
 /* "amanhã" ou "seg 30/11", para o cartão. */
 function rotulo(db, d, h){
   h = h || hoje(db);
@@ -152,4 +166,4 @@ function pedidoPorGrupo(db){
   return { grupos, porSku, semData, ate, hoje:h };
 }
 
-module.exports = { ehDiaDeColeta, proximaSaida, rotulo, regua, pedido, pedidoPorGrupo, addDias, hoje };
+module.exports = { ehDiaDeColeta, proximaSaida, saidaAnterior, rotulo, regua, pedido, pedidoPorGrupo, addDias, hoje };
