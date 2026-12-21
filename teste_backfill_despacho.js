@@ -47,17 +47,30 @@ function banco(){
     etq('Venda: 2000019000000002','Despachar: qua 23/dec, antes das 15:00 h'), // p2
     etq('Envio: 485023 18254','Despachar: terca 22/dec'),                      // p3: so Envio
     etq('Pack ID: 2000015000000004','XSP1 > SSP30 >'),                         // p4: sem a linha
+    /* p5 e p6: o MESMO pack, duas vendas, datas diferentes (③ REVISAO: a pagina
+       anterior e de outra venda do mesmo pack, e a data dela nao pode valer) */
+    ['lucas #1','Pack ID: 2000015000000555','Venda: 2000019000000511','Despachar: segunda 21/dec','NF: 9005','Fulano Silva (LOJA)','Endereço: Rua A 1'],
+    ['lucas #1','Pack ID: 2000015000000555','Venda: 2000019000000512','Despachar: terca 29/dec','NF: 9006','Fulano Silva (LOJA)','Endereço: Rua A 1'],
   ]);
   const {db, arq}=banco();
   const ins=db.prepare('INSERT INTO lote (id,codigo,packId,venda,envio,srcfile,labelPage,estagio,data,despachar_em) VALUES (?,?,?,?,?,?,?,?,?,?)');
-  ins.run(1,'BK1','2000015000000001',null,null,P1,1,'pendente','2026-12-20',null);
-  ins.run(2,'BK2',null,'2000019000000002',null,P1,2,'pendente','2026-12-20',null);
-  ins.run(3,'BK3',null,null,'48502318254',P1,3,'pendente','2026-12-20',null);
-  ins.run(4,'BK4','2000015000000004',null,null,P1,4,'pendente','2026-12-20',null);
-  ins.run(5,'BK5','2000015000000001',null,null,P1,1,'embalado','2026-12-20','2026-12-19');   // ja tinha data
+  /* labelPage como o UPLOAD grava: a partir de ZERO (parse.js, labelPage:p-1) */
+  ins.run(1,'BK1','2000015000000001',null,null,P1,0,'pendente','2026-12-20',null);
+  ins.run(2,'BK2',null,'2000019000000002',null,P1,1,'pendente','2026-12-20',null);
+  ins.run(3,'BK3',null,null,'48502318254',P1,2,'pendente','2026-12-20',null);
+  ins.run(4,'BK4','2000015000000004',null,null,P1,3,'pendente','2026-12-20',null);
+  ins.run(5,'BK5','2000015000000001',null,null,P1,0,'embalado','2026-12-20','2026-12-19');   // ja tinha data
   ins.run(6,'BK6','2000015000000099',null,null,path.join(tmp,'sumiu.pdf'),1,'pendente','2026-12-05',null);
   /* a pagina gravada e de OUTRA venda: nao se aceita a data dela */
-  ins.run(7,'BK7','2000015000000777',null,null,P1,1,'pendente','2026-12-20',null);
+  ins.run(7,'BK7','2000015000000777',null,null,P1,0,'pendente','2026-12-20',null);
+  ins.run(8,'BK8','2000015000000555','2000019000000511',null,P1,4,'pendente','2026-12-20',null);
+  ins.run(9,'BK9','2000015000000555','2000019000000512',null,P1,5,'pendente','2026-12-20',null);
+  /* sem pagina gravada: acha pela VENDA, mesmo com o pack em duas etiquetas */
+  ins.run(10,'BK10','2000015000000555','2000019000000512',null,P1,null,'pendente','2026-12-20',null);
+  /* sem pagina e so com o pack repetido: nao adivinha qual das duas */
+  ins.run(11,'BK11','2000015000000555',null,null,P1,null,'pendente','2026-12-20',null);
+  /* a pagina gravada traz o pack certo mas OUTRA venda: nao vale */
+  ins.run(12,'BK12','2000015000000555','2000019000000512',null,P1,4,'pendente','2026-12-20',null);
 
   const bk=path.join(tmp,'backups');
   const sim=await B.rodar(db,{aplicar:false, backups:bk, silencioso:true});
@@ -75,6 +88,13 @@ function banco(){
     if(ach[5]!==undefined) e.push('a que ja tinha data entrou na lista');
     if(ach[7]!==undefined) e.push('a pagina de outra venda deu a data: '+ach[7]);
     caso('a simulacao acha a data pelo pack, pela venda e pelo envio, e nao grava', e);
+    const e2=[];
+    if(ach[8]!=='2026-12-21') e2.push('venda 511 (pagina 5): '+JSON.stringify(ach[8]));
+    if(ach[9]!=='2026-12-29') e2.push('venda 512 (pagina 6) levou outra data: '+JSON.stringify(ach[9]));
+    if(ach[10]!=='2026-12-29') e2.push('sem pagina, a venda 512 nao foi achada pela venda: '+JSON.stringify(ach[10]));
+    if(ach[11]!==undefined) e2.push('so com o pack repetido adivinhou: '+ach[11]);
+    if(ach[12]!=='2026-12-29') e2.push('a pagina gravada de OUTRA venda do mesmo pack deu: '+JSON.stringify(ach[12]));
+    caso('duas vendas no mesmo pack: cada uma fica com a data da sua etiqueta', e2);
   }
   {
     const e=[];

@@ -68,16 +68,29 @@ async function lerEtiquetas(arq){
   }
   return pags;
 }
-/* A pagina e desta venda? So quando uma chave que os DOIS lados tem bate. */
+/* A pagina e desta venda? Nenhuma chave que os DOIS lados tem pode divergir, e
+   pelo menos uma tem que bater. So o pack em comum nao basta quando a pagina
+   traz outra venda: um pack pode ter mais de uma etiqueta (③ REVISAO). */
 function daVenda(pg, v){
   const pares=[[pg.pack,so(v.packId)],[pg.venda,so(v.venda)],[pg.envio,so(v.envio)]];
+  if(pares.some(([a,b])=>a&&b&&a!==b)) return false;
   return pares.some(([a,b])=>a&&b&&a===b);
 }
+/* ⚠️ O upload grava `labelPage` a partir de ZERO (parse.js, `labelPage:p-1`), e
+   o pdf.js conta a partir de 1: a pagina do volume e a labelPage + 1. Contar
+   igual pegava a etiqueta ANTERIOR (③ REVISAO). Sem pagina que confira, a busca
+   e pela chave, a venda primeiro, e so quando ela acha UMA etiqueta. */
 function acharPagina(pags, v){
-  const pg=v.labelPage!=null? pags[v.labelPage] : null;
+  const pg=v.labelPage!=null? pags[Number(v.labelPage)+1] : null;
   if(pg && daVenda(pg,v)) return pg;
-  const cands=Object.values(pags).filter(x=>daVenda(x,v));
-  return cands.length===1? cands[0] : null;
+  const todas=Object.values(pags).filter(x=>daVenda(x,v));
+  for(const [k,c] of [['venda',so(v.venda)],['envio',so(v.envio)],['pack',so(v.packId)]]){
+    if(!c) continue;
+    const cands=todas.filter(x=>x[k]===c);
+    if(cands.length===1) return cands[0];
+    if(cands.length>1) return null;      // mais de uma: nao adivinha
+  }
+  return null;
 }
 
 async function rodar(db, opt){
