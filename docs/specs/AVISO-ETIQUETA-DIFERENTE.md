@@ -1,8 +1,35 @@
 # AVISO-ETIQUETA-DIFERENTE — o sistema avisa quando a etiqueta do ML muda
 
-> **STATUS (21/12/2026): RASCUNHO, esperando o dono responder as decisões D1 a D6.**
-> Nada construído. `NOVIDADE` · risco 🟡 (aviso e pendência; não mexe em
-> estoque, etiqueta nem saldo).
+> **STATUS (21/12/2026): APROVADA; FASE 1 CONSTRUÍDA, falta subir.** O dono
+> aprovou D1 a D6 como recomendado (linha em `docs/DECISOES.md`). A fase 2 (a
+> "linha nova nunca vista") espera algumas semanas da fase 1 no ar.
+> `NOVIDADE` · risco 🟡 (aviso e pendência; não mexe em estoque, etiqueta nem
+> saldo).
+>
+> **O que a construção decidiu** (dentro do que o dono aprovou):
+> - `etiqueta_campos.js` é o dono único de "que campo desta etiqueta não se
+>   leu"; `etiqueta_falha_dominio.js` é o dono da pendência (tabela
+>   `etiqueta_falha`, uma linha aberta por campo).
+> - a etiqueta "Etiqueta válida para envíos" **sem cidade não conta**: ela não
+>   tem endereço por formato, e avisar todo dia seria a #6;
+> - o exemplo que vai para a pendência é **só o texto da linha do despacho** ou
+>   uma frase fixa: nome e cidade de cliente nunca entram;
+> - **o mesmo PDF subido de novo nunca soma nem reabre**, em qualquer ordem (o PDF
+>   se reconhece pelas vendas, a régua da conta que não fecha); a falha que volta
+>   num PDF **novo** reabre **depois de "corrigido"**, e depois de "avisei o
+>   suporte" só soma, sem reabrir (§2 item 2);
+> - a etiqueta sem "NF:" cuja nota da página seguinte a R-CONF-07 recusou não
+>   conta como falha de NF (a nota está lá, e a caixa já fica retida);
+> - o upload entra na `VIGIA`: a caixinha "Abrir em Pendências" aparece;
+> - a pendência é da medida padrão: conta também no quadro Pendências da TV e na
+>   linha da 201 (a régua D14 de sempre);
+> - o teste troca o mês por um inventado ("12/xyz"), e não usa o "dec": desde o
+>   PR #411 o "dec" se lê, e não acusaria nada;
+> - a etiqueta sem chave nem código lido reconhece o PDF pelo arquivo (o mesmo
+>   PDF subido de novo assim soma outra vez — melhor que calar a falha que voltou).
+> - resolver é de **nível Admin**, sem chave nova (D3), com "avisei o suporte do
+>   sistema" ou "corrigido", e motivo obrigatório;
+> - os 7 PDFs reais do caderno de casos dão **zero** falhas (nenhum alarme falso).
 
 ## 1. O problema
 
