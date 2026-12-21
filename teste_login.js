@@ -342,7 +342,7 @@ async function main(){
 
     /* O banco e o modo teste. */
     const cS = db.prepare("SELECT name FROM pragma_table_info('sessao')").all().map(c => c.name).join(',');
-    eq('a tabela sessao (com a marca da troca de PIN e a ultima acao no fim, LOGIN-PESSOAL)', cS, 'id,usuario_id,usuario_nome,entrou_em,saiu_em,como_saiu,ip,aparelho,derrubada,ultima_acao');
+    eq('a tabela sessao (com a marca da troca de PIN, a ultima acao e o numero do aparelho no fim, LOGIN-PESSOAL)', cS, 'id,usuario_id,usuario_nome,entrou_em,saiu_em,como_saiu,ip,aparelho,derrubada,ultima_acao,aparelho_id');
     {
       /* O banco que ja tinha a tabela sem a coluna ganha ela no fim, na mesma ordem (§17). */
       const dbS = new Database(path.join(tmp, 'sessao_velha.db'));
@@ -538,7 +538,7 @@ async function main(){
     ok('o deploy grava, uma vez, desde quando a regra vale', /^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/.test(DESDE || ''), DESDE);
     const colsU = db.prepare("SELECT name FROM pragma_table_info('usuarios')").all().map(c => c.name);
     ok('as duas marcas moram no cadastro da pessoa, no fim (§17)', colsU.slice(-3, -1).join(',') === 'sessao_sem_corte,sessao_sem_inativo', colsU.join(','));
-    ok('a ultima acao mora na linha da sessao, no fim (§17)', db.prepare("SELECT name FROM pragma_table_info('sessao')").all().map(c => c.name).pop() === 'ultima_acao');
+    ok('a ultima acao mora na linha da sessao, antes do numero do aparelho (fase 4), no fim (§17)', db.prepare("SELECT name FROM pragma_table_info('sessao')").all().map(c => c.name).slice(-2).join(',') === 'ultima_acao,aparelho_id');
     const D1 = RELOGIO.somarDias(DESDE.slice(0, 10), 2);   // um dia bem depois do deploy
     const em = (dia, h) => RELOGIO.fixar(dia + ' ' + h);
     const idSess = c => JSON.parse(Buffer.from(decodeURIComponent(c.slice(5)).split('.')[0], 'base64').toString('utf8')).s;

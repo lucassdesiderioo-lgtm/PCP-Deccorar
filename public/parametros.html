@@ -153,22 +153,24 @@ async function partEtqParada(){
 async function partSessao(){
   var c=card('pSessao'), x=await jget('/api/config/sessao'), pode=EU.ag;
   if(x.s!==200 || !x.j){ c.innerHTML='<h2>Sessão: quando o login encerra</h2><div class="msg err">Não deu para ler ('+x.s+').</div>'; return; }
-  c.innerHTML='<h2>Sessão: quando o login encerra</h2><p class="ajuda">A sessão de todo mundo <b>encerra todo dia na hora do corte</b> e <b>depois destes minutos sem uso</b> (sem toque, tecla nem bipe — a tela que se atualiza sozinha não conta). A pessoa entra de novo com o PIN e volta à tela onde estava. Vale em todas as telas, nas duas operações. Quem não pode cair (a TV do painel) é marcado na ficha da pessoa, na <a href="/acessos" style="color:var(--amb)">901 Acessos</a>.</p>'
+  c.innerHTML='<h2>Sessão: quando o login encerra</h2><p class="ajuda">A sessão de todo mundo <b>encerra todo dia na hora do corte</b> e <b>depois destes minutos sem uso</b> (sem toque, tecla nem bipe — a tela que se atualiza sozinha não conta). A pessoa entra de novo com o PIN e volta à tela onde estava. A hora do corte e os minutos sem uso valem em todas as telas, nas duas operações; o rastro, só na 904. Quem não pode cair (a TV do painel) é marcado na ficha da pessoa, na <a href="/acessos" style="color:var(--amb)">901 Acessos</a>.</p>'
     +'<div class="rola"><table>'
     +'<tr><td><b>Hora do corte diário</b> <span class="nota">(HH:MM)</span></td><td><input class="num" id="ssCorte" value="'+esc(x.j.corte_hora)+'"'+(pode?'':' disabled')+'></td></tr>'
     +'<tr><td><b>Minutos sem uso</b> <span class="nota">('+esc(x.j.min_min)+' a '+esc(x.j.max_min)+')</span></td><td><input class="num" inputmode="numeric" id="ssMin" value="'+esc(x.j.inatividade_min)+'"'+(pode?'':' disabled')+'></td></tr>'
+    +'<tr><td><b>Conferência suspeita até</b> <span class="nota">(minutos depois da impressão, '+esc(x.j.rastro_min_min)+' a '+esc(x.j.rastro_min_max)+')</span><div class="nota">Não encerra login: só diz até quantos minutos uma caixa conferida por outra pessoa, no mesmo aparelho de quem imprimiu, aparece no rastro.</div>'+valeNa('rastro_conferencia_min')+'</td><td><input class="num" inputmode="numeric" id="ssRastro" value="'+esc(x.j.rastro_min)+'"'+(pode?'':' disabled')+'></td></tr>'
     +'</table></div>'
     +(pode?'<button class="g" type="button" id="ssSalvar">Salvar</button>':'<p class="nota">Mudar é só do Admin Geral.</p>')
     +'<div class="msg" id="ssMsg"></div>';
   if(!pode) return;
   document.getElementById('ssSalvar').onclick=async function(){
-    var h=document.getElementById('ssCorte'), mi=document.getElementById('ssMin'), m=document.getElementById('ssMsg');
-    var th=String(h.value).trim(), tm=String(mi.value).trim();
-    h.classList.remove('erro'); mi.classList.remove('erro');
+    var h=document.getElementById('ssCorte'), mi=document.getElementById('ssMin'), ra=document.getElementById('ssRastro'), m=document.getElementById('ssMsg');
+    var th=String(h.value).trim(), tm=String(mi.value).trim(), tr=String(ra.value).trim();
+    h.classList.remove('erro'); mi.classList.remove('erro'); ra.classList.remove('erro');
     if(!/^([01][0-9]|2[0-3]):[0-5][0-9]$/.test(th)){ h.classList.add('erro'); m.className='msg err'; m.textContent='Escreva a hora do corte no formato 05:00.'; return; }
     if(!/^\d+$/.test(tm) || +tm<x.j.min_min || +tm>x.j.max_min){ mi.classList.add('erro'); m.className='msg err'; m.textContent='Os minutos sem uso: um número inteiro de '+x.j.min_min+' a '+x.j.max_min+'.'; return; }
-    var r=await jsend('/api/config/sessao','POST',{corte_hora:th,inatividade_min:+tm});
-    if(r.s===200 && r.j && r.j.ok){ h.value=r.j.corte_hora; mi.value=r.j.inatividade_min; m.className='msg ok'; m.textContent='Salvo: corte às '+r.j.corte_hora+', '+r.j.inatividade_min+' min sem uso. Os minutos valem no próximo pedido de cada tela; a hora nova do corte vale a partir do próximo corte (ninguém cai agora por ter mudado a hora).'; }
+    if(!/^\d+$/.test(tr) || +tr<x.j.rastro_min_min || +tr>x.j.rastro_min_max){ ra.classList.add('erro'); m.className='msg err'; m.textContent='Os minutos do rastro: um número inteiro de '+x.j.rastro_min_min+' a '+x.j.rastro_min_max+'.'; return; }
+    var r=await jsend('/api/config/sessao','POST',{corte_hora:th,inatividade_min:+tm,rastro_min:+tr});
+    if(r.s===200 && r.j && r.j.ok){ h.value=r.j.corte_hora; mi.value=r.j.inatividade_min; ra.value=r.j.rastro_min; m.className='msg ok'; m.textContent='Salvo: corte às '+r.j.corte_hora+', '+r.j.inatividade_min+' min sem uso, rastro até '+r.j.rastro_min+' min. Os minutos valem no próximo pedido de cada tela; a hora nova do corte vale a partir do próximo corte (ninguém cai agora por ter mudado a hora).'; }
     else { m.className='msg err'; m.textContent=erroDe(r); }
   };
 }

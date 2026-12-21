@@ -1016,7 +1016,8 @@
    "linhas": [
     "21/11/2026 — ficha criada em rascunho",
     "26/11/2026 — A falta de estoque passou a contar as vendas até a próxima saída: a venda de amanhã cujo PDF subiu hoje já entra hoje e, se continuar sem peça, entra de novo no dia dela. A tela diz isso.",
-    "26/11/2026 — Correção da linha acima: a venda que continua sem peça entra de novo em cada dia de coleta até sair, e não só no dia dela."
+    "26/11/2026 — Correção da linha acima: a venda que continua sem peça entra de novo em cada dia de coleta até sair, e não só no dia dela.",
+    "21/12/2026 — Na aba Por pessoa, para quem vê os nomes, entrou o card \"O login emprestado\": os logins que caíram porque a pessoa entrou em outro aparelho, e as caixas conferidas por outra pessoa poucos minutos depois de impressas, no mesmo aparelho. Só mostra: é sinal de onde olhar, não prova quem fez. Conta a partir desta data."
    ],
    "situacao": "rascunho"
   },
@@ -1041,7 +1042,8 @@
     "24/11/2026 — Ao baixar o tempo mínimo da Revisão, recarregue os tablets da Revisão: a tela aberta guarda o número de antes. Na Embalagem, acima de 5 minutos a tela avisa que a reserva da peça solta no meio da embalagem.",
     "24/11/2026 — Todo ajuste desta tela diz em que tela ele vale (por exemplo, \"vale na 102 Embalagem\"). Se você abre aquela tela, o nome vira um link para ela.",
     "25/11/2026 — Entrou o card \"Etiqueta da produção parada\", para quem corrige as etiquetas da produção: quantos dias uma etiqueta impressa e não usada espera até ficar em destaque na lista das não usadas (a aba Etiquetas da produção da 401). Começa em 15.",
-    "18/12/2026 — Entrou o card \"Sessão: quando o login encerra\": a hora do corte diário (começa em 05:00) e os minutos sem uso (começa em 15). Quem é nível Admin vê os dois números; só o Admin Geral muda. Quem não pode cair (a TV do painel) é marcado na ficha da pessoa, na 901."
+    "18/12/2026 — Entrou o card \"Sessão: quando o login encerra\": a hora do corte diário (começa em 05:00) e os minutos sem uso (começa em 15). Quem é nível Admin vê os dois números; só o Admin Geral muda. Quem não pode cair (a TV do painel) é marcado na ficha da pessoa, na 901.",
+    "21/12/2026 — O card Sessão ganhou \"Conferência suspeita até\" (10 minutos, de 1 a 120): até quantos minutos depois da impressão uma caixa conferida por outra pessoa, no mesmo aparelho, aparece no rastro da 904. Só o Admin Geral muda. Não encerra login."
    ],
    "situacao": "rascunho"
   },
