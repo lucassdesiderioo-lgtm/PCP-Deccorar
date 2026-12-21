@@ -349,6 +349,18 @@ a.corLink{color:#58a6ff;text-decoration:none} a.corLink:hover{text-decoration:un
   </div>
   <div id="semEtqLista"></div>
 </div>
+<div class="card" id="etqFalhaCard" style="display:none;border:2px solid #c62828">
+  <!-- AVISO-ETIQUETA-DIFERENTE fase 1 (21/12/2026). O sistema nao conseguiu
+       ler um campo que a etiqueta do ML sempre trouxe: e o sinal de que o ML
+       mudou a etiqueta. Uma linha por campo. Nada ficou retido: so avisa. -->
+  <div style="font-weight:800;color:#c62828;font-size:16px;margin-bottom:6px">🏷️ ETIQUETA DO ML COM CAMPO QUE NÃO SE LÊ</div>
+  <div style="font-size:13px;color:#5a6472;margin-bottom:12px">
+    O sistema não conseguiu ler um campo que a etiqueta do Mercado Livre sempre trouxe. Normalmente é o
+    Mercado Livre que mudou a etiqueta. Nada ficou travado, mas o dado entrou vazio: avise o suporte do
+    sistema e marque aqui, com o motivo.
+  </div>
+  <div id="etqFalhaLista"></div>
+</div>
 <div class="card" id="contaCard" style="display:none;border:2px solid #c62828">
   <!-- Fase 2 da central de pendencias (27/10/2026). A conta do PDF (persianas
        da folha x gravadas) nao fechou, e nenhuma venda sem etiqueta explica a
@@ -2891,6 +2903,45 @@ function dataBRsem(s){ var d=String(s||'').slice(0,10).split('-'); return d.leng
 /* O PDF CUJA CONTA NAO FECHOU (central, fase 2). O card tem campo de motivo, e
    a aba se redesenha a cada 30 s: com algo digitado, ele NAO se redesenha —
    senao o motivo sumiria no meio da frase (§12, o redesenho periodico). */
+var ETQF_N=0;
+async function carregarEtqFalha(){
+  var card=document.getElementById("etqFalhaCard"), lis=document.getElementById("etqFalhaLista");
+  if(!card||!lis) return 0;
+  var digitado=[].some.call(lis.querySelectorAll("input"),function(i){ return i.value.trim()||i===document.activeElement; });
+  if(digitado) return ETQF_N;
+  var l=[]; try{ l=await (await fetch("/api/etiquetafalha")).json(); }catch(e){}
+  if(!Array.isArray(l)||!l.length){ card.style.display="none"; lis.innerHTML=""; ETQF_N=0; return 0; }
+  card.style.display="";
+  var h="";
+  l.forEach(function(c){
+    var cor=c.dias>=1?"#c62828":"#b26a00";
+    h+='<div style="border-top:1px solid #d8dee6;padding:12px 0">'
+      +'<div style="font-weight:700">Não se leu: '+esc(c.nome)+'</div>'
+      +'<div style="font-size:13px;margin-top:3px">'+c.etiquetas+' etiqueta(s) em '+c.pdfs+' PDF(s). O que o Mercado Livre escreveu: '
+      +(c.exemplos||[]).map(function(t){ return '<b>"'+esc(t)+'"</b>'; }).join(', ')+'</div>'
+      +'<div style="font-size:13px;margin-top:3px;color:'+cor+';font-weight:700">desde '+esc(dataBRsem(c.visto_em))
+      +(c.dias>=1?' — há '+c.dias+' dia(s)':' — hoje')+(c.ultimo_visto_em?' · último PDF em '+esc(dataBRsem(c.ultimo_visto_em)):'')+'</div>'
+      +'<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px;align-items:center">'
+      +'<input data-etqfmot="'+c.id+'" placeholder="motivo (obrigatório): o que foi feito, e com quem" style="flex:1;min-width:220px">'
+      +'<button class="ghost" data-etqfres="suporte" data-etqfid="'+c.id+'">Avisei o suporte do sistema</button>'
+      +'<button class="ghost" data-etqfres="corrigido" data-etqfid="'+c.id+'">Corrigido</button>'
+      +'</div><div data-etqfmsg="'+c.id+'" style="font-size:12px;margin-top:4px"></div></div>';
+  });
+  lis.innerHTML=h;
+  ETQF_N=l.length;
+  return l.length;
+}
+document.addEventListener("click",async function(e){
+  var b=e.target.closest("[data-etqfres]"); if(!b) return;
+  var id=Number(b.getAttribute("data-etqfid")), res=b.getAttribute("data-etqfres");
+  var inp=document.querySelector('[data-etqfmot="'+id+'"]'), msg=document.querySelector('[data-etqfmsg="'+id+'"]');
+  var motivo=(inp&&inp.value||"").trim();
+  if(!motivo){ if(msg){ msg.style.color="#c62828"; msg.textContent="Escreva o motivo antes — o que foi feito, e com quem."; } if(inp) inp.focus(); return; }
+  var r={}; try{ r=await (await fetch("/api/etiquetafalha/resolver",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({id:id,resolucao:res,motivo:motivo})})).json(); }catch(err){ r={erro:"sem conexão — tente de novo"}; }
+  if(r.erro){ if(msg){ msg.style.color="#c62828"; msg.textContent=r.erro; } return; }
+  if(inp) inp.value="";
+  carregarBloq();
+});
 var CONTA_N=0;
 async function carregarContaAberta(){
   var card=document.getElementById("contaCard"), lis=document.getElementById("contaLista");
@@ -3023,10 +3074,11 @@ var nm=await carregarMod();
 var np=await carregarPac();
 var ns=await carregarSemEtq();
 var nc=await carregarContaAberta();
+var ne=await carregarEtqFalha();
 var nr=await carregarResumo();
 /* O total da aba e o do servidor (o mesmo da bancada e da TV). Sem resposta,
    cai na soma dos cards daqui, para o numero nao sumir. */
-var tb=document.getElementById("tabBlq"), tot=(nr!=null)?nr:(n+nd+nm+np+ns+nc);
+var tb=document.getElementById("tabBlq"), tot=(nr!=null)?nr:(n+nd+nm+np+ns+nc+ne);
 if(tb) tb.textContent = tot ? ("Pendências ("+tot+")") : "Pendências";
 var est=document.getElementById("blqEstado"), lis=document.getElementById("blqLista");
 if(!est||!lis) return;

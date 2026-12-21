@@ -449,7 +449,8 @@
     "15/12/2026 — A escolha do PDF anterior do dia deixou de vir marcada: cada PDF vai na caixa da coleta em que é solto.",
     "15/12/2026 — Cada caixa diz o que o Mercado Livre manda: \"N vendas nesta coleta\" e quantas estão marcadas ali; cada PDF diz quantas vendas tinha, quantas eram novas e onde estão as outras agora, e o PDF subido de novo aparece com \"enviado de novo\". Subir de novo o PDF da coleta traz também as vendas sem coleta de outros dias (as de \"Vendas do dia seguinte\" de ontem), que aparecem em \"Sem coleta, de dias anteriores\".",
     "15/12/2026 — no ar: a conta do PDF em cada caixa e o PDF subido de novo trazendo as vendas sem coleta de outros dias passaram a valer na fábrica.",
-    "15/12/2026 — conferido na fábrica: o PDF da segunda coleta subido de novo na caixa dela trouxe as vendas sem coleta do dia anterior, e a conta da caixa fechou com o Mercado Livre."
+    "15/12/2026 — conferido na fábrica: o PDF da segunda coleta subido de novo na caixa dela trouxe as vendas sem coleta do dia anterior, e a conta da caixa fechou com o Mercado Livre.",
+    "21/12/2026 — Quando a etiqueta do Mercado Livre traz um campo que o sistema não consegue ler (a data de despacho, a modalidade, a nota, o comprador, a cidade ou o número da venda), o resultado do envio mostra um aviso vermelho com o que o Mercado Livre escreveu. Nada trava: as vendas entram, e fica uma pendência na tela de Pendências para avisar o suporte do sistema."
    ],
    "situacao": "rascunho"
   },
@@ -578,7 +579,8 @@
    "corpo": "da39a3ee5e6b4b0d",
    "linhas": [
     "21/11/2026 — ficha criada em rascunho",
-    "25/11/2026 — Os botões \"Fechar vencidos em bloco…\" e \"Fechar conferências antigas em bloco…\" e o clique num volume da lista voltaram a abrir o quadro (ou o volume) já na tela de Correções. Desde a separação do Admin em telas, a tela de Correções abria vazia."
+    "25/11/2026 — Os botões \"Fechar vencidos em bloco…\" e \"Fechar conferências antigas em bloco…\" e o clique num volume da lista voltaram a abrir o quadro (ou o volume) já na tela de Correções. Desde a separação do Admin em telas, a tela de Correções abria vazia.",
+    "21/12/2026 — Novo card \"Etiqueta do ML com campo que não se lê\": aparece quando o Mercado Livre muda a etiqueta e o sistema deixa um campo vazio. Quem é nível Admin fecha com \"Avisei o suporte do sistema\" ou \"Corrigido\", sempre com o motivo."
    ],
    "situacao": "rascunho"
   },
