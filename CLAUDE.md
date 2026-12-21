@@ -4050,7 +4050,7 @@ Fase 6 da spec `QUEM-FEZ-E-REVISAO` (linha em `docs/DECISOES.md`). O `auth.js`
 
 ### ⚠️ CADA UM TROCA O PRÓPRIO PIN, E A TROCA DERRUBA OS OUTROS APARELHOS (26/11/2026)
 
-Spec `docs/specs/LOGIN-PESSOAL.md`, fase 1 (no ar desde 12/12/2026, no deploy do PR #388; ainda não
+Spec `docs/arquivo/LOGIN-PESSOAL.md`, fase 1 (no ar desde 12/12/2026, no deploy do PR #388; ainda não
 provado com dado real: a primeira troca de PIN derrubando os outros aparelhos); duas linhas em
 `docs/DECISOES.md`. O caso: uma pessoa imprimia as etiquetas com o próprio login e
 conferia na 202 com o login de outra, e a R-SEG-01 virava uma pessoa só.
@@ -4085,7 +4085,7 @@ Doze defeitos foram reintroduzidos um a um, e cada um reprova.
 
 ### ⚠️ A SESSÃO CAI TODO DIA NO CORTE E DEPOIS DE 15 MINUTOS SEM USO (18/12/2026)
 
-Spec `docs/specs/LOGIN-PESSOAL.md`, fase 2 (R-LOG-02 e R-LOG-03); linha em `docs/DECISOES.md`.
+Spec `docs/arquivo/LOGIN-PESSOAL.md`, fase 2 (R-LOG-02 e R-LOG-03); linha em `docs/DECISOES.md`.
 O tablet não fica mais aberto no nome de ninguém: a pessoa entra de novo com o PIN e volta
 à tela onde estava (o `r` do login). O que parece bug e não é:
 
@@ -4154,7 +4154,7 @@ escreve como não feita.
 
 ### ⚠️ UMA SESSÃO POR PESSOA: ENTRAR EM OUTRO APARELHO DERRUBA O ANTERIOR (19/12/2026)
 
-Spec `docs/specs/LOGIN-PESSOAL.md`, fase 3 (R-LOG-04); linha em `docs/DECISOES.md`. O que
+Spec `docs/arquivo/LOGIN-PESSOAL.md`, fase 3 (R-LOG-04); linha em `docs/DECISOES.md`. O que
 parece bug e não é:
 
 - **Ao entrar, as outras sessões abertas da pessoa fecham como `outro_aparelho`**, marcadas
@@ -4211,7 +4211,7 @@ hora, e o aviso do aparelho novo.
 
 ### ⚠️ O RASTRO DO LOGIN EMPRESTADO NA 904 (21/12/2026)
 
-Spec `docs/specs/LOGIN-PESSOAL.md`, fase 4 (R-LOG-05, D-C14); linha em `docs/DECISOES.md`.
+Spec `docs/arquivo/LOGIN-PESSOAL.md`, fase 4 (R-LOG-05, D-C14); linha em `docs/DECISOES.md`.
 Na **904 Relatórios, aba Por pessoa**, só para quem tem `produtividade.nominal` (a mesma
 regra dos nomes), o card **"O login emprestado — o rastro"** mostra no período escolhido
 os **logins derrubados por outro aparelho** e as **conferências suspeitas**. O que parece
@@ -4249,7 +4249,10 @@ bug e não é:
 rota, no card da 904 ou na linha da 906** — e `node teste_login.js` (309) e `node
 teste_parametros_onde.js`. Três defeitos foram reintroduzidos um a um (sem o mesmo
 aparelho, o cookie sem assinatura, a caixa de teste contando), e cada um reprova.
-⚠️ **Construído, falta subir.** Depois do deploy, recarregue os tablets.
+✅ **No ar desde 21/12/2026** (PR #408): o dono fez o deploy e disse *"deu certo o deploy"*.
+⚠️ **Ainda não provado com dado real:** o primeiro login derrubado e a primeira
+conferência suspeita aparecendo no card da 904. Prova que não foi feita se escreve
+como não feita.
 
 ### ⚠️ O HTTPS ENTRA PELO TRAEFIK QUE JÁ EXISTE NO SERVIDOR (26/10/2026)
 
