@@ -564,10 +564,11 @@ function blocos(db){
   const anterior = require('./prioridade_dia').saidaAnterior(db, hoje);
   const ATR = F.ATRASADA('', anterior);
   const FALTA = `((estagio='pendente' AND codigo IS NOT NULL) OR estagio='bloqueado')
-    AND COALESCE(modalidade,'agencia')='coleta' AND ${F.VENCE_HOJE} AND COALESCE(teste,0)=0`;
+    AND ${require('./carga').COLETA()} AND ${F.VENCE_HOJE} AND COALESCE(teste,0)=0`;
   const q = db.prepare(`SELECT
       SUM(CASE WHEN ${FALTA} AND NOT ${ATR} THEN 1 ELSE 0 END) por_imprimir,
       SUM(CASE WHEN ${FALTA} AND NOT ${ATR} AND estagio='bloqueado' THEN 1 ELSE 0 END) bloqueadas,
+      SUM(CASE WHEN estagio IN ('pendente','bloqueado') THEN 1 ELSE 0 END) sem_etiqueta,
       SUM(CASE WHEN estagio='embalado' AND conferido_em IS NULL AND saida_id IS NULL AND saiu_em IS NULL AND retirado_em IS NULL THEN 1 ELSE 0 END) por_conferir,
       SUM(CASE WHEN conferido_em IS NOT NULL AND saida_id IS NULL AND saiu_em IS NULL AND retirado_em IS NULL
                AND estagio IN ('carregado','embalado') THEN 1 ELSE 0 END) no_destino,
@@ -582,7 +583,9 @@ function blocos(db){
       estado: agora < min(c.inicio) ? 'antes' : agora < min(c.fim) ? 'janela' : 'passou',
       por_imprimir:k(n.por_imprimir), bloqueadas:k(n.bloqueadas), por_conferir:k(n.por_conferir), no_destino:k(n.no_destino), saiu:k(n.saiu), total:k(n.total) };
     b.vazia = b.total === 0;
-    b.entregue = b.total > 0 && b.por_imprimir === 0 && b.por_conferir === 0 && b.no_destino === 0;
+    /* "entregue" olha TODA venda marcada aqui ainda sem etiqueta (③ REVISÃO):
+       uma venda de outro dia marcada à mão não deixa a coleta verde */
+    b.entregue = b.total > 0 && b.por_imprimir === 0 && k(n.sem_etiqueta) === 0 && b.por_conferir === 0 && b.no_destino === 0;
     return b;
   });
   /* A DA VEZ (③ REVISÃO): a primeira com o que imprimir e cuja janela ainda não
@@ -621,7 +624,7 @@ function rotuloOrigem(db, o){
     if(h) return { tipo:'coleta', data:h.data, rotulo:'Coleta de ' + br(h.data) + ' · ' + h.inicio + '–' + h.fim + (h.removido_em ? ' (tirada)' : ''), sub:subiu };
   }
   if(k.startsWith('p:')) return { tipo:'prazo', data:k.slice(2), rotulo:'Prazo do ML venceu em ' + br(k.slice(2)), sub:subiu };
-  return { tipo:'sem_coleta', data:o.subiu, rotulo:'Sem coleta marcada', sub:subiu };
+  return { tipo:'sem_coleta', data:o.subiu, rotulo:'Subiu sem coleta marcada', sub:subiu };
 }
 
 /* ── AS COLETAS DE HOJE NA 103: SUBIR, TROCAR E SUBIR DE NOVO (15/12/2026) ──

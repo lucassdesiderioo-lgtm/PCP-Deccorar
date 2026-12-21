@@ -368,10 +368,15 @@ async function stats(){
      atrasada só pela data. Sem o quadro (servidor antigo), a conta de antes. */
   var A=SEQ&&SEQ.a_imprimir, ctxQ=null;
   if(A && AG && AG.ok){
-    d=Object.assign({},d,{hoje:A.total+AG.total, atrasados:A.atrasadas.total+AG.atrasadas, coleta_hoje:0});
+    /* "pra imprimir agora" é o que sai pela 201: sem a bloqueada (§6), que o
+       quadro conta, mas se resolve em Pendências (③ REVISÃO) */
+    var bloqueadasTot=A.atrasadas.bloqueadas+A.sem_coleta.bloqueadas+(SEQ.coletas||[]).reduce(function(t,b){ return t+(b.bloqueadas||0); },0);
+    var bloqAtr=A.atrasadas.bloqueadas||0;
+    d=Object.assign({},d,{hoje:A.total-bloqueadasTot+AG.total, atrasados:A.atrasadas.total-bloqAtr+AG.atrasadas, coleta_hoje:0});
     ctxQ=[];
-    if(A.total>0) ctxQ.push('<span style="color:#4b2a91;font-weight:700">'+A.total+' na coleta</span>');
+    if(A.total>0) ctxQ.push('<span style="color:#4b2a91;font-weight:700">'+(A.total-bloqueadasTot)+' na coleta</span>');
     if(AG.total>0) ctxQ.push(AG.total+' na agência');
+    if(bloqueadasTot>0) ctxQ.push('<span style="color:var(--amber);font-weight:700">🔒 '+bloqueadasTot+(bloqueadasTot===1?' bloqueada':' bloqueadas')+' (Pendências)</span>');
   }
   var h='';
   if(d.hoje>0){
@@ -781,6 +786,9 @@ function atrasada(v){
   var d=new Date(), h=d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
   return v.despachar_em<h;
 }
+/* A atrasada é a do servidor (`fila_dia.ATRASADA`, R-SEQ-05), que conta também
+   a de coleta passada sem data; sem o campo (servidor antigo), a da data. */
+function ehAtrasada(v){ return v.atrasada!==undefined ? !!v.atrasada : atrasada(v); }
 function caixaNaColuna(v){
   return '<div style="border:2px solid #e0a63f;background:#fffdf7;border-radius:10px;padding:8px 10px;margin:8px 0">'
     +'<div style="display:flex;justify-content:space-between;align-items:baseline;gap:10px">'
@@ -788,8 +796,8 @@ function caixaNaColuna(v){
        N PERSIANAS" (e até "N PERSIANAS NA CAIXA") quebrava em duas linhas,
        empurrando o cliente para baixo. A borda âmbar já diz que é uma caixa. */
     +'<b style="color:#8a5a00;font-size:14px">📦 '+v.pecas+' PERSIANAS</b>'
-    +'<b style="color:'+(atrasada(v)?'#c0392b':'#b26a00')+';font-size:22px;line-height:1">1</b></div>'
-    +(atrasada(v)?'<div style="color:#c0392b;font-size:12px;font-weight:700;margin-top:3px">⚠ fora do prazo</div>':'')
+    +'<b style="color:'+(ehAtrasada(v)?'#c0392b':'#b26a00')+';font-size:22px;line-height:1">1</b></div>'
+    +(ehAtrasada(v)?'<div style="color:#c0392b;font-size:12px;font-weight:700;margin-top:3px">⚠ '+(atrasada(v)?'fora do prazo':'atrasada: a coleta dela já passou')+'</div>':'')
     +blocoCaixa(v,false,true)
     +'<div style="background:#fff4e5;border-radius:6px;padding:6px 8px;font-size:13px;font-weight:700;color:#8a5a00">'+fita(v.pecas)+'</div>'
     +'</div>';
@@ -867,7 +875,7 @@ function blocoAtrasadas(A, linhas, caixas){
   if(resto.length||cxResto.length) h+=linhasPend(resto)+cxResto.map(caixaNaColuna).join('');
   var n=A?A.total:linhas.reduce(function(t,r){ return t+r.qtd; },caixas.length);
   return '<div class="blc atr" id="blc-atr"><div class="cab"><div class="num">!</div><div><div class="nome" style="color:var(--red)">ATRASADAS <span class="selo par">vem antes de tudo</span></div>'
-    +'<div class="meta" style="color:#8a1f1f">a coleta delas já passou e a etiqueta não foi impressa · confira no Mercado Livre se saiu ou foi cancelada</div></div>'
+    +'<div class="meta" style="color:#8a1f1f">a saída delas já passou e a etiqueta não foi impressa · confira no Mercado Livre se saiu ou foi cancelada</div></div>'
     +'<div class="cont"><span class="pill r">'+n+' a imprimir</span></div></div>'
     +'<div class="corpo">'+h
     +'<div class="meta" style="padding:10px 0 4px">Saiu por fora: feche na 205 Correções. Cancelada: sai sozinha no próximo import da planilha (401).</div></div></div>';
@@ -880,13 +888,15 @@ function desenharQuadro(){
   var A=SEQ&&SEQ.a_imprimir;
   if(!A){ el.innerHTML=''; return; }
   var qs=[], h='';
-  if(A.atrasadas.total) qs.push({cls:'atr', alvo:'atr', r:'⚠ Atrasadas', v:A.atrasadas.total, s:'coleta de dia anterior que já passou'});
+  if(A.atrasadas.total) qs.push({cls:'atr', alvo:'atr', r:'⚠ Atrasadas', v:A.atrasadas.total, s:'a saída delas já passou'});
   (SEQ.coletas||[]).forEach(function(b){
     if(b.vazia) return;
-    qs.push({cls:b.da_vez?'vez':'', alvo:String(b.id), r:b.ordem+' · Coleta '+b.inicio+'–'+b.fim, v:b.por_imprimir,
+    /* o horário não se parte ao meio (o "–" entre dois word joiners) */
+    qs.push({cls:b.da_vez?'vez':'', alvo:String(b.id), r:b.ordem+' · Coleta '+b.inicio+'\u2060–\u2060'+b.fim, v:b.por_imprimir,
       s:b.entregue?'entregue':(b.da_vez?(b.estado==='passou'?'passou · imprimir já':'trabalhando agora'):(b.estado==='passou'?'passou':'depois da coleta da vez'))});
   });
-  if(A.sem_coleta.total) qs.push({cls:'', alvo:'sem', r:'Sem coleta marcada', v:A.sem_coleta.total, s:'subiram sem dizer a coleta'});
+  if(A.sem_coleta.total) qs.push({cls:'', alvo:'sem', r:'Sem coleta marcada', v:A.sem_coleta.total,
+    s:(SEQ.coletas||[]).length?'de hoje · subiram sem dizer a coleta':'o horário de hoje não foi lançado na 206'});
   var conta=qs.map(function(q){ return q.v; }).join(' + ')+' = '+A.total;
   h='<div class="quadro"><div class="tot"><b>'+A.total+'</b><span>'+(A.total===1?'etiqueta de coleta para imprimir':'etiquetas de coleta para imprimir')+'</span>'
     +(qs.length>1?'<span class="conta">'+conta+'</span>':'')+'</div>';
@@ -946,14 +956,14 @@ async function listaPend(){
   var tAg=document.getElementById('totAg'); if(tAg) tAg.textContent=soma(ag,cxAg)||'';
   var primeira=!(AG&&AG.ok);
   AG={ ok:true, total:soma(ag,cxAg),
-    atrasadas:ag.reduce(function(t,r){ return t+(r.atrasada?r.qtd:0); },0)+cxAg.filter(function(v){ return v.atrasada!==undefined?!!v.atrasada:atrasada(v); }).length };
+    atrasadas:ag.reduce(function(t,r){ return t+(r.atrasada?r.qtd:0); },0)+cxAg.filter(ehAtrasada).length };
   elAg.innerHTML=(!ag.length && !cxAg.length) ? '<div class="vazio" style="color:var(--green)">✓ Nada faltando pra agência</div>' : linhasPend(ag)+cxAg.map(caixaNaColuna).join('');
   /* a coleta, por bloco */
   var blocos=(seq&&seq.coletas)||[], ids={};
   blocos.forEach(function(b){ ids[b.id]=1; });
   /* a atrasada é a do servidor (`fila_dia.ATRASADA`, R-SEQ-05); sem o campo
      (servidor antigo), a regra de antes, pela data */
-  var ehAtr=function(v){ return v.atrasada!==undefined ? !!v.atrasada : atrasada(v); };
+  var ehAtr=ehAtrasada;
   var atr=co.filter(function(r){ return r.atrasada; }), cxAtr=cxCo.filter(ehAtr);
   var resto=co.filter(function(r){ return !r.atrasada; }), cxResto=cxCo.filter(function(v){ return !ehAtr(v); });
   var A=seq&&seq.a_imprimir;
@@ -981,7 +991,7 @@ function linhasPend(l, marcar){
   for(var i=0;i<l.length;i++){
     var r=l[i];
     // Atrasado em vermelho: o prazo do ML já passou e o volume continua aqui.
-    var atr=r.atrasados>0;
+    var atr=r.atrasados>0, atrSemData=!atr && !!r.atrasada;   // a atrasada sem data (R-SEQ-05) também é vermelha
     // O QUE PROCURAR NA PRATELEIRA, em português. Só o código serve pra quem
     // decorou o catálogo, e essa tela é usada por gente diferente a cada dia.
     var desc=(typeof pecaTexto==='function') ? pecaTexto({
@@ -999,9 +1009,10 @@ function linhasPend(l, marcar){
         ? '<span style="font-family:inherit;font-weight:700;font-size:11px;color:#4b2a91;margin-left:6px">🚚 COLETA</span>'
         : '<span style="font-family:inherit;font-weight:700;font-size:11px;color:#1f4b82;margin-left:6px">🚗 AGÊNCIA</span>'):'')
       +'</b>'
-      +'<b style="color:'+(atr?'#c0392b':'#b26a00')+';font-size:22px;line-height:1">'+r.qtd+'</b></div>'
+      +'<b style="color:'+(atr||atrSemData?'#c0392b':'#b26a00')+';font-size:22px;line-height:1">'+r.qtd+'</b></div>'
       +(desc?'<div style="font-size:15px;font-weight:600;margin-top:2px">'+esc(desc)+'</div>':'')
       +(atr?'<div style="color:#c0392b;font-size:12px;font-weight:700;margin-top:3px">⚠ '+r.atrasados+' fora do prazo</div>':'')
+      +(atrSemData?'<div style="color:#c0392b;font-size:12px;font-weight:700;margin-top:3px">⚠ atrasada: a coleta dela já passou</div>':'')
       +(semEst?'<div style="color:#c0392b;font-size:12px;font-weight:700;margin-top:3px">'+esc(semEst)+'</div>':'')
       +'</div>';
   }

@@ -777,7 +777,27 @@ const corteDe = (data, inicio) => (H.dia(db, data).coletas.find(c => c.inicio ==
     ok('a 201 desenha o quadro do topo e o bloco ATRASADAS pela conta do servidor (a_imprimir)',
        /id="quadro201"/.test(t5) && /function desenharQuadro/.test(t5) && /function blocoAtrasadas/.test(t5) && /a_imprimir/.test(t5) && /ATRASADAS/.test(t5));
     ok('...e a frase de antes ("N pra coleta" no despacho) só sem o quadro', /pendentes_coleta>0 && !\(SEQ&&SEQ\.a_imprimir\)/.test(t5));
-    void vB; void vC; void vD; void vF; void vG;
+    /* ③ REVISÃO (21/12/2026) */
+    limparLote();
+    const agPassada = db.prepare("INSERT INTO saida_horario (data,tipo,ordem,inicio,fim,corte) VALUES (?,'agencia',1,NULL,'15:00',NULL)").run(velho).lastInsertRowid;
+    const aA = ins({ despacho:null, horario:agPassada, mod:'agencia', sku:'BK120160CINZA' }); dataDe(aA, velho);
+    const aB = ins({ despacho:hojeSql, mod:'agencia', sku:'BK120160CINZA' });
+    r = await chamar('GET /api/proximo/:sku', {}, ANA, { sku:'BK120160CINZA' });
+    ok('③ a agência fica como estava: sem data, marcada numa saída de agência passada, não é atrasada', !r.atrasada, JSON.stringify(r.atrasada));
+    const pAg = await chamar('GET /api/pendentes', {}, ANA);
+    ok('...nem na lista', Object.values(pAg).filter(x => x && x.codigo && x.modalidade === 'agencia').every(x => x.atrasada === 0), JSON.stringify(pAg));
+    ok('...e a ordem do bipe da agência é a de antes (a sem data primeiro)', r.pedido && r.pedido.id === aA, JSON.stringify(r.pedido));
+    limparLote();
+    const vVenc = ins({ despacho:ontem, horario:Ca.id, sku:'BK140140BEGE' });
+    const B6 = H.blocos(db), b6 = B6.coletas.find(c => c.id === Ca.id), st6 = H.status(db).coletas.find(c => c.id === Ca.id);
+    ok('③ a venda de prazo vencido marcada na coleta de hoje fica na coleta (não aparece "entregue")',
+       b6.por_imprimir === 1 && !b6.entregue && B6.a_imprimir.atrasadas.total === 0, JSON.stringify({ b6, A:B6.a_imprimir }));
+    ok('...e o bloco e a faixa da próxima coleta dizem o mesmo número', st6 && st6.por_imprimir === b6.por_imprimir, JSON.stringify(st6));
+    const pV = Object.values(await chamar('GET /api/pendentes', {}, ANA)).filter(x => x && x.codigo);
+    ok('...e a lista a põe no bloco da coleta, com o "fora do prazo" da data', pV.some(x => x.horario_id === Ca.id && x.atrasada === 0 && x.atrasados === 1), JSON.stringify(pV));
+    ok('③ a tela não conta a bloqueada em "pra imprimir agora", e pinta a atrasada sem data como atrasada',
+       /bloqueadasTot/.test(t5) && /function ehAtrasada/.test(t5) && /ehAtrasada\(v\)\?'#c0392b'/.test(t5) && /r\.atrasada/.test(t5.slice(t5.indexOf('function linhasPend'))));
+    void vB; void vC; void vD; void vF; void vG; void vVenc; void aB;
     limparLote();
   }
 

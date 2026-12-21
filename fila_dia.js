@@ -56,10 +56,22 @@ function conferirDia(d){
   if(!ISO_DIA.test(String(d))) throw new Error('fila_dia: dia inválido: ' + d);
   return d;
 }
+/* ⚠️ ③ REVISÃO (21/12/2026), duas exceções que vêm ANTES:
+   - a venda marcada numa coleta de HOJE (de pé) é dessa coleta, mesmo com o
+     prazo do ML vencido: alguém a marcou para o caminhão de hoje, e a 201 a
+     mostra no bloco dela com o "fora do prazo" da data. Sem isso a coleta
+     aparecia "entregue" com venda sem etiqueta, e a faixa da próxima coleta
+     dizia outro número (#12);
+   - a AGÊNCIA fica como estava (decisão do dono): atrasada só pela data. */
 function ATRASADA(alias, anterior){
   const p = alias ? alias+'.' : '', a = conferirDia(anterior);
+  const COLETA = require('./carga').COLETA(alias);
   const dataCol = `(SELECT h.data FROM saida_horario h WHERE h.id=${p}horario_id)`;
-  return `(CASE WHEN ${p}despachar_em IS NOT NULL THEN ${p}despachar_em<date('now','localtime')
+  const hojeCol = `(SELECT 1 FROM saida_horario h WHERE h.id=${p}horario_id AND h.removido_em IS NULL
+      AND h.tipo='coleta' AND h.data=date('now','localtime'))`;
+  return `(CASE WHEN ${COLETA} AND ${hojeCol} IS NOT NULL THEN 0
+    WHEN ${p}despachar_em IS NOT NULL THEN ${p}despachar_em<date('now','localtime')
+    WHEN NOT (${COLETA}) THEN 0
     WHEN ${dataCol} IS NOT NULL THEN ${dataCol}<date('now','localtime')
     ELSE COALESCE(${p}data,'')<'${a}' END)`;
 }
@@ -83,7 +95,8 @@ function ORIGEM(alias){
    data, que antes ia para o fim ("98:00"). Sem `anterior`, a ordem de antes. */
 function ORDEM_BIPE(alias, anterior){
   const p = alias ? alias+'.' : '';
-  return (anterior ? `CASE WHEN ${ATRASADA(alias, anterior)} THEN 0 ELSE 1 END ASC, ` : '') + `${p}despachar_em ASC, COALESCE((SELECT h.inicio FROM saida_horario h WHERE h.id=${p}horario_id
+  /* só a COLETA atrasada sobe: a agência fica na ordem de antes (decisão do dono) */
+  return (anterior ? `CASE WHEN ${require('./carga').COLETA(alias)} AND ${ATRASADA(alias, anterior)} THEN 0 ELSE 1 END ASC, ` : '') + `${p}despachar_em ASC, COALESCE((SELECT h.inicio FROM saida_horario h WHERE h.id=${p}horario_id
       AND h.removido_em IS NULL AND h.data=date('now','localtime')),
     CASE WHEN COALESCE(${p}modalidade,'agencia')='coleta' THEN '98:00' ELSE '99:00' END) ASC, ${p}id ASC`;
 }

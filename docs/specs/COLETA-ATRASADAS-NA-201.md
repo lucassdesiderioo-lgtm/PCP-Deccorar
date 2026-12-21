@@ -3,7 +3,7 @@
 > **STATUS — 21/12/2026: APROVADA PELO DONO** (protótipo
 > [201 Etiqueta de Venda — coletas e atrasadas](https://claude.ai/artifact/8vkR4mm76dG8kg9j72Na8c):
 > *"Aprovar o desenho"*; as decisões A e B: *"pode seguir com as duas propostas"*) ·
-> **construída em 21/12/2026, falta subir** · `teste_coleta_sequencia.js` (189) ·
+> **construída em 21/12/2026, falta subir** · `teste_coleta_sequencia.js` (196) ·
 > cartão **R-SEQ-05** em `docs/regras/carregamento.md`; linha em `docs/DECISOES.md`.
 >
 > **O que mudou na construção** (vale o que está aqui):
@@ -16,6 +16,14 @@
 >   aqui, e se resolve em Pendências (204)"), e não como linha de SKU: a lista do
 >   `/api/pendentes` não traz a bloqueada, e ela não se imprime pela 201;
 > - **a 102 Embalagem não mudou**: ela ainda agrupa a atrasada só pelo prazo.
+> - **③ REVISÃO:** a venda **marcada numa coleta de hoje** fica nessa coleta, mesmo
+>   com o prazo vencido (mostrada com o "fora do prazo" da data) — sem isso a coleta
+>   aparecia "entregue" com venda sem etiqueta, e a faixa da próxima coleta dizia
+>   outro número; **a agência fica como estava** (atrasada só pela data, e a ordem do
+>   bipe dela não muda); "pra imprimir agora" **não conta a bloqueada** (ela aparece à
+>   parte, "🔒 N bloqueadas (Pendências)"); a atrasada sem data aparece em vermelho
+>   dentro do bloco; o grupo da atrasada que subiu sem coleta se chama "Subiu sem
+>   coleta marcada", para não confundir com o quadro "Sem coleta marcada" de hoje.
 
 ## 1. O problema
 
