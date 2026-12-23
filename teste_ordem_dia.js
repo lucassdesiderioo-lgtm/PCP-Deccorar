@@ -152,8 +152,41 @@ const j = o => JSON.stringify(o);
   ok('tile e aviso batem: soma dos tiles = urgentesFalta',
      somaTile === s.urgentesFalta, somaTile+' vs '+s.urgentesFalta);
 
+  // ── A ORDEM REFEITA NO 2º PDF (23/12/2026): a 201 pedia 6 e a Revisão, 2 ──
+  /* 4 revisadas de manhã já saíram; o PDF novo refez a ordem em 6. */
+  sku.run('BK130130BEGE', 0);
+  ord.run('BK130130BEGE', 6, 0, 'ml', 1);
+  for(let i=0;i<4;i++) rev.run('BK130130BEGE','hoje');
+  for(let i=0;i<4;i++) vol.run('BK130130BEGE','5'+i,'55'+i,'carregado');
+  for(let i=0;i<6;i++) vol.run('BK130130BEGE','6'+i,'66'+i,'pendente');
+  const um = async c => (await chamar('GET /api/revisao/dia')).find(x => x.codigo === c);
+  let n = await um('BK130130BEGE');
+  ok('as revisadas de antes do PDF não abatem as vendas novas: 6 a produzir', n.a_produzir === 6 && n.sem_peca === 6, j(n));
+  db.exec("CREATE TABLE fila (id INTEGER PRIMARY KEY AUTOINCREMENT, codigo TEXT, modo TEXT, situacao TEXT, data TEXT DEFAULT (date('now','localtime')), teste INTEGER DEFAULT 0)");
+  const fl = db.prepare("INSERT INTO fila (codigo,modo,situacao) VALUES (?,?,?)");
+  fl.run('BK130130BEGE','estoque','aguardando'); fl.run('BK130130BEGE','hoje','aguardando');
+  fl.run('BK130130BEGE','devolucao','aguardando'); fl.run('BK130130BEGE','hoje','embalado');
+  n = await um('BK130130BEGE');
+  ok('só a que espera a embalagem desconta, de qualquer modo, uma vez: 6 − 3 = 3',
+     n.a_produzir === 3 && n.na_embalagem === 3 && n.sem_peca === 6, j(n));
+  /* O saldo corrigido para baixo depois do PDF: SKU sem ordem que passou a faltar. */
+  sku.run('BK110110CINZA', 0); vol.run('BK110110CINZA','71','771','pendente');
+  n = await um('BK110110CINZA');
+  ok('SKU sem ordem que a Etiqueta de Venda pede entra em Hoje', n && n.a_produzir === 1, j(n));
+  /* Sob medida: não soma estoque ao embalar, e a revisada do dia continua valendo. */
+  db.exec("CREATE TABLE modelo (id INTEGER PRIMARY KEY, sob_medida INTEGER); INSERT INTO modelo VALUES (2,1); ALTER TABLE skus ADD COLUMN modelo_id INTEGER");
+  sku.run('SOBMEDIDA', 0); db.exec("UPDATE skus SET modelo_id=2 WHERE codigo='SOBMEDIDA'");
+  ord.run('SOBMEDIDA', 2, 1, 'ml', 1); rev.run('SOBMEDIDA','hoje'); fl.run('SOBMEDIDA','hoje','embalado');
+  vol.run('SOBMEDIDA','81','881','pendente'); vol.run('SOBMEDIDA','82','882','pendente');
+  n = await um('SOBMEDIDA');
+  ok('sob medida: a revisada e embalada não é pedida de novo (falta 1)', n.a_produzir === 1, j(n));
+
+  db.exec("DELETE FROM producao WHERE codigo='SOBMEDIDA'");
+  ok('sob medida sem ordem não entra com zero (diria "Hoje terminado" com a venda pendente)', !(await um('SOBMEDIDA')));
+
   // ── Sem ordem nenhuma: nada explode, lancado=false ───────────────────────
   db.prepare('DELETE FROM producao').run();
+  db.prepare("DELETE FROM lote").run();   // sem venda pendente: a falta de agora é a da Etiqueta de Venda
   const s2 = await chamar('GET /api/revisao/status');
   const d2 = await chamar('GET /api/revisao/dia');
   ok('dia sem lançamento: lista vazia e lancado=false',

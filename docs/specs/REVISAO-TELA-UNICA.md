@@ -12,8 +12,11 @@
 > diz quantas estão na embalagem, e a peça revisada com o Hoje coberto vai como
 > reposição. Vale sobre o item da construção abaixo. **No ar desde 24/11/2026**
 > (PR #368): o dono viu o "(K na embalagem)" no cartão. `teste_revisao_tela_unica.js` (66).
-> Testes: `teste_revisao_tela_unica.js` (66), `teste_revisao_tela_unica_tela.js`
-> (37, num Chromium; sem navegador diz PULADO) e `teste_revisao.js` (122, a
+> **23/12/2026 (CONSERTO, falta subir):** Hoje passou a ser a falta ao vivo da 201
+> menos a fila da embalagem, e o cartão escreve *"6 sem peça na Etiqueta de Venda ·
+> 3 na embalagem"*.
+> Testes: `teste_revisao_tela_unica.js` (75), `teste_revisao_tela_unica_tela.js`
+> (38, num Chromium; sem navegador diz PULADO) e `teste_revisao.js` (122, a
 > seção 2 mudou: o modo é do servidor).
 >
 > **O que mudou na construção** (vale o que está aqui):

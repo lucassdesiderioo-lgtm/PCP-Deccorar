@@ -1,13 +1,9 @@
 /* O DONO ÚNICO de "quanto falta PRODUZIR do que o PDF trouxe hoje".
  *
- * ⚠️ A CONTA É POR ETIQUETA, E ISSO É A REGRA DO NEGÓCIO, NÃO UM ATALHO:
- * **uma venda = uma etiqueta = uma persiana** (§2). Não se junta etiqueta,
- * pacote nem caixa. Cada peça vendida tem o seu volume, então contar linhas de
- * `lote` É contar peças — não existe volume que leve duas.
- *
- * Se um dia alguém for tentado a multiplicar isto por uma "quantidade", pare:
- * essa tentativa já foi feita em 01/09/2026 e foi revertida no mesmo dia. O
- * campo `Quantidade` da folha de controle não multiplica volume nenhum aqui.
+ * ⚠️ A VENDA COMUM VALE UMA PEÇA, E O VOLUME NUNCA SE MULTIPLICA (§5, #8): o
+ * campo `Quantidade` da folha não entra aqui (tentado em 01/09/2026 e revertido
+ * no mesmo dia). A ÚNICA exceção é a caixa de várias persianas (#23), que vale o
+ * que está em `lote_item` — a mesma conta da tarja da Etiqueta de Venda.
  *
  * POR QUE É UM MÓDULO, e não uma função dentro do `cruz_route`: o
  * `rastrear.js --lote` faz a MESMA pergunta para explicar a escada do PDF até a
@@ -30,8 +26,17 @@
    pela régua antiga: é a pergunta dele. */
 /* Banco sem `despachar_em` (um teste de antes da coluna): sem data lida, toda
    venda é urgente — é o que a régua diz da venda sem data. */
+/* ⚠️ E CONTA PEÇA (CONSERTO de 23/12/2026): a caixa de várias persianas vale o
+   `qtd` de cada item, pelo `prioridade_dia.pedido` — o MESMO pedido da tarja da
+   Etiqueta de Venda. Contando volume, a caixa de 3 pedia 1 na Revisão e 3 na
+   201 (R-VOL-02). */
 function pendentesPrioridade(db){
   const P = require('./prioridade_dia');
+  try{
+    return [...P.pedido(db)].map(([codigo, v]) => ({ codigo, qtd: v.hoje + v.proxima }))
+      .sort((a, b) => a.codigo < b.codigo ? -1 : a.codigo > b.codigo ? 1 : 0);
+  }catch(e){ if(!/no such (column|table)/.test(e.message)) throw e; }
+  /* Banco sem `lote_item` ou sem as colunas da caixa (um teste, um script). */
   try{
     return db.prepare(`SELECT codigo, COUNT(*) qtd FROM lote WHERE ${P.regua('', P.proximaSaida(db))}
       GROUP BY codigo ORDER BY codigo`).all();
@@ -54,17 +59,18 @@ function calcular(db, data){
      tem dono. Contada aqui, a venda pendente parecia coberta por ela e nao
      virava urgente. */
   const resv = require('./baixa_dominio').reservados(db);
-  const emap = {};
-  db.prepare('SELECT codigo,estoque FROM skus').all()
-    .forEach(s => { emap[s.codigo] = (s.estoque || 0) - (resv[String(s.codigo).toUpperCase()] || 0); });
+  const emap = {}, nome = {};
+  db.prepare('SELECT codigo,estoque FROM skus').all().forEach(s => {
+    const c = String(s.codigo).toUpperCase();
+    emap[c] = (s.estoque || 0) - (resv[c] || 0); nome[c] = s.codigo; });
 
   return pend.map(v => {
-    const estoque = emap[v.codigo] || 0;
+    const c = String(v.codigo).toUpperCase(), estoque = emap[c] || 0;
     /* Quem já tem peça pronta sai direto para a Etiqueta de Venda, sem ordem de
        produção: a tela vermelha mostra o que falta PRODUZIR, nunca o que falta
        EXPEDIR. */
     const urgente = Math.max(0, v.qtd - estoque);
-    return { codigo:v.codigo, pendentes:v.qtd, estoque, urgente,
+    return { codigo:nome[c] || v.codigo, pendentes:v.qtd, estoque, urgente,
              cobertos: v.qtd - urgente };
   });
 }
