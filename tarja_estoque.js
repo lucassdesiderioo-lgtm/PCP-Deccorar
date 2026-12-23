@@ -74,4 +74,4 @@ function marcar(db, pedacos, ped){
   return pedacos;
 }
 
-module.exports = { pedidoHoje, pedidoPrioridade, marcar };
+module.exports = { sobMedida, pedidoHoje, pedidoPrioridade, marcar };

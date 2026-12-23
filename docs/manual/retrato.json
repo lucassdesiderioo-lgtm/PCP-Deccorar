@@ -191,11 +191,11 @@
   "R-REC-05": "b041bed3746d12d0",
   "R-REC-06": "c38664d1c7cf829b",
   "R-REC-07": "ff71d683a9014480",
-  "R-REV-01": "07882cf25b283063",
+  "R-REV-01": "41b32d3ab40533e3",
   "R-REV-02": "9f70534cd046bc85",
   "R-REV-03": "6fa200f05b3f0521",
   "R-REV-04": "ef9f572600bf404c",
-  "R-REV-05": "9e6bfc96b3fd3dad",
+  "R-REV-05": "5f12fafa826a05c0",
   "R-REV-06": "ab4cce34443ce9af",
   "R-REV-07": "51a772bf5424e145",
   "R-REV-08": "9b4b79dca19fcdd8",
@@ -345,7 +345,7 @@
   "R-TRV-02": "1b1ff7bbc58212f0",
   "R-TRV-03": "5478852aa98d5ffe",
   "R-TRV-04": "dfe21efefdfec8c9",
-  "R-URG-01": "01fd9216f36e2cfb",
+  "R-URG-01": "dfa9d992652f7ab5",
   "R-URG-02": "e88c40a1019b0bf3",
   "R-VAL-01": "a481ffd1c1c39a27",
   "R-VAL-02": "06daa9c1fc7e8a82",
@@ -395,7 +395,9 @@
     "24/11/2026 — O tempo mínimo da peça passou a se mudar pela tela 906 Parâmetros, por quem é nível Admin. O número de hoje continua o mesmo.",
     "25/11/2026 — a persiana que vem da montagem se revisa pela etiqueta de SKU em série, e a tela mostra quem cortou e quem montou",
     "26/11/2026 — Hoje passou a ter também as vendas da próxima saída (o próximo dia de coleta) cujo PDF já subiu, mesmo que o PDF tenha subido ontem; e na primeira abertura do dia a lista já vem com elas, sem esperar um PDF novo.",
-    "26/11/2026 — Correção da linha acima: a primeira abertura só traz as vendas da próxima saída em dia de coleta; no fim de semana e no dia sem coleta, sem PDF novo, elas ficam em Próximos dias."
+    "26/11/2026 — Correção da linha acima: a primeira abertura só traz as vendas da próxima saída em dia de coleta; no fim de semana e no dia sem coleta, sem PDF novo, elas ficam em Próximos dias.",
+    "23/12/2026 — Consertado o número de Hoje: ele é o que a Etiqueta de Venda pede sem peça agora, menos as peças que esperam na embalagem. Antes, as peças revisadas de manhã e já entregues eram descontadas das vendas do PDF seguinte, e a Revisão pedia peças a menos. O cartão mostra a conta: \"6 sem peça na Etiqueta de Venda · 3 na embalagem\".",
+    "23/12/2026 — Com o saldo negativo, o cartão diz quantas peças são dele (\"6 sem peça na Etiqueta de Venda · 2 do saldo negativo\"). O aviso de venda nova aparece também quando, no mesmo instante, sai uma etiqueta e entra uma venda do mesmo SKU."
    ],
    "situacao": "rascunho"
   },
@@ -449,7 +451,8 @@
     "15/12/2026 — A escolha do PDF anterior do dia deixou de vir marcada: cada PDF vai na caixa da coleta em que é solto.",
     "15/12/2026 — Cada caixa diz o que o Mercado Livre manda: \"N vendas nesta coleta\" e quantas estão marcadas ali; cada PDF diz quantas vendas tinha, quantas eram novas e onde estão as outras agora, e o PDF subido de novo aparece com \"enviado de novo\". Subir de novo o PDF da coleta traz também as vendas sem coleta de outros dias (as de \"Vendas do dia seguinte\" de ontem), que aparecem em \"Sem coleta, de dias anteriores\".",
     "15/12/2026 — no ar: a conta do PDF em cada caixa e o PDF subido de novo trazendo as vendas sem coleta de outros dias passaram a valer na fábrica.",
-    "15/12/2026 — conferido na fábrica: o PDF da segunda coleta subido de novo na caixa dela trouxe as vendas sem coleta do dia anterior, e a conta da caixa fechou com o Mercado Livre."
+    "15/12/2026 — conferido na fábrica: o PDF da segunda coleta subido de novo na caixa dela trouxe as vendas sem coleta do dia anterior, e a conta da caixa fechou com o Mercado Livre.",
+    "23/12/2026 — O quadro do cruzamento conta cada persiana da caixa de várias, e não a caixa como uma peça só."
    ],
    "situacao": "rascunho"
   },
@@ -475,7 +478,8 @@
    "linhas": [
     "21/11/2026 — ficha criada em rascunho",
     "26/11/2026 — A coluna \"Falta hoje\" passou a se chamar \"Falta do dia\": conta as vendas de hoje e as da próxima saída cujo PDF já subiu.",
-    "26/11/2026 — A regra da falta de estoque passou a usar o nome novo da coluna, \"Falta do dia\"."
+    "26/11/2026 — A regra da falta de estoque passou a usar o nome novo da coluna, \"Falta do dia\".",
+    "23/12/2026 — A \"Falta do dia\" é a falta de agora: o que a Etiqueta de Venda pede sem peça menos as peças que esperam na embalagem, contando cada persiana da caixa de várias."
    ],
    "situacao": "rascunho"
   },
@@ -1022,7 +1026,8 @@
     "21/11/2026 — ficha criada em rascunho",
     "26/11/2026 — A falta de estoque passou a contar as vendas até a próxima saída: a venda de amanhã cujo PDF subiu hoje já entra hoje e, se continuar sem peça, entra de novo no dia dela. A tela diz isso.",
     "26/11/2026 — Correção da linha acima: a venda que continua sem peça entra de novo em cada dia de coleta até sair, e não só no dia dela.",
-    "21/12/2026 — Na aba Por pessoa, para quem vê os nomes, entrou o card \"O login emprestado\": os logins que caíram porque a pessoa entrou em outro aparelho, e as caixas conferidas por outra pessoa poucos minutos depois de impressas, no mesmo aparelho. Só mostra: é sinal de onde olhar, não prova quem fez. Conta a partir desta data."
+    "21/12/2026 — Na aba Por pessoa, para quem vê os nomes, entrou o card \"O login emprestado\": os logins que caíram porque a pessoa entrou em outro aparelho, e as caixas conferidas por outra pessoa poucos minutos depois de impressas, no mesmo aparelho. Só mostra: é sinal de onde olhar, não prova quem fez. Conta a partir desta data.",
+    "23/12/2026 — A falta de estoque passou a contar cada persiana da caixa de várias, e não a caixa como uma peça; os dias de antes ficam como foram gravados."
    ],
    "situacao": "rascunho"
   },
