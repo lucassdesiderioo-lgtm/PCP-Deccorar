@@ -191,11 +191,11 @@
   "R-REC-05": "b041bed3746d12d0",
   "R-REC-06": "c38664d1c7cf829b",
   "R-REC-07": "ff71d683a9014480",
-  "R-REV-01": "4bb2e1d40e166f54",
+  "R-REV-01": "41b32d3ab40533e3",
   "R-REV-02": "9f70534cd046bc85",
   "R-REV-03": "6fa200f05b3f0521",
   "R-REV-04": "ef9f572600bf404c",
-  "R-REV-05": "1c275b3f0b8edaaa",
+  "R-REV-05": "5f12fafa826a05c0",
   "R-REV-06": "ab4cce34443ce9af",
   "R-REV-07": "51a772bf5424e145",
   "R-REV-08": "9b4b79dca19fcdd8",
@@ -345,7 +345,7 @@
   "R-TRV-02": "1b1ff7bbc58212f0",
   "R-TRV-03": "5478852aa98d5ffe",
   "R-TRV-04": "dfe21efefdfec8c9",
-  "R-URG-01": "193686d107dd10fe",
+  "R-URG-01": "dfa9d992652f7ab5",
   "R-URG-02": "e88c40a1019b0bf3",
   "R-VAL-01": "a481ffd1c1c39a27",
   "R-VAL-02": "06daa9c1fc7e8a82",
@@ -478,7 +478,8 @@
    "linhas": [
     "21/11/2026 — ficha criada em rascunho",
     "26/11/2026 — A coluna \"Falta hoje\" passou a se chamar \"Falta do dia\": conta as vendas de hoje e as da próxima saída cujo PDF já subiu.",
-    "26/11/2026 — A regra da falta de estoque passou a usar o nome novo da coluna, \"Falta do dia\"."
+    "26/11/2026 — A regra da falta de estoque passou a usar o nome novo da coluna, \"Falta do dia\".",
+    "23/12/2026 — A \"Falta do dia\" é a falta de agora: o que a Etiqueta de Venda pede sem peça menos as peças que esperam na embalagem, contando cada persiana da caixa de várias."
    ],
    "situacao": "rascunho"
   },
@@ -1025,7 +1026,8 @@
     "21/11/2026 — ficha criada em rascunho",
     "26/11/2026 — A falta de estoque passou a contar as vendas até a próxima saída: a venda de amanhã cujo PDF subiu hoje já entra hoje e, se continuar sem peça, entra de novo no dia dela. A tela diz isso.",
     "26/11/2026 — Correção da linha acima: a venda que continua sem peça entra de novo em cada dia de coleta até sair, e não só no dia dela.",
-    "21/12/2026 — Na aba Por pessoa, para quem vê os nomes, entrou o card \"O login emprestado\": os logins que caíram porque a pessoa entrou em outro aparelho, e as caixas conferidas por outra pessoa poucos minutos depois de impressas, no mesmo aparelho. Só mostra: é sinal de onde olhar, não prova quem fez. Conta a partir desta data."
+    "21/12/2026 — Na aba Por pessoa, para quem vê os nomes, entrou o card \"O login emprestado\": os logins que caíram porque a pessoa entrou em outro aparelho, e as caixas conferidas por outra pessoa poucos minutos depois de impressas, no mesmo aparelho. Só mostra: é sinal de onde olhar, não prova quem fez. Conta a partir desta data.",
+    "23/12/2026 — A falta de estoque passou a contar cada persiana da caixa de várias, e não a caixa como uma peça; os dias de antes ficam como foram gravados."
    ],
    "situacao": "rascunho"
   },
