@@ -482,6 +482,67 @@ function montar(db, modulos){
   ok('o aviso separa a caixa de várias que espera decisão no card da que já foi decidida',
      /cancelada_resolvida_em IS NULL/.test(texto) && /cancelada_resolvida_em IS NOT NULL/.test(texto));
 
+
+  /* --ja-ajustado (28/12/2026): O AJUSTE QUE JA DESCONTOU A CAIXA. Em 23/12 o
+     saldo de quatro SKUs foi acertado pela prateleira com caixas impressas e nunca
+     bipadas la fora; baixa-las de novo levaria o BK150150CINZA de 1 a -9. */
+  const ESTQ = require('./estoque_dominio');
+  const insSku = db.prepare('INSERT INTO skus (codigo,estoque,modelo_id,largura_cm,altura_cm) VALUES (?,?,1,100,100)');
+  ['AJ1','AJ2','AJ3','AJ4','AJ5'].forEach(c => insSku.run(c, 5));
+  const nbSku = (buyer, codigo, em) => { const id = nb(buyer,'coleta',em,em.slice(0,10));
+    db.prepare('UPDATE lote SET codigo=? WHERE id=?').run(codigo, id); return id; };
+  const mov = (codigo, delta, em, tipo, motivo) => { ESTQ.movimentar(db,{codigo, delta, tipo:tipo||'ajuste', motivo:motivo||'Outro'});
+    db.prepare('UPDATE movimento_estoque SET criado_em=? WHERE id=(SELECT MAX(id) FROM movimento_estoque)').run(em); };
+  const T4 = dia(4)+' 09:00:00';
+  const j1 = nbSku('J Ajustada','AJ1',T4);      mov('AJ1',-1,dia(2)+' 10:00:00');
+  const j2 = nbSku('J AjusteAntes','AJ2',T4);   mov('AJ2',-1,dia(6)+' 10:00:00');
+  const j3 = nbSku('J Perdida','AJ3',T4);       mov('AJ3',-1,dia(2)+' 10:00:00','ajuste','Persiana perdida (caixa da NF 1 reimpressa no dia seguinte)');
+  /* Ajustada e DEPOIS contada pelo Inventario (que soma a caixa impressa): baixa. */
+  const j4 = nbSku('J Contada','AJ4',T4);       mov('AJ4',-1,dia(3)+' 10:00:00');
+  require('./inventario_dominio').garantirSchema(db);
+  db.prepare("INSERT INTO inventario_item (ciclo_id,codigo,status,em1,em2,em3) VALUES (1,'AJ4','confirmado',?,?,?)")
+    .run(dia(3)+' 09:00:00', dia(3)+' 11:00:00', dia(3)+' 12:00:00');   // o ajuste das 10h caiu no meio
+  insSku.run('AJ6', 5);
+  const j7 = nbSku('J SeAnula','AJ6',T4);       mov('AJ6',-1,dia(2)+' 10:00:00'); mov('AJ6',1,dia(2)+' 10:05:00');
+  const j5 = nbSku('J SemCad','ZZZ-NAO-EXISTE',T4);
+  const j6 = nbSku('J Mista','AJ1',T4);
+  db.prepare("INSERT INTO lote_item (lote_id,codigo,qtd) VALUES (?,'AJ1',1),(?,'AJ5',2)").run(j6, j6);
+  mov('AJ5',1,T4,'embalagem');                                  // embalagem nao e ajuste
+  const sAntes = {}; ['AJ1','AJ2','AJ3','AJ4','AJ5'].forEach(c => sAntes[c] = saldo(c));
+  const semOp = fecharNaoBipadas(db, {aplicar:false, ate:ATE});
+  ok('sem --ja-ajustado nada muda: a ajustada baixa',
+     semOp.quadro.find(x => x.codigo==='AJ1').pecas === 2 && !!semOp.quadro.find(x => x.sem_cadastro));
+  const JA = ['aj1','AJ2','AJ3','AJ4','AJ6','ZZZ-NAO-EXISTE'];
+  const simJ = fecharNaoBipadas(db, {aplicar:false, ate:ATE, jaAjustado:JA});
+  const cx = id => simJ.caixas.find(c => c.id === id);
+  ok('--ja-ajustado: a simulação diz a caixa, o SKU e o ajuste que já descontou',
+     (cx(j1).puladas||[]).length === 1 && cx(j1).puladas[0].codigo === 'AJ1' && cx(j1).puladas[0].ajuste.linhas[0].criado_em === dia(2)+' 10:00:00' &&
+     cx(j5).puladas[0].sem_cadastro === true && !simJ.quadro.find(x => x.sem_cadastro), JSON.stringify(cx(j1)));
+  ok('e não grava nada', l(j1).estagio === 'embalado' && saldo('AJ2') === sAntes.AJ2);
+  const tmpCli = path.join(os.tmpdir(), 'saida-cli-' + process.pid + '.db');
+  await db.backup(tmpCli);
+  const apJ = fecharNaoBipadas(db, {aplicar:true, ate:ATE, jaAjustado:JA});
+  ok('SKU nomeado e ajustado depois da impressão: fecha sem mexer no saldo',
+     saldo('AJ1') === sAntes.AJ1 && !!l(j1).baixado_em && l(j1).estagio === 'carregado', saldo('AJ1'));
+  ok('contada pelo Inventário depois do ajuste: baixa (a contagem já soma a caixa impressa)', saldo('AJ4') === sAntes.AJ4-1, saldo('AJ4'));
+  ok('ajuste que se anula não descontou nada: baixa', saldo('AJ6') === 4, saldo('AJ6'));
+  const roda = (...a) => { const r = require('child_process').spawnSync(process.execPath, [path.join(__dirname,'fechar_saida_passivo.js'),
+    '--nao-bipadas','--ate',ATE,...a], { env:Object.assign({}, process.env, { PCP_DB:tmpCli }), encoding:'utf8' }); return r.stdout + r.stderr; };
+  ok('linha de comando: --ja-ajustado sem os SKUs é recusado', /diga quais SKUs/.test(roda('--ja-ajustado','--aplicar')));
+  ok('linha de comando: "A1, A2" sem aspas é recusado', /entre aspas/.test(roda('--ja-ajustado','AJ1,','AJ2')));
+  ok('linha de comando: SKU nomeado sem caixa na lista não grava', /nada foi gravado/.test(roda('--ja-ajustado','ROLO','--aplicar')));
+  require('fs').rmSync(tmpCli, { force:true });
+  ok('ajuste de antes da impressão, e "persiana perdida" de outra caixa: baixa',
+     saldo('AJ2') === sAntes.AJ2-1 && saldo('AJ3') === sAntes.AJ3-1, saldo('AJ2')+'/'+saldo('AJ3'));
+  ok('SKU fora do cadastro: fecha, sem saldo para baixar', l(j5).estagio === 'carregado' && !!l(j5).baixado_em);
+  ok('caixa de várias: só o SKU não ajustado baixa, pelas peças dele', saldo('AJ5') === sAntes.AJ5-2 && l(j6).estagio === 'carregado');
+  ok('a conta do resultado é do que moveu', apJ.fechadas === 7 && apJ.baixadas === 5 && apJ.pecas_baixadas === 6,
+     JSON.stringify([apJ.fechadas, apJ.baixadas, apJ.pecas_baixadas]));
+  ok('a saída diz que o ajuste já tinha descontado', /ja-ajustado/.test(db.prepare('SELECT motivo FROM saida WHERE id=?').get(apJ.saida_id).motivo));
+  ok('o livro continua batendo com o saldo', ['AJ1','AJ2','AJ3','AJ4','AJ5'].every(c =>
+     db.prepare('SELECT SUM(delta) d FROM movimento_estoque WHERE codigo=?').get(c).d === saldo(c) - 5));
+  ok('rodar de novo não acha nada', !fecharNaoBipadas(db, {aplicar:true, ate:ATE, jaAjustado:JA}).caixas.length);
+
   // ── 6. O MODO TESTE COBRE A REIMPRESSÃO (fase 3 da QUEM-FEZ-E-REVISAO) ────
   require('./teste_route')({ get(){}, post(){}, locals:{} }, db);
   ok('lote_reimpressao está em TABELAS: tem o gatilho do modo teste',
