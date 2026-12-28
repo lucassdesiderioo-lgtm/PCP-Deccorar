@@ -113,7 +113,7 @@
   "R-EST-12": "8a397bacf3ff82fb",
   "R-EST-13": "f6ea1e112a941164",
   "R-EST-14": "346fd87440a98e53",
-  "R-EST-15": "bea10560cbdbfcdd",
+  "R-EST-15": "9094b2877203cd16",
   "R-EST-16": "4cb6b7cba20c61d3",
   "R-EST-17": "6689f6b461bcf481",
   "R-EST-18": "9a39c14bbd1cbd4b",
@@ -660,6 +660,7 @@
    "linhas": [
     "21/11/2026 — ficha criada em rascunho",
     "26/11/2026 — A regra da falta de estoque passou a chamar a coluna da TV de \"Falta do dia\"; nada mudou nesta tela.",
+    "28/12/2026 — As três colunas do estoque entraram no ar.",
     "28/12/2026 — O estoque aparece em três colunas: Estoque na empresa, Em caixa com etiqueta e Estoque livre (o primeiro menos o segundo), que é o que dá para usar numa etiqueta nova. Quando o saldo e as caixas com etiqueta não batem, o livre mostra 0 e \"conferir saldo\". O número \"sem etiqueta\" saiu desta tela; o topo diz quantas peças estão livres e quantas estão em caixa, e o CSV ganhou as duas colunas."
    ],
    "situacao": "rascunho"
