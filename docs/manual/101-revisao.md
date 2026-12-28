@@ -2,7 +2,7 @@
 tela: 101
 titulo: Revisão
 situacao: rascunho
-atualizada_em: 2026-12-23
+atualizada_em: 2026-12-28
 cartoes: R-EST-01, R-REV-01, R-REV-02, R-REV-03, R-REV-04, R-REV-05, R-REV-06, R-REV-07, R-REV-08, R-REV-09, R-TEM-01, R-EMB-11
 parametros: rev_minimo_seg = Tempo mínimo da revisão (segundos)
 ---
