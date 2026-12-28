@@ -368,7 +368,7 @@
 - **Por quê:** informa o que já está prometido sem criar uma segunda conta de produção.
 - **Exceções:** nenhuma.
 - **Teste que trava:** `teste_acuracidade.js` (37).
-- **Status:** no ar desde 02/10/2026; as três colunas (28/12/2026) construídas, falta subir.
+- **Status:** no ar desde 02/10/2026; as três colunas no ar desde 28/12/2026 (PR #417).
 
 ---
 
