@@ -558,7 +558,7 @@ function tresEstoques(l){
   const v=livreTela(l.livre), n=x=>x==null?'<span class="dim">—</span>':x;
   return '<td>'+n(l.estoque)+'</td><td>'+(l.em_caixa||'<span class="dim">—</span>')+'</td>'
     +'<td class="livre'+(l.livre==null?'':(l.livre>0?' tem':' nao'))+'"><b>'+v.n+'</b>'
-    +(v.aviso?'<div class="emcx" style="color:#ffb800" title="Há mais caixa com etiqueta do que peça no saldo. Confira a prateleira e as caixas impressas.">'+v.aviso+'</div>':'')+'</td>';
+    +(v.aviso?'<div class="emcx" style="color:#ffb800" title="'+v.dica+'">'+v.aviso+'</div>':'')+'</td>';
 }
 /* ── FASE 1: a aba por dia ─────────────────────────────────────────────── */
 async function futuras(){

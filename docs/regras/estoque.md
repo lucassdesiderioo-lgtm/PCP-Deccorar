@@ -364,10 +364,10 @@
 - **Status:** no ar desde 01/09/2026.
 
 ### R-EST-15 · O reservado é leitura, não conta
-- **Regra:** "reservado" é a soma das peças de volumes pendentes (vendidos, sem etiqueta) **e**, desde 22/10/2026, das caixas impressas que esperam a conferência (`baixa_dominio.reservados`). **Na 301 e na 401 são três colunas, um número em cada: Estoque na empresa − Em caixa com etiqueta = Estoque livre** (28/12/2026, pedido do dono; antes, uma linha "N sem etiqueta · N em caixa · N livres" em que o "livres" descontava também as vendas sem etiqueta e dizia "−29 livres" onde o livre era 0). O livre abaixo de zero (saldo baixado com caixa já impressa) aparece como **0 com "conferir saldo (−N)"**: é só desenho (`livreTela`, no `sku.js`), as contas usam o número de verdade. ~~Não muda o `precisa`~~ — **desde 09/11/2026 o `precisa` conta pelo livre, e a venda com etiqueta sai do comprometido** (R-PLN-06): as duas coisas juntas, senão a mesma peça contaria duas vezes. Quem usa o livre (saldo − caixa impressa) é a trava da impressão, a urgência, o inventário, o número da Etiqueta de Venda e a coluna **Livre** da TV (`/painel`, com "+N em caixa" embaixo, desde 22/10/2026), e desde 09/11/2026 o `precisa`, a cobertura e o degrau "sem estoque" do `demanda_dominio` (R-PLN-06). Sob medida não tem reservado; bloqueado e cancelado não reservam; modo teste não reserva na coluna "sem etiqueta".
+- **Regra:** "reservado" é a soma das peças de volumes pendentes (vendidos, sem etiqueta) **e**, desde 22/10/2026, das caixas impressas que esperam a conferência (`baixa_dominio.reservados`). **Na 301 e na 401 são três colunas, um número em cada: Estoque na empresa − Em caixa com etiqueta = Estoque livre** (28/12/2026, pedido do dono; antes, uma linha "N sem etiqueta · N em caixa · N livres" em que o "livres" descontava também as vendas sem etiqueta e dizia "−29 livres" onde o livre era 0). O livre abaixo de zero (saldo negativo, ou baixado com caixa já impressa) aparece como **0 com "conferir saldo (−N)"**: é só desenho (`livreTela`, no `sku.js`), as contas usam o número de verdade. ~~Não muda o `precisa`~~ — **desde 09/11/2026 o `precisa` conta pelo livre, e a venda com etiqueta sai do comprometido** (R-PLN-06): as duas coisas juntas, senão a mesma peça contaria duas vezes. Quem usa o livre (saldo − caixa impressa) é a trava da impressão, a urgência, o inventário, o número da Etiqueta de Venda e a coluna **Livre** da TV (`/painel`, com "+N em caixa" embaixo, desde 22/10/2026), e desde 09/11/2026 o `precisa`, a cobertura e o degrau "sem estoque" do `demanda_dominio` (R-PLN-06). Sob medida não tem reservado; bloqueado e cancelado não reservam; modo teste não reserva na coluna "sem etiqueta".
 - **Por quê:** informa o que já está prometido sem criar uma segunda conta de produção.
 - **Exceções:** nenhuma.
-- **Teste que trava:** `teste_acuracidade.js` (36).
+- **Teste que trava:** `teste_acuracidade.js` (37).
 - **Status:** no ar desde 02/10/2026.
 
 ---
@@ -435,7 +435,7 @@
 - **Regra:** acuracidade do mês = itens que bateram na 1ª contagem ÷ itens contados no mês. Sem contagem no mês é traço, nunca "0%". A diferença por motivo sai em peças, e em R$ só com `custo.ver`.
 - **Por quê:** a pergunta é se o saldo estava certo quando alguém foi olhar.
 - **Exceções:** nenhuma.
-- **Teste que trava:** `teste_acuracidade.js` (36).
+- **Teste que trava:** `teste_acuracidade.js` (37).
 - **Status:** no ar desde 02/10/2026 · só terá número depois da primeira conferência do mês.
 
 ---

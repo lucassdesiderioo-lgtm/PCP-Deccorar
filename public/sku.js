@@ -65,12 +65,13 @@
   }
   /* O ESTOQUE LIVRE COMO SE LE NA TELA (301 e 401, 28/12/2026): o que dá para
    * usar numa etiqueta nova. Livre abaixo de zero não existe na prateleira — só
-   * acontece quando o saldo foi baixado com caixa já impressa —: a tela mostra
+   * acontece com o saldo negativo ou baixado com caixa já impressa —: a tela mostra
    * 0 e diz quanto o saldo está fora. SÓ DESENHA: as contas (o `precisa`, a
    * trava da impressão) continuam com o número de verdade. */
   function livreTela(livre){
     if(livre===null||livre===undefined) return {n:"—",aviso:""};
-    if(livre<0) return {n:0,aviso:"conferir saldo (−"+Math.abs(livre)+")"};
+    if(livre<0) return {n:0,aviso:"conferir saldo (−"+Math.abs(livre)+")",
+      dica:"O saldo está abaixo do real: ou há caixa com etiqueta a mais do que peça, ou saiu peça sem registro. Confira a prateleira e o extrato."};
     return {n:livre,aviso:""};
   }
   var api={medidaDe:medidaDe,pecaDeSku:pecaDeSku,pecaTexto:pecaTexto,livreTela:livreTela};

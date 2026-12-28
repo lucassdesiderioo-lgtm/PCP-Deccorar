@@ -22,4 +22,4 @@ parametros:
 ## Mudanças
 - 21/11/2026 — ficha criada em rascunho
 - 26/11/2026 — A regra da falta de estoque passou a chamar a coluna da TV de "Falta do dia"; nada mudou nesta tela.
-- 28/12/2026 — O estoque aparece em três colunas: Estoque na empresa, Em caixa com etiqueta e Estoque livre (o primeiro menos o segundo), que é o que dá para usar numa etiqueta nova. Quando há mais caixa com etiqueta do que peça no saldo, o livre mostra 0 e "conferir saldo".
+- 28/12/2026 — O estoque aparece em três colunas: Estoque na empresa, Em caixa com etiqueta e Estoque livre (o primeiro menos o segundo), que é o que dá para usar numa etiqueta nova. Quando o saldo está abaixo do real (caixa com etiqueta a mais do que peça, ou peça que saiu sem registro), o livre mostra 0 e "conferir saldo".

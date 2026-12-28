@@ -153,6 +153,8 @@ console.log('\n=== 1-B. O LIVRE DA TELA (301 e 401) ===\n');
   eq('o resumo soma so o livre que existe (o -1 nao desconta de outro SKU)', p2.resumo.pecas_livres,
      p2.linhas.reduce((t, x) => t + Math.max(0, x.livre || 0), 0));
   eq('e as pecas em caixa', p2.resumo.pecas_em_caixa, p2.linhas.reduce((t, x) => t + (x.impresso || 0), 0));
+  eq('a conta do topo fecha: empresa = livres + em caixa − a conferir', p2.resumo.pecas_estoque - p2.linhas.filter(x => x.sob_medida).reduce((t, x) => t + x.estoque, 0),
+     p2.resumo.pecas_livres + p2.resumo.pecas_em_caixa - p2.resumo.pecas_a_conferir);
   const idx = fs.readFileSync(path.join(__dirname, 'public/index.html'), 'utf8');
   const pla = fs.readFileSync(path.join(__dirname, 'public/planejamento.html'), 'utf8');
   ok('a 301 nao escreve mais o disponivel como "livres"', !/l\.disponivel\+' livre'/.test(idx));

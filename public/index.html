@@ -2100,7 +2100,9 @@ function renderEst(){
      '<div class="sumbox big"><div class="n">'+r.pecas_estoque+'</div><div class="l">Estoque na empresa</div>'
        +'<div class="d">'+r.skus+' SKUs cadastrados</div>'
        +'<div class="d"><b style="color:#3fb950">'+(r.pecas_livres||0)+' '+(r.pecas_livres===1?'livre':'livres')+'</b>'
-         +(r.pecas_em_caixa?' · '+r.pecas_em_caixa+' em caixa com etiqueta':'')+'</div></div>'
+         +(r.pecas_em_caixa?' · '+r.pecas_em_caixa+' em caixa com etiqueta':'')+'</div>'
+       /* Sem esta linha a conta do topo nao fechava: o livre nao desce de zero. */
+       +(r.pecas_a_conferir?'<div class="d" style="color:var(--amber)">−'+r.pecas_a_conferir+' de saldo a conferir</div>':'')+'</div>'
     /* A ACURACIDADE DO MÊS (fase 4, §8): quantos itens contados bateram na 1ª
        contagem. Sem contagem no mês é traço, nunca "0%" — zero seria uma
        afirmação, e falsa. A diferença em R$ só vem para quem tem custo.ver. */
@@ -2195,7 +2197,7 @@ function renderEst(){
          etiqueta nova, o mesmo da trava da impressão. */
       +'<td class="n">'+(l.impresso||'<span class="zero">—</span>')+'</td>'
       +'<td class="n livre'+(l.livre==null?'':(l.livre>0?' tem':' nao'))+'"><b>'+lv.n+'</b>'
-        +(lv.aviso?'<div class="estq" style="color:var(--amber);white-space:nowrap" title="Há mais caixa com etiqueta do que peça no saldo. Confira a prateleira e as caixas impressas.">'+lv.aviso+'</div>':'')+'</td>'
+        +(lv.aviso?'<div class="estq" style="color:var(--amber);white-space:nowrap" title="'+lv.dica+'">'+lv.aviso+'</div>':'')+'</td>'
       /* Sem peça na prateleira não há valor a mostrar: "R$ 0,00" se lê como
          "não vale nada", que é outra afirmação. O custo unitário fica, porque
          esse continua verdadeiro e é o que interessa quando a peça voltar. */
