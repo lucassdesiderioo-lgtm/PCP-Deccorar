@@ -44,13 +44,27 @@ try { pw = require('playwright'); }
 catch(e){ console.log('\nPULADO: sem Playwright neste computador — a tela NÃO foi conferida.'); fim(); }
 
 const SKU = 'BK140160CINZA';
-async function abrir(browser, aparelho){
-  const ctx = await browser.newContext(Object.assign({}, pw.devices[aparelho]));
+/* Um dia cheio: três grupos no vermelho e os outros blocos. */
+const DIA = [[180,150,'BEGE',1,12],[130,130,'BEGE',2,4],[160,160,'BEGE',1,3],[140,140,'BEGE',2,2],[130,130,'CINZA',1,2],[160,140,'BRANCO',3,5],[150,150,'CINZA',1,1]]
+  .map((x, i) => ({ codigo:'BK' + x[0] + x[1] + x[2], cor:x[2], medida:(x[0]/100).toFixed(2).replace('.', ',') + ' × ' + (x[1]/100).toFixed(2).replace('.', ','),
+    para_embalar:x[3], aqui:x[3], paradas:x[4], paradas_hoje:x[4], sendo:[], ids:[100 + i], quadros:{ amarelo:x[3], listrado:0 } }));
+const SKUS_DIA = DIA.map(d => ({ codigo:d.codigo, cor:d.cor, largura_cm:+d.codigo.slice(2,5), altura_cm:+d.codigo.slice(5,8), exige_medida:1 }));
+const PRIO_CHEIA = { hoje:'2026-12-18', proxima:{ data:'2026-12-21', rotulo:'seg 21/12' },
+  dia:{ linhas:DIA, m:29, todas:false, faltam_embalar:11, faltam_embalar_proxima:0, grupos:[
+    { tipo:'coleta', inicio:'08:45', fim:'10:45', da_vez:true, faltam_embalar:7, linhas:DIA.slice(0,5) },
+    { tipo:'coleta', inicio:'15:00', fim:'17:00', faltam_embalar:4, linhas:DIA.slice(5) }] },
+  hoje:[{ codigo:SKU, medida:'1,40 × 1,60', cor:'CINZA', aqui:1, sendo:[], ids:[1], ordem_pede:2, falta:1 }],
+  reposicao:[{ codigo:'BK100100BEGE', medida:'1,00 × 1,00', cor:'BEGE', aqui:4, sendo:['Rui'], ids:[2], falta:3 }, { codigo:'BKSEMMEDIDA', medida:'', cor:'', aqui:1, sendo:[], ids:[3], falta:null }],
+  devolucao:[{ codigo:'BK120120BRANCO', medida:'1,20 × 1,20', cor:'BRANCO', aqui:1, sendo:[], ids:[4] }], outros:[], so_reservadas:[] };
+
+async function abrir(browser, aparelho, prio, zoom){
+  const ctx = await browser.newContext(typeof aparelho === 'string' ? Object.assign({}, pw.devices[aparelho]) : aparelho);
   const p = await ctx.newPage();
+  if(zoom) await p.addInitScript(z => { try{ localStorage.setItem(z[0], z[1]); }catch(e){} }, zoom);
   const erros = [], posts = [];
   p.on('pageerror', e => erros.push(e.message));
   const J = {
-    '/api/skus': [{ codigo:SKU, cor:'CINZA', largura_cm:140, altura_cm:160, exige_medida:1 }],
+    '/api/skus': SKUS_DIA.concat([{ codigo:SKU, cor:'CINZA', largura_cm:140, altura_cm:160, exige_medida:1 }]),
     '/api/config/kit': { kit:'KITCODIGO123' },
     '/api/montagem/hoje': [],
     '/api/montagem/prioridade': { hoje:'2026-12-18', proxima:{ data:'2026-12-21', rotulo:'seg 21/12' },
@@ -58,11 +72,12 @@ async function abrir(browser, aparelho){
       hoje:[{ codigo:SKU, cor:'CINZA', aqui:1, sendo:[], ids:[1], ordem_pede:0, falta:0 }],
       reposicao:[], devolucao:[], outros:[], so_reservadas:[] },
     '/api/fila': [{ codigo:SKU, qtd:1 }],
-    '/api/listas/rejeicao': [],
+    '/api/listas/rejeicao': ['Tecido manchado','Tubo torto','Base solta','Medida errada','Comando quebrado'],
     '/api/auth/eu': { logado:true, nome:'Ana', destino:{} },
     '/api/telas/minhas': { telas:[], perms:['montagem.executar'] },
     '/api/teste/ativo': { ativo:false }, '/api/inventario/tarja': {}
   };
+  if(prio) J['/api/montagem/prioridade'] = prio;
   await p.route('**/*', async r => {
     const u = new URL(r.request().url());
     if(u.pathname === '/montagem') return r.fulfill({ body:html, contentType:'text/html' });
@@ -98,20 +113,13 @@ async function caso(browser, aparelho, fimTecla){
     return { x:r.left, y:r.top, w:r.width, h:r.height, vw:innerWidth, vh:innerHeight,
       op:cs.opacity, vis:cs.visibility, disp:cs.display, foco:document.activeElement && document.activeElement.id,
       rola:document.documentElement.scrollWidth > document.documentElement.clientWidth,
-      noCab:!!s.closest('header'), cab:document.querySelector('header').getBoundingClientRect().height,
-      banTop:document.getElementById('banner').getBoundingClientRect().top,
-      cabFim:document.querySelector('header').getBoundingClientRect().bottom };
+      cab:document.querySelector('header').getBoundingClientRect().height };
   });
   ok('o campo do bipe está dentro da tela', m.x >= 0 && m.y >= 0 && m.x + m.w <= m.vw && m.w > 100 && m.h > 20, m);
   ok('o campo do bipe é visível (opacidade 1, sem esconder)', m.op === '1' && m.vis === 'visible' && m.disp !== 'none', m);
   ok('o campo do bipe abre com o foco', m.foco === 'scan', m.foco);
   ok('a página não rola de lado', !m.rola);
-  /* No iPad deitado os botões do aviso "fora da prioridade" e a observação da
-     "Peça com defeito" terminam rente ao fim da tela: o campo não pode empurrar
-     o conteúdo para baixo (achado do testador de tela, 18/12/2026). */
-  ok('o campo mora no cabeçalho, e não em cima do banner', m.noCab, m);
-  ok('o cabeçalho não cresce por causa do campo (até 72 px)', m.cab <= 72, m.cab);
-  ok('o banner começa logo abaixo do cabeçalho', m.banTop - m.cabFim <= 20, { banTop:m.banTop, cabFim:m.cabFim });
+  ok('o cabeçalho é baixo (até 72 px)', m.cab <= 72, m.cab);
   await bipar(t.p, SKU, fimTecla);
   const ban = await t.p.textContent('#banner');
   ok('o bipe do SKU começa a embalagem (o cronômetro aparece)', !!(await t.p.$('#tm')) && ban.includes(SKU), ban);
@@ -124,6 +132,57 @@ async function caso(browser, aparelho, fimTecla){
   await t.ctx.close();
 }
 
+const okBase = ok;
+/* OS DOIS LADOS, COMO A 101 (AJUSTE de 28/12/2026): o bipe à esquerda, a lista
+   à direita e no alto; os botões da esquerda sem rolar, nem no iPad deitado. */
+const FOTO = process.env.FOTO_102;
+async function lados(browser, nome, tela, opts){
+  opts = opts || {};
+  const ok = (d, c, x) => okBase('dois lados · ' + nome + ' · ' + d, c, x);
+  const t = await abrir(browser, tela, PRIO_CHEIA, opts.zoom), p = t.p;
+  const med = () => p.evaluate(() => { const q = x => { const e = document.querySelector(x); if(!e) return null; const r = e.getBoundingClientRect(); return { x:r.left, y:r.top, r:r.right, b:r.bottom, w:r.width }; };
+    return { esq:q('.esq'), dir:q('.dir'), scan:q('#scan'), ban:q('#banner'), fila:q('#filaLista'), cards:[...document.querySelectorAll('.b1 .cd')].slice(0,2).map(e => { const r = e.getBoundingClientRect(); return { x:r.left, y:r.top }; }),
+      troca:q('#foraTroca'), segue:q('#foraSegue'), canc:q('#cancEmb'), def:q('#defBt'), vh:innerHeight, rola:document.documentElement.scrollWidth > document.documentElement.clientWidth,
+      corta:[...document.querySelectorAll('.cd,.banner,.fora,.acoes')].filter(e => e.scrollWidth > e.clientWidth + 1).length }; });
+  const foto = async n => { if(FOTO) await p.screenshot({ path:path.join(FOTO, nome.replace(/\W+/g, '-') + '-' + n + '.png') }); };
+  let m = await med(); await foto('1-lista');
+  ok('a página não rola de lado e nada estoura o cartão', !m.rola && !m.corta, m);
+  ok('o campo do bipe fica em cima do quadro', m.scan.b <= m.ban.y, m);
+  if(opts.empilha) ok('tela estreita: a lista vem embaixo do bipe', m.dir.y >= m.esq.b - 1, m);
+  else {
+    ok('a lista fica ao lado, e não embaixo', m.dir.x >= m.esq.r - 1 && Math.abs(m.fila.y - m.scan.y) < 20, m);
+    if(!opts.zoom) ok('dois cartões por linha, pelo menos', m.cards[0].y === m.cards[1].y && m.cards[0].x < m.cards[1].x, m.cards);
+  }
+  const c1 = await p.textContent('.b1 .cd .m');
+  ok('o cartão traz a medida em letra grande', c1 === '1,80 × 1,50', c1);
+  ok('SKU sem medida mostra o código no lugar, uma vez só', await p.evaluate(() => { const c = [...document.querySelectorAll('.cd')].find(e => /BKSEMMEDIDA/.test(e.textContent)); return !!c && c.textContent.split('BKSEMMEDIDA').length === 2; }));
+  await bipar(p, SKU, 'Enter');            // fora da prioridade: aviso com dois botões
+  m = await med(); await foto('2-fora');
+  ok('o aviso "tem peça do dia" abre com os dois botões', !!m.troca && !!m.segue);
+  if(!opts.empilha && !opts.zoom) ok('os botões do aviso, Cancelar e Peça com defeito cabem sem rolar', Math.max(m.troca.b, m.segue.b, m.canc.b, m.def.b) <= m.vh, m);
+  ok('nada estoura com a embalagem aberta', !m.rola && !m.corta, m);
+  if(!opts.empilha){
+    await p.evaluate(() => scrollTo(0, 400)); await p.waitForTimeout(150);
+    m = await med();
+    ok('com a lista rolada, o bipe continua na tela', m.scan.y >= 0 && m.scan.b < m.vh, m.scan);
+    ok('e o lado do bipe não passa do fim da tela', m.esq.b <= m.vh + 1, m);
+    await foto('3-rolada'); await p.evaluate(() => scrollTo(0, 0));
+  }
+  await p.click('#defBt'); await p.waitForTimeout(300); await foto('4-defeito');
+  const df = await p.evaluate(() => { const o = document.getElementById('defOk').getBoundingClientRect(); return { y:o.top, b:o.bottom, vh:innerHeight }; });
+  ok('o painel da peça com defeito abre à vista, com o "Devolver à Revisão"', df.y >= 0 && df.b <= df.vh + 1, df);
+  await p.click('[data-mot="0"]'); await p.click('#defObs');
+  ok('a observação da peça com defeito recebe o foco e fica com ele', await p.evaluate(() => document.activeElement.id) === 'defObs');
+  await p.waitForTimeout(4300);
+  ok('…mesmo depois do redesenho', await p.evaluate(() => document.activeElement.id) === 'defObs');
+  await p.click('#defVolta');
+  await p.click('#cancEmb'); await p.waitForTimeout(300); await foto('5-cancelada');
+  ok('cancelar limpa o lado do bipe', !(await p.isVisible('#foraPainel')) && !(await p.isVisible('#cancLin')));
+  ok('o foco volta ao bipe', await p.evaluate(() => document.activeElement.id) === 'scan');
+  ok('sem erro de script', t.erros.length === 0, t.erros);
+  await t.ctx.close();
+}
+
 (async () => {
   let browser;
   try { browser = await pw.chromium.launch(); }
@@ -132,6 +191,14 @@ async function caso(browser, aparelho, fimTecla){
     await caso(browser, 'iPad (gen 7) landscape', 'Enter');
     await caso(browser, 'iPad (gen 7)', 'Enter');
     await caso(browser, 'iPad (gen 7) landscape', 'Tab');
+    console.log('\n── os dois lados, como a 101 (ao mesmo tempo) ──');
+    await Promise.all([
+      lados(browser, 'computador 1440', { viewport:{ width:1440, height:800 } }),
+      lados(browser, 'iPad deitado 1080', { viewport:{ width:1080, height:810 }, hasTouch:true }),
+      lados(browser, 'iPad deitado 1024', { viewport:{ width:1024, height:768 }, hasTouch:true }),
+      lados(browser, 'iPad deitado A++', { viewport:{ width:1080, height:810 }, hasTouch:true }, { zoom:['op_font','2'] }),
+      lados(browser, 'iPad em pé 810', { viewport:{ width:810, height:1080 }, hasTouch:true }, { empilha:true }),
+    ]);
   } finally { await browser.close(); }
   fim();
 })().catch(e => { console.error(e); process.exit(1); });

@@ -291,7 +291,7 @@ console.log('\n── 10. a tela 102 (o texto do código) ──');
   ok('o botão "Vou embalar a do dia" também reserva antes de cancelar', /trocar\(i\|\|null, true\)/.test(tela) && /if\(info && !peloBotao\)\{ abrir\(info\); return; \}/.test(tela));
   ok('o registro da troca grava o SKU para onde se trocou', /codigo_dia:\(info\?info\.codigo:dia\)/.test(tela));
   ok('depois da recusa, o aviso não manda trocar pela mesma peça', /emb\.foraRecusada===d\.codigo\?'':/.test(tela));
-  ok('o cartão do dia mostra "para embalar", e não estoque nem produção (24/11/2026)', /<span>para embalar<\/span>/.test(tela) && !/com peça'/.test(tela) && !/na produção'/.test(tela));
+  ok('o cartão do dia mostra "para embalar", e não estoque nem produção (24/11/2026)', /n:d\.para_embalar, rot:'para embalar'/.test(tela) && !/com peça'/.test(tela) && !/na produção'/.test(tela));
   ok('a barra do topo diz quantas peças do dia faltam embalar', /faltam embalar <b>'\+fe\+'<\/b>/.test(tela));
   ok('a peça só com outra pessoa entra na trava da Revisão da tela (FILA), e não vira "não passou pela Revisão"', /p\.so_reservadas/.test(tela));
   ok('e os ids dela entram no que a tela já viu (a faixa NOVA)', /const todos=\[\]\.concat\([^)]*p\.so_reservadas/.test(tela));
