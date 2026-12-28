@@ -51,6 +51,8 @@
   .sumbox{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:12px 16px}
   .sumbox .n{font-size:24px;font-weight:800}.sumbox .l{font-size:11px;color:var(--muted);text-transform:uppercase}
   .sumbox.low .n{color:var(--red)}.sumbox.rep .n{color:var(--amber)}
+  .tabEst th,.tabEst td{padding-left:7px;padding-right:7px}.tabEst th{letter-spacing:0}.tabEst .acoes{width:172px}.tabEst .acoes button{margin:2px 0;white-space:nowrap}.tabEst .barmini{width:60px}
+  td.livre,th.livre{background:rgba(255,255,255,.03)}td.livre b{font-size:22px}td.livre.tem{background:#12251a}td.livre.tem b{color:#3fb950}td.livre.nao{background:#2a1517}td.livre.nao b{color:var(--red)}th.livre{color:var(--txt)}
   .barmini{height:6px;background:#0b0f14;border-radius:4px;overflow:hidden;width:80px;display:inline-block;vertical-align:middle;margin-left:6px}
   .barmini>i{display:block;height:100%;background:var(--green)}
   /* ── painel da aba Estoque ── */
@@ -154,13 +156,14 @@ a.corLink{color:#58a6ff;text-decoration:none} a.corLink:hover{text-decoration:un
     <div class="card">
       <div style="font-weight:700;margin-bottom:4px">Estoque</div>
       <div class="sub">Correção pontual do saldo — peça quebrada, perdida, encontrada. Todo ajuste pede motivo e fica registrado. O <b>alvo</b> não se edita aqui: ele vem do Planejamento, e a falta é o <b>mesmo número que o operador vê na tela azul</b>.</div>
+      <div class="sub" style="margin-top:4px">Estoque na empresa − em caixa com etiqueta = <b style="color:#3fb950">estoque livre</b>, o que dá para usar numa etiqueta nova.</div>
       <div class="chips" id="estChips"></div>
       <input id="estBusca" class="estbusca" placeholder="bipe ou digite o código" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false">
-      <table style="margin-top:12px"><thead><tr>
-        <th>SKU</th><th class="n">Estoque</th><th class="n" id="thValor" hidden>Valor</th>
+      <div style="overflow-x:auto"><table class="tabEst" style="margin-top:12px"><thead><tr>
+        <th>SKU</th><th class="n">Estoque<br>na empresa</th><th class="n">Em caixa<br>com etiqueta</th><th class="n livre">Estoque<br>livre</th><th class="n" id="thValor" hidden>Valor</th>
         <th class="n">Alvo</th><th class="n">Vendido<br>a despachar</th>
         <th class="n">Precisa</th><th class="n">Cobertura</th><th>Nível</th><th></th>
-      </tr></thead><tbody id="estlist"></tbody></table>
+      </tr></thead><tbody id="estlist"></tbody></table></div>
       <div class="sub" id="estRodape" style="margin-top:10px"></div>
     </div>
 
@@ -1880,7 +1883,7 @@ const estQtd  = v => v==null ? '—' : v;
 /* R$ só aparece para quem tem `custo.ver`. O servidor nem manda os campos para
    os demais, então a tela nunca precisa decidir se esconde: se não veio, não há. */
 const estVerCusto = () => !!(PAINEL && PAINEL.resumo && PAINEL.resumo.custo_visivel);
-const estColunas  = () => estVerCusto() ? 9 : 8;
+const estColunas  = () => estVerCusto() ? 11 : 10;
 function estRS(v, casas){
   if(v==null) return '—';
   const c = casas==null ? 2 : casas;
@@ -2020,7 +2023,7 @@ function estCSV(){
   const l=(PAINEL.linhas||[]).filter(x=> estPassa(x) &&
     (!busca || estNorm(x.codigo).indexOf(busca)>=0 || estNorm(x.descricao).indexOf(busca)>=0));
   const comCusto=estVerCusto();
-  const cab=['codigo','descricao','estoque','alvo','alvo_salvo','vendido_a_despachar','precisa',
+  const cab=['codigo','descricao','estoque','em_caixa_com_etiqueta','livre','alvo','alvo_salvo','vendido_a_despachar','precisa',
              'cobertura_dias','situacao','sob_medida','parado','vendas_janela','media_dia',
              'conferido_em','conferido_ha_dias']
     .concat(comCusto?['custo_unitario','valor']:[]);
@@ -2031,7 +2034,7 @@ function estCSV(){
   /* Numero decimal sai com VIRGULA: e o separador que o Excel em portugues
      entende. Com ponto, "87.50" vira texto e a coluna nao soma. */
   const dec=v=> v==null?'':String(v).replace('.',',');
-  const linhas=l.map(x=>[x.codigo,x.descricao,x.estoque,x.alvo,x.alvo_salvo,x.comprometido,x.precisa,
+  const linhas=l.map(x=>[x.codigo,x.descricao,x.estoque,x.impresso,x.livre,x.alvo,x.alvo_salvo,x.comprometido,x.precisa,
     dec(x.cobertura_dias),x.situacao,x.sob_medida?'sim':'nao',x.parado?'sim':'nao',
     x.vendas_janela,dec(x.media_dia),x.contado_em,x.contado_ha]
     .concat(comCusto?[dec(x.custo_unitario),dec(x.valor)]:[]).map(cel).join(';'));
@@ -2094,12 +2097,12 @@ function renderEst(){
     cobSub += ' · era '+r.cobertura_ontem+'d ontem'+(dd>0?' (↑'+dd+')':(dd<0?' (↓'+Math.abs(dd)+')':' (=)'));
   }
   $('#estResumo').innerHTML=
-     '<div class="sumbox big"><div class="n">'+r.pecas_estoque+'</div><div class="l">Peças em estoque</div>'
+     '<div class="sumbox big"><div class="n">'+r.pecas_estoque+'</div><div class="l">Estoque na empresa</div>'
        +'<div class="d">'+r.skus+' SKUs cadastrados</div>'
-       /* RESERVADO (fase 4, §4 da spec): peças vendidas que ainda não têm
-          etiqueta. Só leitura — não entra em conta nenhuma (armadilha #12). */
-       +(r.pecas_reservadas?'<div class="d">'+r.pecas_reservadas+' '+(r.pecas_reservadas===1?'vendida':'vendidas')
-         +' ainda sem etiqueta</div>':'')+'</div>'
+       +'<div class="d"><b style="color:#3fb950">'+(r.pecas_livres||0)+' '+(r.pecas_livres===1?'livre':'livres')+'</b>'
+         +(r.pecas_em_caixa?' · '+r.pecas_em_caixa+' em caixa com etiqueta':'')+'</div>'
+       /* Sem esta linha a conta do topo nao fechava: o livre nao desce de zero. */
+       +(r.pecas_a_conferir?'<div class="d" style="color:var(--amber)">−'+r.pecas_a_conferir+' de saldo a conferir</div>':'')+'</div>'
     /* A ACURACIDADE DO MÊS (fase 4, §8): quantos itens contados bateram na 1ª
        contagem. Sem contagem no mês é traço, nunca "0%" — zero seria uma
        afirmação, e falsa. A diferença em R$ só vem para quem tem custo.ver. */
@@ -2158,6 +2161,7 @@ function renderEst(){
 
     /* O ultimo ajuste vai CURTO — quanto e quando. O motivo inteiro esticava a
        coluna em tres linhas e empurrava a tabela; ele mora no "histórico". */
+    const lv=livreTela(l.livre);
     const uj=l.ultimo_ajuste;
     const ujTxt = uj ? ('<div class="estq" style="white-space:nowrap" title="último ajuste manual: '
       +esc(uj.motivo||'')+' — '+esc(uj.usuario_nome||'')+'">'
@@ -2186,21 +2190,14 @@ function renderEst(){
            fecha, e a cor tem que ser outra — o âmbar de "abaixo do alvo" se lê
            como rotina. */
         ? '<b style="font-size:17px;color:#da3633" title="Saiu mais do que entrou. Confira a prateleira e veja o extrato — o saldo negativo é sinal de peça que saiu sem registro.">'+l.estoque+'</b>'
-        : '<b style="font-size:17px" class="'+(l.precisa>0?'baixo':'ok')+'">'+l.estoque+'</b>')
-        /* físico − reservado = disponível, só quando há venda sem etiqueta ou
-           caixa impressa esperando a conferência (a peça continua no saldo
-           até a conferência, desde 22/10/2026). */
-        +((l.reservado||l.impresso)?'<div class="estq" style="white-space:nowrap" title="Sem etiqueta: peças vendidas que '
-          +'ainda não têm etiqueta. Em caixa: etiqueta impressa, a peça já está na caixa e sai do saldo na Conferência. '
-          +'Só leitura — a conta do que produzir continua a da tela azul.">'
-          /* "sem etiqueta", e não "vendida": a coluna ao lado se chama
-             "Vendido a despachar" (o comprometido da planilha), e as duas
-             palavras iguais se leriam como o mesmo número. */
-          +(l.reservado?l.reservado+' sem etiqueta · ':'')
-          +(l.impresso?l.impresso+' em caixa · ':'')
-          +'<span'+(l.disponivel<0?' style="color:#da3633"':'')+'>'
-          +l.disponivel+' livre'+(Math.abs(l.disponivel)===1?'':'s')+'</span></div>':'')
+        : '<b style="font-size:17px">'+l.estoque+'</b>')
         +ujTxt+ct+'</td>'
+      /* ESTOQUE − EM CAIXA = LIVRE, um número por coluna (pedido do dono,
+         28/12/2026: "o operador se perde"). O livre é o que dá para usar numa
+         etiqueta nova, o mesmo da trava da impressão. */
+      +'<td class="n">'+(l.impresso||'<span class="zero">—</span>')+'</td>'
+      +'<td class="n livre'+(l.livre==null?'':(l.livre>0?' tem':' nao'))+'"><b>'+lv.n+'</b>'
+        +(lv.aviso?'<div class="estq" style="color:var(--amber);white-space:nowrap" title="'+lv.dica+'">'+lv.aviso+'</div>':'')+'</td>'
       /* Sem peça na prateleira não há valor a mostrar: "R$ 0,00" se lê como
          "não vale nada", que é outra afirmação. O custo unitário fica, porque
          esse continua verdadeiro e é o que interessa quando a peça voltar. */
@@ -2219,7 +2216,7 @@ function renderEst(){
       +'<td class="n">'+(l.cobertura_dias==null?'<span class="zero">—</span>':(l.cobertura_dias+'d'))+'</td>'
       +'<td>'+(pct==null?'<span class="zero">—</span>'
         :'<span class="barmini"><i style="width:'+pct+'%;background:'+corBarra+'"></i></span>')+'</td>'
-      +'<td style="white-space:nowrap"><button class="ghost small" data-perm="estoque.ajustar" data-ajustar="'+esc(l.codigo)+'">pedir ajuste</button> '
+      +'<td class="acoes"><button class="ghost small" data-perm="estoque.ajustar" data-ajustar="'+esc(l.codigo)+'">pedir ajuste</button> '
       +'<button class="ghost small" data-hist="'+esc(l.codigo)+'">histórico</button> '
       +'<button class="ghost small" data-extrato="'+esc(l.codigo)+'">extrato</button></td>'
     +'</tr>';

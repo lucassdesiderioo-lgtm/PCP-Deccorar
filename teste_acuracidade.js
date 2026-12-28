@@ -126,6 +126,43 @@ eq('NÃO ENTRA EM CONTA NENHUMA: o `precisa` não mudou com os volumes pendentes
    JSON.stringify(d.linhas.map(l => [l.codigo, l.precisa])), precisaAntes);
 eq('o resumo soma o reservado', d.resumo.pecas_reservadas, 4);
 
+/* ESTOQUE NA EMPRESA − EM CAIXA COM ETIQUETA = LIVRE (28/12/2026): a tela
+   mostrava o `disponivel` (que desconta tambem as vendas sem etiqueta) com o
+   nome de "livres", e dizia "−29 livres" onde o livre era 0. */
+console.log('\n=== 1-B. O LIVRE DA TELA (301 e 401) ===\n');
+{
+  const { livreTela } = require('./public/sku.js');
+  const nome = 'BK120120BEGE';
+  try{ db.exec('ALTER TABLE lote ADD COLUMN baixado_em TEXT'); }catch(e){}
+  db.exec("UPDATE lote SET baixado_em='2026-01-01 08:00:00' WHERE estagio='embalado'");   // o de cima ja tinha baixado
+  const semBaixa = db.prepare("INSERT INTO lote (codigo,estagio,teste,embalado_em) VALUES (?,'embalado',0,datetime('now','localtime'))");
+  const ids = [];
+  for(let i = 0; i < 4; i++) ids.push(semBaixa.run(nome).lastInsertRowid);
+  vol.run(nome, 'pendente', 0); ids.push(db.prepare('SELECT MAX(id) m FROM lote').get().m);
+  const p1 = painel(COM_CUSTO), l1 = linha(p1, nome);
+  eq('4 na empresa, 4 em caixa: livre 0', [l1.estoque, l1.impresso, l1.livre].join('/'), '4/4/0');
+  eq('a venda sem etiqueta NAO entra no livre (o disponivel antigo dava -1)', l1.disponivel, -1);
+  eq('o livre da tela e o da trava da impressao', l1.livre, require('./baixa_dominio').disponivel(db, nome));
+  ids.push(semBaixa.run(nome).lastInsertRowid);
+  const p2 = painel(COM_CUSTO), l2 = linha(p2, nome);
+  eq('caixa a mais que o saldo: o numero de verdade continua -1 no JSON', l2.livre, -1);
+  eq('…a tela mostra 0', livreTela(l2.livre).n, 0);
+  eq('…e diz para conferir o saldo, com quanto', livreTela(l2.livre).aviso, 'conferir saldo (−1)');
+  eq('livre com peca: o numero, sem aviso', JSON.stringify(livreTela(7)), JSON.stringify({ n:7, aviso:'' }));
+  eq('sob medida nao tem livre: traco', linha(p2, 'SOBMEDIDA').livre === null && livreTela(null).n, '—');
+  eq('o resumo soma so o livre que existe (o -1 nao desconta de outro SKU)', p2.resumo.pecas_livres,
+     p2.linhas.reduce((t, x) => t + Math.max(0, x.livre || 0), 0));
+  eq('e as pecas em caixa', p2.resumo.pecas_em_caixa, p2.linhas.reduce((t, x) => t + (x.impresso || 0), 0));
+  eq('a conta do topo fecha: empresa = livres + em caixa − a conferir', p2.resumo.pecas_estoque - p2.linhas.filter(x => x.sob_medida).reduce((t, x) => t + x.estoque, 0),
+     p2.resumo.pecas_livres + p2.resumo.pecas_em_caixa - p2.resumo.pecas_a_conferir);
+  const idx = fs.readFileSync(path.join(__dirname, 'public/index.html'), 'utf8');
+  const pla = fs.readFileSync(path.join(__dirname, 'public/planejamento.html'), 'utf8');
+  ok('a 301 nao escreve mais o disponivel como "livres"', !/l\.disponivel\+' livre'/.test(idx));
+  ok('a 301 e a 401 usam o livreTela', /livreTela\(l\.livre\)/.test(idx) && /livreTela\(/.test(pla) && /src="\/sku\.js"/.test(pla));
+  ok('as duas abas da 401 desenham as tres colunas pela mesma funcao', (pla.match(/tresEstoques\(/g) || []).length === 3);
+  for(const id of ids) db.prepare('DELETE FROM lote WHERE id=?').run(id);
+}
+
 /* ═══ 2. ACURACIDADE DO MÊS (§8) ═══════════════════════════════════════ */
 console.log('\n=== 2. ACURACIDADE ===\n');
 eq('sem contagem no mês, a acuracidade é nula — e não zero', (painel(COM_CUSTO).resumo.acuracidade || {}).pct, null);

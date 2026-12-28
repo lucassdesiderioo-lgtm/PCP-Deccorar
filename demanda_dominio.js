@@ -358,7 +358,7 @@ function calcular(db){
     linhas.push({
       codigo:c, cadastrado:!!s,
       descricao: s?s.descricao:'', cor: s?s.cor:'',
-      estoque, livre, em_caixa: emCaixa,
+      estoque, livre, em_caixa: emCaixa, sob_medida: s && s.sob_medida ? 1 : 0,
       vendas_janela:nVendas, media_dia:+media.toFixed(2),
       media_curta:+mediaCurta.toFixed(2), ritmo:+ritmo.toFixed(2), subindo,
       alvo, comprometido, precisa,
