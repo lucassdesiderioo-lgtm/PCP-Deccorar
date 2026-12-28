@@ -113,7 +113,7 @@
   "R-EST-12": "8a397bacf3ff82fb",
   "R-EST-13": "f6ea1e112a941164",
   "R-EST-14": "346fd87440a98e53",
-  "R-EST-15": "9df044205b6b5601",
+  "R-EST-15": "1830c8463608ac5e",
   "R-EST-16": "4cb6b7cba20c61d3",
   "R-EST-17": "6689f6b461bcf481",
   "R-EST-18": "9a39c14bbd1cbd4b",
@@ -121,7 +121,7 @@
   "R-EST-20": "5e2cece30b76a58e",
   "R-EST-21": "5a1d32a43f97405a",
   "R-EST-22": "70660876ece21b68",
-  "R-EST-23": "b03af27f9bb27842",
+  "R-EST-23": "f1b359697543b700",
   "R-EST-24": "80ed2e326257f9fa",
   "R-FIM-01": "9c1592b05a15565f",
   "R-HCO-01": "a0e19f91a02a79f1",
@@ -180,7 +180,7 @@
   "R-PLN-03": "b43928d61cef12c9",
   "R-PLN-04": "f77e762bb9edf224",
   "R-PLN-05": "b9458af30991cdc7",
-  "R-PLN-06": "6f374f99def51c2b",
+  "R-PLN-06": "5353e073caca30ab",
   "R-PRD-01": "3c763308ef6e4445",
   "R-QUEM-01": "16dea03eaf361318",
   "R-QUEM-02": "cc062f22dc977ba9",
@@ -659,7 +659,8 @@
    "corpo": "da39a3ee5e6b4b0d",
    "linhas": [
     "21/11/2026 — ficha criada em rascunho",
-    "26/11/2026 — A regra da falta de estoque passou a chamar a coluna da TV de \"Falta do dia\"; nada mudou nesta tela."
+    "26/11/2026 — A regra da falta de estoque passou a chamar a coluna da TV de \"Falta do dia\"; nada mudou nesta tela.",
+    "28/12/2026 — O estoque aparece em três colunas: Estoque na empresa, Em caixa com etiqueta e Estoque livre (o primeiro menos o segundo), que é o que dá para usar numa etiqueta nova. Quando há mais caixa com etiqueta do que peça no saldo, o livre mostra 0 e \"conferir saldo\"."
    ],
    "situacao": "rascunho"
   },
@@ -672,7 +673,8 @@
    ],
    "corpo": "da39a3ee5e6b4b0d",
    "linhas": [
-    "21/11/2026 — ficha criada em rascunho"
+    "21/11/2026 — ficha criada em rascunho",
+    "28/12/2026 — A regra da acuracidade passou a citar mais testes; nada mudou nesta tela."
    ],
    "situacao": "rascunho"
   },
@@ -701,7 +703,8 @@
     "21/11/2026 — ficha criada em rascunho",
     "23/11/2026 — A tela da Revisão deixou de ter as telas vermelha e azul: a falta por dia e o alvo calculados aqui aparecem lá como \"Próximos dias\" e \"Completar o alvo\", e a ordem pela data da falta vale lá sempre, com a chave ligada ou não.",
     "25/11/2026 — nova aba Etiquetas da produção: as etiquetas de SKU em série e os maços de tecido e de tubo; o Supervisor abre a tela só nesta aba",
-    "26/11/2026 — A regra da falta de estoque passou a chamar a coluna da TV de \"Falta do dia\"; nada mudou nesta tela."
+    "26/11/2026 — A regra da falta de estoque passou a chamar a coluna da TV de \"Falta do dia\"; nada mudou nesta tela.",
+    "28/12/2026 — As abas Vendas por dia e O que produzir mostram Estoque na empresa, Em caixa com etiqueta e Estoque livre em colunas separadas. A conta do que produzir não mudou."
    ],
    "situacao": "rascunho"
   },
@@ -1028,7 +1031,8 @@
     "26/11/2026 — A falta de estoque passou a contar as vendas até a próxima saída: a venda de amanhã cujo PDF subiu hoje já entra hoje e, se continuar sem peça, entra de novo no dia dela. A tela diz isso.",
     "26/11/2026 — Correção da linha acima: a venda que continua sem peça entra de novo em cada dia de coleta até sair, e não só no dia dela.",
     "21/12/2026 — Na aba Por pessoa, para quem vê os nomes, entrou o card \"O login emprestado\": os logins que caíram porque a pessoa entrou em outro aparelho, e as caixas conferidas por outra pessoa poucos minutos depois de impressas, no mesmo aparelho. Só mostra: é sinal de onde olhar, não prova quem fez. Conta a partir desta data.",
-    "23/12/2026 — A falta de estoque passou a contar cada persiana da caixa de várias, e não a caixa como uma peça; os dias de antes ficam como foram gravados."
+    "23/12/2026 — A falta de estoque passou a contar cada persiana da caixa de várias, e não a caixa como uma peça; os dias de antes ficam como foram gravados.",
+    "28/12/2026 — A regra da acuracidade passou a citar mais testes; nada mudou nesta tela."
    ],
    "situacao": "rascunho"
   },

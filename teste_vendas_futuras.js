@@ -463,7 +463,7 @@ const csv64 = txt => 'data:text/csv;base64,' + Buffer.from(txt, 'utf8').toString
      DEMANDA.porDia(banco0).linhas[0].falta_total === 1 && DEMANDA.porDia(banco0).linhas[0].livre === 2
      && (z => z.precisa === z.comprometido + z.alvo - 2)(DEMANDA.calcular(banco0).linhas.find(l=>l.codigo==='Z')));
   const htm = fs.readFileSync(path.join(__dirname, 'public', 'planejamento.html'), 'utf8');
-  ok('a 401 mostra "Livre" com o "em caixa" embaixo, e a linha das vendas com etiqueta', /<th>Livre<\/th>/.test(htm) && /em caixa/.test(htm) && /com_etiqueta/.test(htm));
+  ok('a 401 mostra Estoque na empresa, Em caixa com etiqueta e Estoque livre nas duas abas, e a linha das vendas com etiqueta', (htm.match(/<th>Estoque<br>na empresa<\/th><th>Em caixa<br>com etiqueta<\/th><th>Estoque<br>livre<\/th>/g)||[]).length === 2 && /com_etiqueta/.test(htm));
   /* ③ REVISÃO: com o foco fora do campo, o load() da atualização reescrevia o
      número digitado e ainda não salvo — e o "recalcular" gravava o antigo. */
   {

@@ -208,7 +208,7 @@ module.exports = function(app, db){
        ate a conferencia, mas ja esta dentro da caixa. Dono: baixa_dominio. */
     let impresso = {};
     try{ impresso = require('./baixa_dominio').reservados(db); }catch(e){}
-    let pecasReservadas = 0;
+    let pecasReservadas = 0, pecasEmCaixa = 0, pecasLivres = 0;
 
     let zerados=0, baixos=0, ok=0, excesso=0, parados=0, sobMedida=0, defasados=0, negativos=0;
     let pecas=0, precisaTotal=0, skusFalta=0, aplicaveis=0, nuncaContados=0;
@@ -286,7 +286,8 @@ module.exports = function(app, db){
       const resv = e.sob_medida ? null : (reservado[l.codigo] || 0);
       const imp  = e.sob_medida ? null : (impresso[l.codigo] || 0);
       if(resv) pecasReservadas += resv;
-      if(imp) pecasReservadas += imp;
+      if(imp){ pecasReservadas += imp; pecasEmCaixa += imp; }
+      if(imp != null) pecasLivres += Math.max(0, estoque - imp);
 
       /* Valor da linha. So conta quem TEM peca: SKU zerado sem custo nao e
          buraco na conta — nao ha o que valorizar ali. */
@@ -303,6 +304,10 @@ module.exports = function(app, db){
       return {
         codigo: l.codigo, descricao: l.descricao, cor: l.cor,
         estoque, reservado: resv, impresso: imp, disponivel: resv == null ? null : estoque - resv - imp,
+        /* O LIVRE que a tela mostra (saldo − peca em caixa com etiqueta): o
+           mesmo da trava da impressao. O `disponivel` acima desconta tambem as
+           vendas sem etiqueta, e nao e o livre — nao aparece mais na tela. */
+        livre: imp == null ? null : estoque - imp,
         alvo: l.alvo, alvo_salvo: alvoSalvo, alvo_defasado: defasado,
         alvo_aplicavel: aplicavel,
         contado_em: cont ? cont.em : null, contado_ha: cont ? cont.dias : null,
@@ -381,6 +386,7 @@ module.exports = function(app, db){
       config,
       resumo: {
         pecas_reservadas: pecasReservadas,
+        pecas_em_caixa: pecasEmCaixa, pecas_livres: pecasLivres,
         acuracidade: acur,
         diferenca_mes: difMes,
         ...(verCusto ? { diferenca_valor: +difValor.toFixed(2), diferenca_sem_custo: difSemCusto } : {}),
