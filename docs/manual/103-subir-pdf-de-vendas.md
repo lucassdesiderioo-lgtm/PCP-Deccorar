@@ -2,7 +2,7 @@
 tela: 103
 titulo: Subir PDF de vendas
 situacao: rascunho
-atualizada_em: 2026-12-23
+atualizada_em: 2026-12-28
 cartoes: R-PDF-01, R-PDF-02, R-PDF-03, R-PDF-04, R-PDF-05, R-PDF-06, R-PDF-07, R-PDF-08, R-PDF-09, R-PDF-10, R-PDF-11, R-VOL-01, R-VOL-02, R-VOL-03, R-VOL-04, R-VOL-08, R-VOL-09, R-CONF-01, R-CONF-02, R-CONF-03, R-CONF-04, R-CONF-05, R-CONF-06, R-CONF-07, R-URG-01, R-URG-02, R-PRD-01, R-MOD-01, R-MOD-02, R-SEQ-01
 parametros: 
 ---
@@ -34,3 +34,4 @@ parametros:
 - 15/12/2026 — no ar: a conta do PDF em cada caixa e o PDF subido de novo trazendo as vendas sem coleta de outros dias passaram a valer na fábrica.
 - 15/12/2026 — conferido na fábrica: o PDF da segunda coleta subido de novo na caixa dela trouxe as vendas sem coleta do dia anterior, e a conta da caixa fechou com o Mercado Livre.
 - 23/12/2026 — O quadro do cruzamento conta cada persiana da caixa de várias, e não a caixa como uma peça só.
+- 28/12/2026 — A conta de cada persiana da caixa de várias no quadro do cruzamento (23/12/2026) está no ar.

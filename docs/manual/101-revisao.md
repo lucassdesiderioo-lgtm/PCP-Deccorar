@@ -2,7 +2,7 @@
 tela: 101
 titulo: Revisão
 situacao: rascunho
-atualizada_em: 2026-12-23
+atualizada_em: 2026-12-28
 cartoes: R-EST-01, R-REV-01, R-REV-02, R-REV-03, R-REV-04, R-REV-05, R-REV-06, R-REV-07, R-REV-08, R-REV-09, R-TEM-01, R-EMB-11
 parametros: rev_minimo_seg = Tempo mínimo da revisão (segundos)
 ---
@@ -40,3 +40,4 @@ parametros: rev_minimo_seg = Tempo mínimo da revisão (segundos)
 - 26/11/2026 — Correção da linha acima: a primeira abertura só traz as vendas da próxima saída em dia de coleta; no fim de semana e no dia sem coleta, sem PDF novo, elas ficam em Próximos dias.
 - 23/12/2026 — Consertado o número de Hoje: ele é o que a Etiqueta de Venda pede sem peça agora, menos as peças que esperam na embalagem. Antes, as peças revisadas de manhã e já entregues eram descontadas das vendas do PDF seguinte, e a Revisão pedia peças a menos. O cartão mostra a conta: "6 sem peça na Etiqueta de Venda · 3 na embalagem".
 - 23/12/2026 — Com o saldo negativo, o cartão diz quantas peças são dele ("6 sem peça na Etiqueta de Venda · 2 do saldo negativo"). O aviso de venda nova aparece também quando, no mesmo instante, sai uma etiqueta e entra uma venda do mesmo SKU.
+- 28/12/2026 — O conserto do número de Hoje (23/12/2026) está no ar.

@@ -246,7 +246,7 @@ PDF do ML → parse (folha + etiqueta + nota) → um volume por ETIQUETA em `lot
 - **Por quê:** a urgência se corrige sozinha — o volume processado sai de `pendente`.
 - **Exceções:** nenhuma.
 - **Teste que trava:** `teste_cruzamento.js` (18).
-- **Status:** no ar desde 14/08/2026. A conta em peça (caixa de várias) é de 23/12/2026, falta subir. **Desde 05/11/2026 a conta de aplicar mora no `urgencia.js` (`aplicar`), e o upload a chama sozinho (R-PRD-01).**
+- **Status:** no ar desde 14/08/2026. A conta em peça (caixa de várias) é de 23/12/2026, no ar, confirmado no servidor em 28/12/2026 (PR #414). **Desde 05/11/2026 a conta de aplicar mora no `urgencia.js` (`aplicar`), e o upload a chama sozinho (R-PRD-01).**
 
 ### R-URG-02 · O recálculo é idempotente e não apaga o manual
 - **Regra:** `POST /api/cruzamento/aplicar` apaga as ordens `origem='ml'` do dia e refaz. O lançamento manual fica.
