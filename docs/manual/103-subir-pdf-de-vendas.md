@@ -34,3 +34,4 @@ parametros:
 - 15/12/2026 — no ar: a conta do PDF em cada caixa e o PDF subido de novo trazendo as vendas sem coleta de outros dias passaram a valer na fábrica.
 - 15/12/2026 — conferido na fábrica: o PDF da segunda coleta subido de novo na caixa dela trouxe as vendas sem coleta do dia anterior, e a conta da caixa fechou com o Mercado Livre.
 - 23/12/2026 — O quadro do cruzamento conta cada persiana da caixa de várias, e não a caixa como uma peça só.
+- 28/12/2026 — A conta de cada persiana da caixa de várias no quadro do cruzamento (23/12/2026) está no ar.

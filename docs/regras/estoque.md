@@ -120,7 +120,7 @@
 - **Por quê:** o dono, 23/11/2026: *"quero questionar se precisamos ter a tela azul e vermelha"*. O carrinho é um só, com o lugar de cada SKU, e a cor espelhava carrinhos separados que não existem. A decisão do modo no servidor tira do revisor uma escolha que ele podia errar.
 - **Exceções:** a peça revisada e ainda não embalada (fila `aguardando` de qualquer modo) sai **primeiro de Hoje** (decisão do dono, 24/11/2026: com 29 vendas paradas e 9 peças na embalagem, Hoje pede 20), depois dos próximos dias e depois do alvo; o cartão escreve a conta (*"6 sem peça na Etiqueta de Venda · 3 na embalagem"*), e a peça revisada com o Hoje do SKU já coberto vai como reposição (o `modoPara` usa a mesma conta). A venda do PDF de hoje (desde 26/11/2026, toda a prioridade até a próxima saída, quando a urgência de hoje foi aplicada: R-PRI-02 e R-PRI-03) é ligada à planilha pela venda ou pelo pack, com os filtros da 401, e sai do dia dela na planilha (a mesma venda não conta duas vezes); o outro item da caixa de SKUs diferentes sai pela data da venda da caixa, e a caixa que só tem o Pack ID não se liga (uma peça a mais, limite conhecido); o alvo é a mesma conta acumulada até o fim, contra o mesmo livre. A venda de hoje da planilha que ainda não está na 201 não aparece em Hoje: aparece quando o PDF sobe.
 - **Teste que trava:** `teste_revisao_tela_unica.js` (75: Hoje batendo com a tarja da 201, a janela, as três partes somando o `precisa` da 401, a mesma venda que não conta duas vezes, o modo decidido no servidor, toda peça na fila descontada, o dia terminado, a lista que falha dizendo) · `teste_revisao_tela_unica_tela.js` (38, num Chromium) · `teste_revisao.js` (seção 2).
-- **Status:** no ar desde 24/11/2026; a conta de Hoje ao vivo é de 23/12/2026 (CONSERTO, falta subir). Até ali: três modos escolhidos pela cor (vermelho, azul, âmbar), o modo gravado era o da cor.
+- **Status:** no ar desde 24/11/2026; a conta de Hoje ao vivo é de 23/12/2026 (CONSERTO; no ar, confirmado no servidor em 28/12/2026 (PR #414)). Até ali: três modos escolhidos pela cor (vermelho, azul, âmbar), o modo gravado era o da cor.
 
 ### R-REV-02 · SKU que não falta em lugar nenhum: avisa e deixa passar
 - **Regra:** bipar um SKU que não está em Hoje, nem nos Próximos dias, nem no alvo mostra no início da revisão *"Não falta em lugar nenhum: vai contar como estoque acima do alvo"*, deixa revisar, e a peça conta como estoque. Nunca bloqueia (o dono, 23/11/2026). Durante a revisão, a tela diz para onde a peça vai (*"Vai para: venda de hoje"*, *"… venda de amanhã"*, *"… completar o alvo"*), e ao fechar diz para onde foi.
@@ -148,7 +148,7 @@
 - **Por quê:** em 08/09/2026 a tela cobrava 4 peças urgentes com todas as vendas já despachadas.
 - **Exceções:** ordem **manual** nunca é "atendida", porque não tem venda atrás. O **sob medida** continua pelas revisadas do dia: ele não soma estoque ao ser embalado, e a falta dele não desce sozinha. ⚠ Não mande a embalagem azul abater a ordem.
 - **Teste que trava:** `teste_ordem_dia.js` (22) · `teste_estoque.js` (caso da TV).
-- **Status:** no ar desde 08/09/2026; a conta ao vivo é de 23/12/2026, falta subir.
+- **Status:** no ar desde 08/09/2026; a conta ao vivo é de 23/12/2026, no ar, confirmado no servidor em 28/12/2026 (PR #414).
 - **História:** armadilha #20.
 
 ### R-REV-06 · Peça com problema volta para a produção e não entra na fila
