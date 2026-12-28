@@ -3349,8 +3349,12 @@ simulam sem `--aplicar`.
 >   impressa (R-EST-17); vale só o ajuste de depois da última contagem. O
 >   "Persiana perdida" e os ajustes que se anulam não contam. ⚠️ **Livre negativo
 >   com caixa impressa antiga é o sinal disso**: o saldo foi acertado pela
->   prateleira sem somar as caixas impressas. Construído, falta subir e aplicar
->   (as 27 caixas de 02 a 22/12/2026).
+>   prateleira sem somar as caixas impressas. ✅ No ar e aplicado em
+>   28/12/2026 (PR #415): a saída #83 fechou as **27** caixas de 02 a 22/12, 7 com
+>   baixa (7 peças: acessório e os três sob medida) e 20 só fechadas; antes dela, a
+>   saída #82 fechou as 43 conferidas sem carrinho, sem mexer em saldo. ⚠️ Ainda não
+>   conferido na prateleira: o BK140140CINZA (saldo 2) e o BK160160BEGE (1), cujo
+>   ajuste pode ter contado as caixas impressas.
 > - ✅ **NO AR E APLICADO EM 19/11/2026** (PR #357): o dono fez o deploy e
 >   rodou a limpeza — a saída #30 (19/11/2026, 17:10) fechou **188 caixas** impressas de 10 a 18/11 (as 187 e a #4581, depois de desfeita a correção #64) e baixou **195 peças** em **23 SKUs** (190 linhas no livro); `SUM(delta) = skus.estoque` em todos os SKUs, e a simulação seguinte deu "Nada a fechar". As 560 caixas de
 >   coleta do mesmo período saíram conferidas e baixadas como sempre. A spec foi
