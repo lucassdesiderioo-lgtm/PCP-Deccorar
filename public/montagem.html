@@ -28,7 +28,9 @@
   .cont{font-size:13px;color:var(--muted)}.cont b{display:block;font-size:22px;color:var(--txt);font-variant-numeric:tabular-nums}
   .corpo{display:grid;grid-template-columns:minmax(0,420px) minmax(0,1fr);align-items:start}
   .esq{padding:12px 18px;display:flex;flex-direction:column;gap:10px;min-width:0;
-       position:sticky;top:56px;max-height:calc(var(--alt,100vh) - 60px);overflow-y:auto}
+       position:sticky;top:56px;max-height:calc(var(--alt,100vh) - 60px);overflow-y:auto;scroll-padding-top:62px}
+  /* o campo do bipe nao rola nem dentro do lado dele: escondido, e a armadilha do iPad (§12) */
+  .esq #scan{position:sticky;top:0;z-index:2}
   .esq>*{flex:none}
   .dir{padding:12px 18px 40px;border-left:1px solid var(--line);min-width:0;min-height:calc(var(--alt,100vh) - 170px)}
   .dir #filaLista>.bloco:first-child{margin-top:0}
@@ -101,7 +103,7 @@
   .fora .fq1{font-size:17px;font-weight:750;margin-top:4px}.fora .fq2{font-size:14px;color:#3b4552;margin-top:4px;line-height:1.4}
   .fora button{flex:1 1 150px;min-height:48px;border-radius:12px;font-size:16px;font-weight:800;padding:0 16px;cursor:pointer}
   .fora .bd1{border:0;background:var(--red);color:#fff}.fora .bd2{border:1px solid #c9d1db;background:#fff;color:#3b4552;font-weight:700}
-  @media (max-width:900px){ .corpo{grid-template-columns:minmax(0,1fr)} .esq{position:static;max-height:none;overflow:visible}
+  @media (max-width:900px){ .corpo{grid-template-columns:minmax(0,1fr)} .esq #scan{position:static} .esq{position:static;max-height:none;overflow:visible}
     .dir{border-left:0;border-top:1px solid var(--line);min-height:0} .banner{min-height:0} }
 </style></head><body>
 <header><div class="mark">M</div><div><h1>Embalagem</h1><div class="sub">Bipa SKU · bipa kit · bipa SKU pra finalizar</div></div>
@@ -304,7 +306,7 @@ function fmt(s){ s=+s||0; const m=Math.floor(s/60); return (m?m+'m':'')+(s%60)+'
 function mmss(ms){ const t=Math.floor(ms/1000),m=Math.floor(t/60); return String(m).padStart(2,'0')+':'+String(t%60).padStart(2,'0'); }
 function steps(){ return '<div class="steps"><span class="chip done">1 · SKU ✓</span><span class="chip '+(emb&&emb.kitOk?'done':'')+'">2 · Kit '+(emb&&emb.kitOk?'✓':'…')+'</span><span class="chip">3 · SKU final</span></div>'; }
 /* o resultado novo volta ao alto do lado do bipe, se ele tinha rolado */
-function banner(kind,title,sub,extra){ $('.esq').scrollTop=0; $('#banner').className='banner '+(kind||''); $('#banner').innerHTML='<div class="bt">'+title+'</div><div class="bs">'+(sub||'')+'</div>'+(extra||''); mostrarCancelar(); }
+function banner(kind,title,sub,extra){ if($('#banner .bt') && banner.titulo!==title) $('.esq').scrollTop=0; banner.titulo=title; $('#banner').className='banner '+(kind||''); $('#banner').innerHTML='<div class="bt">'+title+'</div><div class="bs">'+(sub||'')+'</div>'+(extra||''); mostrarCancelar(); }
 /* O botao acompanha o banner: so com uma embalagem aberta e fora do envio. */
 function mostrarCancelar(){ var l=document.getElementById('cancLin'); if(l) l.style.display=(emb && !emb.enviando && !emb.trocando)?'':'none';
   var d=document.getElementById('defBt'); if(d) d.style.display=(emb && !emb.enviando && !emb.trocando && emb.persiana)?'':'none';

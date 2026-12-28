@@ -158,6 +158,9 @@ async function lados(browser, nome, tela, opts){
   ok('SKU sem medida mostra o código no lugar, uma vez só', await p.evaluate(() => { const c = [...document.querySelectorAll('.cd')].find(e => /BKSEMMEDIDA/.test(e.textContent)); return !!c && c.textContent.split('BKSEMMEDIDA').length === 2; }));
   await bipar(p, SKU, 'Enter');            // fora da prioridade: aviso com dois botões
   m = await med(); await foto('2-fora');
+  const vis = () => p.evaluate(() => { const r = document.getElementById('scan').getBoundingClientRect(), b = document.getElementById('sessBar').getBoundingClientRect(); return { y:r.top, b:r.bottom, barra:b.bottom, vh:innerHeight }; });
+  let v = await vis();
+  ok('com o aviso aberto, o campo do bipe continua à vista, fora da barra', v.y >= v.barra - 1 && v.b <= v.vh, v);
   ok('o aviso "tem peça do dia" abre com os dois botões', !!m.troca && !!m.segue);
   if(!opts.empilha && !opts.zoom) ok('os botões do aviso, Cancelar e Peça com defeito cabem sem rolar', Math.max(m.troca.b, m.segue.b, m.canc.b, m.def.b) <= m.vh, m);
   ok('nada estoura com a embalagem aberta', !m.rola && !m.corta, m);
@@ -171,6 +174,7 @@ async function lados(browser, nome, tela, opts){
   await p.click('#defBt'); await p.waitForTimeout(300); await foto('4-defeito');
   const df = await p.evaluate(() => { const o = document.getElementById('defOk').getBoundingClientRect(); return { y:o.top, b:o.bottom, vh:innerHeight }; });
   ok('o painel da peça com defeito abre à vista, com o "Devolver à Revisão"', df.y >= 0 && df.b <= df.vh + 1, df);
+  if(!opts.empilha){ v = await vis(); ok('com o painel de defeito aberto, o campo do bipe continua à vista', v.y >= v.barra - 1 && v.b <= v.vh, v); }
   await p.click('[data-mot="0"]'); await p.click('#defObs');
   ok('a observação da peça com defeito recebe o foco e fica com ele', await p.evaluate(() => document.activeElement.id) === 'defObs');
   await p.waitForTimeout(4300);
@@ -178,6 +182,11 @@ async function lados(browser, nome, tela, opts){
   await p.click('#defVolta');
   await p.click('#cancEmb'); await p.waitForTimeout(300); await foto('5-cancelada');
   ok('cancelar limpa o lado do bipe', !(await p.isVisible('#foraPainel')) && !(await p.isVisible('#cancLin')));
+  if(opts.zoom){
+    await p.evaluate(() => { document.getElementById('stats').style.height = '900px'; document.querySelector('.esq').scrollTop = 80; });
+    await p.waitForTimeout(8500);
+    ok('o redesenho de 4 s não puxa o lado do bipe para o alto', await p.evaluate(() => document.querySelector('.esq').scrollTop) >= 70);
+  }
   ok('o foco volta ao bipe', await p.evaluate(() => document.activeElement.id) === 'scan');
   ok('sem erro de script', t.erros.length === 0, t.erros);
   await t.ctx.close();
@@ -197,6 +206,7 @@ async function lados(browser, nome, tela, opts){
       lados(browser, 'iPad deitado 1080', { viewport:{ width:1080, height:810 }, hasTouch:true }),
       lados(browser, 'iPad deitado 1024', { viewport:{ width:1024, height:768 }, hasTouch:true }),
       lados(browser, 'iPad deitado A++', { viewport:{ width:1080, height:810 }, hasTouch:true }, { zoom:['op_font','2'] }),
+      lados(browser, 'iPad deitado 1024 A++', { viewport:{ width:1024, height:768 }, hasTouch:true }, { zoom:['op_font','2'] }),
       lados(browser, 'iPad em pé 810', { viewport:{ width:810, height:1080 }, hasTouch:true }, { empilha:true }),
     ]);
   } finally { await browser.close(); }
