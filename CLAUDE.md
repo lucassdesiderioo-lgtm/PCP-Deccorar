@@ -370,7 +370,8 @@ bug e não é:
   planilha não diz que itens são daquele pack, e cada item conta em Hoje **e**
   nos Próximos dias — uma peça a mais, nunca a menos; resolver pede guardar o
   pack do cabeçalho no import.
-  ⚠️ Construído, falta subir; ainda não provado com dado real.
+  ✅ **No ar** (PR #414; o dono confirmou o código no servidor em 28/12/2026). ⚠️ Ainda não provado
+  com dado real: a 101 e a 201 batendo num dia de dois PDFs.
 - **O dia de hoje fica em destaque**; terminado (nada faltando para as vendas de
   hoje), faixa verde e os Próximos dias sobem. Venda nova de hoje traz faixa
   vermelha e um som, uma vez, sem travar. O SKU que não falta em lugar nenhum
