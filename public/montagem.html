@@ -41,6 +41,8 @@
   .bt{font-size:26px;line-height:1.15;font-weight:780;overflow-wrap:anywhere}
   /* com a embalagem aberta quem manda e a peca (.peca), e o iPad deitado e baixo */
   .banner.go .bt,.banner.kit .bt{font-size:18px}
+  /* as barras do tempo (R-TEM-01): sem o width, o quadro em coluna as encolhia a zero */
+  .banner .tbBarras{width:100%;margin-top:10px}.banner .tbR{grid-template-columns:minmax(0,96px) minmax(0,1fr) auto}
   .bs{font-size:16px;color:var(--muted);margin-top:8px;line-height:1.5}.bs b{color:var(--txt)}
   .timer{font-size:42px;line-height:1.1;font-weight:800;font-variant-numeric:tabular-nums;margin-top:8px;letter-spacing:2px}
   /* A peca fica MAIOR que o codigo do SKU: e ela que se compara com o que esta
@@ -306,7 +308,10 @@ function fmt(s){ s=+s||0; const m=Math.floor(s/60); return (m?m+'m':'')+(s%60)+'
 function mmss(ms){ const t=Math.floor(ms/1000),m=Math.floor(t/60); return String(m).padStart(2,'0')+':'+String(t%60).padStart(2,'0'); }
 function steps(){ return '<div class="steps"><span class="chip done">1 · SKU ✓</span><span class="chip '+(emb&&emb.kitOk?'done':'')+'">2 · Kit '+(emb&&emb.kitOk?'✓':'…')+'</span><span class="chip">3 · SKU final</span></div>'; }
 /* o resultado novo volta ao alto do lado do bipe, se ele tinha rolado */
-function banner(kind,title,sub,extra){ if($('#banner .bt') && banner.titulo!==title) $('.esq').scrollTop=0; banner.titulo=title; $('#banner').className='banner '+(kind||''); $('#banner').innerHTML='<div class="bt">'+title+'</div><div class="bs">'+(sub||'')+'</div>'+(extra||''); mostrarCancelar(); }
+function voltarAoBipe(){ $('.esq').scrollTop=0;
+  /* uma coluna so (tablet em pe): quem rola e a pagina */
+  if(matchMedia('(max-width:900px)').matches && scrollY>0 && document.getElementById('scan').getBoundingClientRect().top<70) scrollTo(0,0); }
+function banner(kind,title,sub,extra){ if($('#banner .bt') && banner.titulo!==title) voltarAoBipe(); banner.titulo=title; $('#banner').className='banner '+(kind||''); $('#banner').innerHTML='<div class="bt">'+title+'</div><div class="bs">'+(sub||'')+'</div>'+(extra||''); mostrarCancelar(); }
 /* O botao acompanha o banner: so com uma embalagem aberta e fora do envio. */
 function mostrarCancelar(){ var l=document.getElementById('cancLin'); if(l) l.style.display=(emb && !emb.enviando && !emb.trocando)?'':'none';
   var d=document.getElementById('defBt'); if(d) d.style.display=(emb && !emb.enviando && !emb.trocando && emb.persiana)?'':'none';

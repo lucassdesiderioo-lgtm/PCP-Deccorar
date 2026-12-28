@@ -84,7 +84,7 @@ async function abrir(browser, aparelho, prio, zoom){
     if(u.pathname.startsWith('/api/')){
       if(r.request().method() === 'POST'){
         posts.push({ rota:u.pathname, corpo:r.request().postDataJSON() });
-        return r.fulfill({ json:{ ok:true } });
+        return r.fulfill({ json: u.pathname === '/api/montagem' ? { ok:true, tempo:{ segundos:60, mediana:75, pecas:12, base:'sku', aviso:'parabens' } } : { ok:true } });
       }
       return r.fulfill({ json: J[u.pathname] !== undefined ? J[u.pathname] : {} });
     }
@@ -182,12 +182,18 @@ async function lados(browser, nome, tela, opts){
   await p.click('#defVolta');
   await p.click('#cancEmb'); await p.waitForTimeout(300); await foto('5-cancelada');
   ok('cancelar limpa o lado do bipe', !(await p.isVisible('#foraPainel')) && !(await p.isVisible('#cancLin')));
-  if(opts.zoom){
+  if(opts.zoom && !opts.empilha){
     await p.evaluate(() => { document.getElementById('stats').style.height = '900px'; document.querySelector('.esq').scrollTop = 80; });
     await p.waitForTimeout(8500);
     ok('o redesenho de 4 s não puxa o lado do bipe para o alto', await p.evaluate(() => document.querySelector('.esq').scrollTop) >= 70);
   }
   ok('o foco volta ao bipe', await p.evaluate(() => document.activeElement.id) === 'scan');
+  if(opts.empilha){ v = await vis(); ok('em pé, o resultado novo traz o bipe de volta à vista', v.y >= v.barra - 1, v); }
+  /* R-TEM-01: as duas barras do tempo, com largura de verdade (③ REVISÃO) */
+  for(const c of [SKU, 'KITCODIGO123', SKU]){ await bipar(p, c, 'Enter'); await p.waitForTimeout(500); }
+  await foto('6-tempo');
+  const tb = await p.evaluate(() => [...document.querySelectorAll('#banner .tbT')].map(e => Math.round(e.getBoundingClientRect().width)));
+  ok('ao terminar, as duas barras de tempo aparecem com largura', tb.length === 2 && tb.every(w => w >= 100), tb);
   ok('sem erro de script', t.erros.length === 0, t.erros);
   await t.ctx.close();
 }
@@ -208,6 +214,7 @@ async function lados(browser, nome, tela, opts){
       lados(browser, 'iPad deitado A++', { viewport:{ width:1080, height:810 }, hasTouch:true }, { zoom:['op_font','2'] }),
       lados(browser, 'iPad deitado 1024 A++', { viewport:{ width:1024, height:768 }, hasTouch:true }, { zoom:['op_font','2'] }),
       lados(browser, 'iPad em pé 810', { viewport:{ width:810, height:1080 }, hasTouch:true }, { empilha:true }),
+      lados(browser, 'iPad em pé 810 A++', { viewport:{ width:810, height:1080 }, hasTouch:true }, { empilha:true, zoom:['op_font','2'] }),
     ]);
   } finally { await browser.close(); }
   fim();
