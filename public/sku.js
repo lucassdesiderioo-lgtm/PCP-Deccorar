@@ -71,7 +71,7 @@
   function livreTela(livre){
     if(livre===null||livre===undefined) return {n:"—",aviso:""};
     if(livre<0) return {n:0,aviso:"conferir saldo (−"+Math.abs(livre)+")",
-      dica:"O saldo está abaixo do real: ou há caixa com etiqueta a mais do que peça, ou saiu peça sem registro. Confira a prateleira e o extrato."};
+      dica:"O saldo e as caixas com etiqueta não batem: pode haver caixa que já saiu sem o bipe da Conferência, saldo ajustado sem contar as caixas, ou peça que saiu sem registro. Confira a prateleira, as caixas com etiqueta e o extrato antes de pedir ajuste."};
     return {n:livre,aviso:""};
   }
   var api={medidaDe:medidaDe,pecaDeSku:pecaDeSku,pecaTexto:pecaTexto,livreTela:livreTela};

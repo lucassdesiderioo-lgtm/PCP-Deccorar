@@ -708,7 +708,7 @@ Spec `docs/specs/PLANEJAMENTO-VENDAS-FUTURAS.md` (as quatro fases), as linhas de
     roda a cada 3 s na tela azul de cada tablet, e sem índice era uma varredura
     do lote por venda futura;
   - **a 401 mostra Estoque na empresa, Em caixa com etiqueta e Estoque livre**
-    em colunas separadas (28/12/2026; antes "Livre" com *"+N em caixa"*), a linha *"N vendas
+    em colunas separadas (28/12/2026, construído, falta subir; antes "Livre" com *"+N em caixa"*), a linha *"N vendas
     … já têm etiqueta de venda impressa — saíram da lista"*, e **se atualiza
     sozinha a cada minuto**, sem redesenhar com alguém digitando num campo
     (§12) nem com a aba do navegador escondida — e o campo da configuração
