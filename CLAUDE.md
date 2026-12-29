@@ -2760,7 +2760,8 @@ nada. **(AJUSTE D12 construído, falta subir.)**
 > **Rode `node teste_aviso_etiqueta.js` (50) ao mexer no `etiqueta_campos.js`, no
 > `etiqueta_falha_dominio.js`, na leitura das etiquetas do `parse.js`, no upload ou
 > no card da 204** — ele sobe os 7 PDFs do caderno de casos e exige **zero**
-> falhas. ⚠️ Construído, falta subir. Ainda não provado com dado real: os PDFs do
+> falhas. ✅ **No ar desde 29/12/2026** (PR #413): o dono fez o deploy e disse
+> *"deploy feito"*. ⚠️ Ainda não provado com dado real: os PDFs do
 > servidor sem alarme falso, e o primeiro campo novo do ML acusado no mesmo dia.
 
 A tela de revisão mostra o corte no aviso de status. A tela de Etiqueta de Venda
