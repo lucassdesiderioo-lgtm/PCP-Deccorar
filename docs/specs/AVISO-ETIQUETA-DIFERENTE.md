@@ -1,6 +1,6 @@
 # AVISO-ETIQUETA-DIFERENTE — o sistema avisa quando a etiqueta do ML muda
 
-> **STATUS (21/12/2026): APROVADA; FASE 1 CONSTRUÍDA, falta subir.** O dono
+> **STATUS (29/12/2026): APROVADA; FASE 1 NO AR desde 29/12/2026 (PR #413).** O dono
 > aprovou D1 a D6 como recomendado (linha em `docs/DECISOES.md`). A fase 2 (a
 > "linha nova nunca vista") espera algumas semanas da fase 1 no ar.
 > `NOVIDADE` · risco 🟡 (aviso e pendência; não mexe em estoque, etiqueta nem
