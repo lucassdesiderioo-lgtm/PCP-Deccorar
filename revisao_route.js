@@ -165,11 +165,11 @@ module.exports=function(app,db){
     }
     /* A PERSIANA NUMERADA NAO SE REVISA PELO SKU (③ REVISAO, 29/12/2026): a
        etiqueta dela ficava no carrinho, e a mesma peca, revisada depois pela
-       etiqueta, somava duas vezes. Com montada do SKU no carrinho, revisar pelo
+       etiqueta, somava duas vezes. Com numerada do SKU por revisar, revisar pelo
        SKU so com a pessoa dizendo que a peca e antiga, sem numero. */
     if(!pers && !(req.body||{}).sem_numero){
-      let nc=0; try{ nc=MONTP.noCarrinho(db)[cod]||0; }catch(e){ if(!/no such table/.test(e.message)) throw e; }
-      if(nc) return res.status(409).json({erro:'Há '+nc+(nc===1?' '+cod+' montada':' '+cod+' montadas')+' com etiqueta numerada: bipe a etiqueta da persiana. NADA foi gravado.',motivo:'tem_numerada'});
+      let nc=0; try{ nc=MONTP.porRevisar(db,cod); }catch(e){ if(!/no such table/.test(e.message)) throw e; }
+      if(nc) return res.status(409).json({erro:'Há persiana '+cod+' com etiqueta numerada por revisar: bipe a etiqueta dela. Se a peça na sua mão não tem número, recarregue a página. NADA foi gravado.',motivo:'tem_numerada'});
     }
     if(!db.prepare('SELECT 1 FROM skus WHERE codigo=?').get(cod)) return res.status(404).json({erro:'SKU não cadastrado: '+cod});
     /* TELA ÚNICA (REVISAO-TELA-UNICA, 23/11/2026): quem decide para que a peça

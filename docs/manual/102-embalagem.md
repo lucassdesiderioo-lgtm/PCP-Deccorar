@@ -46,3 +46,4 @@ parametros: kit_codigo = Código do kit de instalação, emb_minimo_seg = Tempo 
 - 29/12/2026 — A persiana com etiqueta numerada só embala pela etiqueta dela e só se ela mesma foi revisada; comece e termine pela mesma etiqueta. O SKU comum vale para a peça antiga, sem número. A peça com defeito que volta é a que você bipou.
 - 29/12/2026 — Entrou o botão "Conferir a bancada": bipe o que está na mesa (a peça sem número se conta nos botões); o que não for achado, o Supervisor tira da lista. O estoque não muda.
 - 29/12/2026 — Na conferência da bancada, o "Terminei de bipar" guarda o que faltou, mesmo que as outras peças sejam embaladas antes de o Supervisor confirmar.
+- 29/12/2026 — Se o tablet disser que a tela está desatualizada, recarregue a página: é a versão antiga, que não sabe qual persiana está na mão.

@@ -544,6 +544,8 @@ module.exports=function(app,db){
         const minha=db.prepare('SELECT fila_id FROM embalagem_reserva WHERE usuario_id=? AND codigo=?').get(q.usuario_id,cod);
         /* Com a etiqueta em serie, a peca e exatamente aquela (29/12/2026). */
         const alvo=(req.body||{}).serie?MONTP.paraEmbalar(db,req.body.serie,cod):null;
+        if(!(req.body||{}).serie && !(req.body||{}).pagina && MONTP.numeradaNoCaminho(db,cod))
+          throw Object.assign(new MONTP.Recusa('Esta tela está desatualizada: recarregue a página do tablet e bipe a peça de novo. NADA foi gravado.',409),{motivo:'recarregar'});
         const out=DEFEITO.marcar(db,req.body||{},q,emTeste,alvo?alvo.fila.id:(minha?minha.fila_id:null),alvo?alvo.persiana.id:null);
         RESERVA.soltar(db,q);
         return out;

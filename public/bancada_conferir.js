@@ -32,9 +32,10 @@
      dele, em vez de ser descartado e a peca ir ao Supervisor como nao achada. */
   function pedir(acao, corpo){ var p = FILA.then(function(){ return mandar(acao, corpo); }); FILA = p.then(function(){}, function(){}); return p; }
   async function mandar(acao, corpo){
+    if(typeof corpo === 'function') corpo = corpo();   // calculado na vez dele, com o que o bipe anterior deixou
     var ctl = window.AbortController ? new AbortController() : null, p = setTimeout(function(){ if(ctl) ctl.abort(); }, 20000);
     try{ var r = await fetch(API + (acao ? '/' + acao : ''), acao ? { method:'POST', headers:{ 'Content-Type':'application/json' }, body:JSON.stringify(corpo || {}), signal:ctl ? ctl.signal : undefined } : { signal:ctl ? ctl.signal : undefined });
-      return await r.json(); }
+      var j = await r.json(), n = j && (j.situacao || j); if(n && !j.erro) S = n; return j; }
     catch(e){ return { erro:'Sem conexão. O bipe pode ter sido gravado: confira a lista antes de bipar de novo.' }; }
     finally{ clearTimeout(p); }
   }
@@ -48,7 +49,7 @@
     else if(a){
       h += '<p style="font-size:17px">Achadas <b>' + a.achadas + '</b> de <b>' + a.na_lista + '</b>. Bipe tudo o que está aqui' + (C.local === 'embalagem' ? '; a peça sem número pode ser contada nos botões' : '') + '.</p>';
       if(a.series.length) h += '<div style="display:flex;flex-wrap:wrap;gap:6px">' + a.series.map(function(x){ return '<span style="padding:6px 10px;border-radius:8px;font-size:14px;' + (x.achada ? 'background:#e7f5eb;color:#1e6b32;font-weight:700' : x.saiu ? 'background:#eef1f5;color:#5a6472' : 'background:#fff;border:1px solid #c9d1db') + '">' + esc(x.rotulo) + (x.achada ? ' ✓' : x.saiu ? ' (já andou)' : '') + '</span>'; }).join('') + '</div>';
-      if(a.antigas.length) h += '<h3 style="font-size:16px;margin:14px 0 6px">Peças sem número</h3>' + a.antigas.map(function(x){ return '<div style="display:flex;align-items:center;gap:10px;padding:6px 0;border-top:1px solid #e3e8ee"><b style="flex:1;overflow-wrap:anywhere">' + esc(x.codigo) + '</b><button type="button" data-cf="menos" data-c="' + esc(x.codigo) + '" data-n="' + (x.contadas - 1) + '" aria-label="tirar uma" style="' + B + 'border:1px solid #c9d1db;background:#fff"' + (x.contadas < 1 ? ' disabled' : '') + '>−</button><span style="min-width:74px;text-align:center"><b style="font-size:20px">' + x.contadas + '</b> de ' + x.lista + '</span><button type="button" data-cf="mais" data-c="' + esc(x.codigo) + '" data-n="' + (x.contadas + 1) + '" aria-label="contar mais uma" style="' + B + 'border:1px solid #c9d1db;background:#fff"' + (x.contadas >= x.lista ? ' disabled' : '') + '>+</button></div>'; }).join('');
+      if(a.antigas.length) h += '<h3 style="font-size:16px;margin:14px 0 6px">Peças sem número</h3>' + a.antigas.map(function(x){ return '<div style="display:flex;align-items:center;gap:10px;padding:6px 0;border-top:1px solid #e3e8ee"><b style="flex:1;overflow-wrap:anywhere">' + esc(x.codigo) + '</b><button type="button" data-cf="menos" data-c="' + esc(x.codigo) + '" aria-label="tirar uma" style="' + B + 'border:1px solid #c9d1db;background:#fff"' + (x.contadas < 1 ? ' disabled' : '') + '>−</button><span style="min-width:74px;text-align:center"><b style="font-size:20px">' + x.contadas + '</b> de ' + x.lista + '</span><button type="button" data-cf="mais" data-c="' + esc(x.codigo) + '" aria-label="contar mais uma" style="' + B + 'border:1px solid #c9d1db;background:#fff"' + (x.contadas >= x.lista ? ' disabled' : '') + '>+</button></div>'; }).join('');
       if(a.fora.length) h += '<h3 style="font-size:16px;margin:14px 0 6px;color:#c62828">Estavam aqui e não estão na lista</h3>' + a.fora.map(function(x){ return '<div style="font-size:15px">' + esc(x.texto) + '</div>'; }).join('');
       h += '<div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:16px"><button type="button" data-cf="terminar" style="' + B + 'border:0;background:#1e6b32;color:#fff">Terminei de bipar</button><button type="button" data-cf="cancelar" style="' + B + 'border:1px solid #c62828;background:#fff;color:#c62828">' + (CANC ? 'Toque de novo para cancelar' : 'Cancelar a conferência') + '</button></div>';
     } else {
@@ -76,7 +77,7 @@
     if(k === 'fechar') return fechar();
     if(k === 'cancelar' && !CANC){ CANC = true; MSG = { t:'O que foi bipado nesta conferência se perde. Toque de novo em Cancelar para confirmar.' }; return desenhar(); }
     CANC = false; if(BOTAO) return; BOTAO = true;
-    if(k === 'mais' || k === 'menos') r = await pedir('contar', { codigo:b.getAttribute('data-c'), quantidade:+b.getAttribute('data-n') });
+    if(k === 'mais' || k === 'menos') r = await pedir('contar', function(){ var c = b.getAttribute('data-c'), x = ((S && S.aberta && S.aberta.antigas) || []).filter(function(y){ return y.codigo === c; })[0] || { contadas:0, lista:0 }; return { codigo:c, quantidade:Math.max(0, Math.min(x.lista, x.contadas + (k === 'mais' ? 1 : -1))) }; });
     else r = await pedir(k);
     BOTAO = false;
     if(r.erro){ MSG = { t:r.erro }; som(false); }

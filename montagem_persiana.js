@@ -212,6 +212,11 @@ function noCarrinho(db){
   db.prepare("SELECT sku, COUNT(*) n FROM persiana WHERE situacao='montada' GROUP BY sku").all().forEach(r => { m[String(r.sku).toUpperCase()] = r.n; });
   return m;
 }
+/* As numeradas deste SKU que so a etiqueta revisa: no carrinho, com problema
+   (consertada) ou retirada na conferencia (achada depois). */
+function porRevisar(db, sku){
+  return db.prepare("SELECT COUNT(*) n FROM persiana WHERE UPPER(sku)=? AND situacao IN ('montada','problema','retirada')").get(String(sku).toUpperCase()).n;
+}
 /* O que os lotes abertos JA tiraram de cada lado (③ REVISAO, 25/11/2026): a
    persiana com a etiqueta de SKU ja bipada (o ①), com o tecido (②), com o
    tubo (③). A lista do corte desconta so isso — o resto do lote ainda esta na
@@ -347,4 +352,4 @@ function revisaoApagada(db, revisao_id, porDefeito){
   catch(e){ if(!/no such table/.test(e.message)) throw e; }
 }
 
-module.exports = { linhaDaFila, ehSerieSql, numeradaNoCaminho, paraEmbalar, embalada, cancelarLote, Recusa, garantirSchema, paraRevisar, revisada, revisaoApagada, comProblema, emMontagemBipado, reservado, aberto, iniciar, bipar, cancelar, noCarrinho, emMontagem, porEtiqueta, cabe, doDia };
+module.exports = { linhaDaFila, ehSerieSql, numeradaNoCaminho, porRevisar, paraEmbalar, embalada, cancelarLote, Recusa, garantirSchema, paraRevisar, revisada, revisaoApagada, comProblema, emMontagemBipado, reservado, aberto, iniciar, bipar, cancelar, noCarrinho, emMontagem, porEtiqueta, cabe, doDia };

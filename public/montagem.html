@@ -349,7 +349,7 @@ async function enviarDefeito(motivo, obs){
   cur.enviando=true; mostrarCancelar();
   var err=document.getElementById('defErr');
   try{
-    const resp=await fetch('/api/montagem/defeito',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({codigo:cur.codigo,motivo:motivo,obs:obs,segundos:seg,serie:cur.serie||undefined})});
+    const resp=await fetch('/api/montagem/defeito',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({codigo:cur.codigo,motivo:motivo,obs:obs,segundos:seg,pagina:2,serie:cur.serie||undefined})});
     const r=await resp.json();
     if(r && r.erro){ cur.enviando=false; mostrarCancelar(); if(err) err.textContent=r.erro; beep(false); return; }
     clearInterval(tick); tick=null; emb=null; bipePerdido=null; fecharDefeito(); mostrarFora(); keep();

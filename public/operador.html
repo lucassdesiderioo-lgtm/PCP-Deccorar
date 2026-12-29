@@ -403,7 +403,7 @@ async function finish(){
          revisao volta a correr e a pessoa responde. */
       emRev=cur; renderTiles(); abrirRev(cur); rapidoDemais(seg, 0);
       var av=document.getElementById('rapAviso');
-      av.innerHTML='Chegou persiana montada deste SKU com etiqueta numerada. A que você revisou é peça antiga, sem número?<br><button type="button" id="semNumFim" style="margin-top:10px;min-height:48px;padding:0 20px;border-radius:9px;border:1px solid #c9d1db;background:#fff;color:#3b4552;font-size:15px;font-weight:700">Sim, sem número — terminar</button><br>Se ela tem etiqueta numerada, cancele a revisão e bipe a etiqueta.';
+      av.innerHTML='Há persiana deste SKU com etiqueta numerada por revisar. A que você revisou é peça antiga, sem número?<br><button type="button" id="semNumFim" style="margin-top:10px;min-height:48px;padding:0 20px;border-radius:9px;border:1px solid #c9d1db;background:#fff;color:#3b4552;font-size:15px;font-weight:700">Sim, sem número — terminar</button><br>Se ela tem etiqueta numerada, cancele a revisão e bipe a etiqueta.';
       document.getElementById('semNumFim').onclick=function(){ if(emRev!==cur) return; cur.semNumero=true; finish(); };
       return;
     }

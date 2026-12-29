@@ -87,7 +87,7 @@
   "R-CRR-04": "f7f71f0eadfb8c00",
   "R-CRR-05": "8e638877409e3931",
   "R-EMB-01": "22ad1a743cbde25d",
-  "R-EMB-02": "71dec0dcb80242b6",
+  "R-EMB-02": "aef0dc80f74ea306",
   "R-EMB-03": "ac98d7177936c841",
   "R-EMB-04": "32ce706aa0f191b3",
   "R-EMB-05": "5a0e9832fea40533",
@@ -404,7 +404,8 @@
     "28/12/2026 — O conserto do número de Hoje (23/12/2026) está no ar.",
     "29/12/2026 — O Hoje vem na ordem das coletas, a mesma da Etiqueta de Venda e da Embalagem. O cartão e o topo dizem quantas persianas montadas já esperam no carrinho da revisão.",
     "29/12/2026 — Entrou o botão \"Conferir a bancada\": bipe todas as persianas do carrinho; o que não for achado, o Supervisor tira da lista.",
-    "29/12/2026 — Com persiana montada daquele SKU no carrinho, bipar o SKU ou tocar no cartão pede a etiqueta numerada. Se a peça é antiga, sem número, toque em \"É peça antiga, sem número\"."
+    "29/12/2026 — Com persiana montada daquele SKU no carrinho, bipar o SKU ou tocar no cartão pede a etiqueta numerada. Se a peça é antiga, sem número, toque em \"É peça antiga, sem número\".",
+    "29/12/2026 — A tela também pede a etiqueta numerada quando há persiana daquele SKU com problema ou retirada na conferência, ainda por revisar."
    ],
    "situacao": "rascunho"
   },
@@ -439,7 +440,8 @@
     "28/12/2026 — A tela ficou com dois lados, como a da Revisão: à esquerda o bipe e a peça que você está embalando, à direita a lista, que agora começa no alto. Cada produto é um cartão com a medida em letra grande. O lado do bipe fica parado enquanto a lista rola, e o total de embaladas do dia foi para o alto da tela. Com o tablet em pé, a lista fica embaixo do bipe: use o tablet deitado.",
     "29/12/2026 — A persiana com etiqueta numerada só embala pela etiqueta dela e só se ela mesma foi revisada; comece e termine pela mesma etiqueta. O SKU comum vale para a peça antiga, sem número. A peça com defeito que volta é a que você bipou.",
     "29/12/2026 — Entrou o botão \"Conferir a bancada\": bipe o que está na mesa (a peça sem número se conta nos botões); o que não for achado, o Supervisor tira da lista. O estoque não muda.",
-    "29/12/2026 — Na conferência da bancada, o \"Terminei de bipar\" guarda o que faltou, mesmo que as outras peças sejam embaladas antes de o Supervisor confirmar."
+    "29/12/2026 — Na conferência da bancada, o \"Terminei de bipar\" guarda o que faltou, mesmo que as outras peças sejam embaladas antes de o Supervisor confirmar.",
+    "29/12/2026 — Se o tablet disser que a tela está desatualizada, recarregue a página: é a versão antiga, que não sabe qual persiana está na mão."
    ],
    "situacao": "rascunho"
   },

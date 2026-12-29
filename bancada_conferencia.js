@@ -68,6 +68,14 @@ function abrir(r){ if(!r) return null; for(const k of ['foto','achadas','contada
 const pegar = (db, id) => abrir(db.prepare('SELECT * FROM bancada_conferencia WHERE id=?').get(+id));
 const aberta = (db, l) => abrir(db.prepare("SELECT * FROM bancada_conferencia WHERE local=? AND situacao='aberta' ORDER BY id DESC LIMIT 1").get(l));
 
+/* As linhas antigas da foto que sairam da fila APAGADAS ("Tirar da fila",
+   "Desfazer"), e nao embaladas: a que sai por ali depois do "Terminei" e a
+   fantasma, e nao se cobra de novo da peca contada (③ REVISAO, rodada 2). */
+function apagadas(db, c){
+  const m = {}, q = db.prepare('SELECT 1 FROM fila WHERE id=?');
+  c.foto.filter(x => !x.serie).forEach(x => { if(!q.get(x.fila_id)) m[x.codigo] = (m[x.codigo] || 0) + 1; });
+  return m;
+}
 /* O que falta achar: a foto que CONTINUA na lista, menos o achado. Da peca
    antiga nao se sabe qual e qual: sai a mais velha (a recente e a que esta na
    mesa), a regra do ajuste da fila de 04/11/2026. */
@@ -78,8 +86,8 @@ function faltando(db, c){
      guarda QUANTAS por SKU: as embaladas saem pela linha mais velha. */
   const cong = c.faltou ? JSON.parse(c.faltou) : null;
   if(cong){
-    const agora = new Set(lista(db, c.local).map(chave)), out = c.foto.filter(x => x.serie && cong.series.indexOf(chave(x)) >= 0 && agora.has(chave(x)));
-    for(const k of Object.keys(cong.antigas)) out.push(...c.foto.filter(x => !x.serie && x.codigo === k && agora.has(chave(x))).slice(0, cong.antigas[k]));
+    const agora = new Set(lista(db, c.local).map(chave)), sum = apagadas(db, c), out = c.foto.filter(x => x.serie && cong.series.indexOf(chave(x)) >= 0 && agora.has(chave(x)));
+    for(const k of Object.keys(cong.antigas)) out.push(...c.foto.filter(x => !x.serie && x.codigo === k && agora.has(chave(x))).slice(0, Math.max(0, cong.antigas[k] - ((sum[k] || 0) - (cong.apagadas[k] || 0)))));
     return out;
   }
   const agora = new Set(lista(db, c.local).map(chave)), ach = new Set(c.achadas), antigas = {}, out = [];
@@ -181,7 +189,7 @@ function terminar(db, l, quem){
   const c = aberta(db, l), p = pessoa(quem);
   if(!c) throw new Recusa('Nenhuma conferência aberta aqui.', 409);
   const f = faltando(db, c);
-  const cong = { series:f.filter(x => x.serie).map(chave), antigas:{} };
+  const cong = { series:f.filter(x => x.serie).map(chave), antigas:{}, apagadas:apagadas(db, c) };
   f.filter(x => !x.serie).forEach(x => { cong.antigas[x.codigo] = (cong.antigas[x.codigo] || 0) + 1; });
   db.prepare(`UPDATE bancada_conferencia SET faltou=?, situacao=?, terminada_em=datetime('now','localtime'), terminada_por=?, terminada_por_id=? WHERE id=?`)
     .run(JSON.stringify(cong), f.length ? 'aguardando' : 'fechada', p.nome, p.id, c.id);

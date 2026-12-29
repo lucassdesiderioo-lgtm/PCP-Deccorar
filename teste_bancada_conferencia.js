@@ -179,7 +179,22 @@ eq('...e a peça antiga, dita sem número, revisa', ch('POST', '/api/revisao', {
 sb = saldo('BEGE'); r = embalar({ codigo:'BEGE', pagina:undefined });
 eq('página antiga (sem o marcador) com numerada do SKU em andamento: recusada', [r.status, r.body.motivo, saldo('BEGE')], [409, 'recarregar', sb]);
 eq('...a página nova embala a peça antiga', embalar({ codigo:'BEGE' }).status, 200);
+r = ch('POST', '/api/montagem/defeito', { codigo:'BEGE', motivo:'Mancha' }, ANA);
+eq('"Peça com defeito" da página antiga, com numerada no caminho: recusada', [r.status, r.body.motivo], [409, 'recarregar']);
 revisar(11); embalar({ codigo:ps[11] });
+/* rodada 2: a retirada (ou com problema) também não se revisa pelo SKU */
+for(const s of ['retirada', 'problema']){
+  db.prepare('UPDATE persiana SET situacao=? WHERE codigo=?').run(s, ps[11]);
+  eq('com uma numerada '+s+', o SKU também pergunta', ch('POST', '/api/revisao', { codigo:'BEGE', segundos:60 }, RUI).body.motivo, 'tem_numerada');
+}
+ok('...e a frase diz para recarregar a página, se a peça não tem número', /recarregue a página/.test(ch('POST', '/api/revisao', { codigo:'BEGE', segundos:60 }, RUI).body.erro));
+db.prepare("UPDATE persiana SET situacao='embalada' WHERE codigo=?").run(ps[11]);
+/* rodada 2: a fantasma que saiu por outra porta não é cobrada da peça contada */
+db.exec("DELETE FROM fila"); for(let i = 0; i < 3; i++) db.prepare("INSERT INTO fila (codigo,modo) VALUES ('CINZA','estoque')").run();
+emb0(); ch('POST', '/api/bancada/embalagem/contar', { codigo:'CINZA', quantidade:1 }, ANA); eq('3 na lista, 1 contada: faltam 2', fimE(), 2);
+db.exec("DELETE FROM fila WHERE id IN (SELECT id FROM fila WHERE codigo='CINZA' ORDER BY id LIMIT 2)");
+eq('as 2 fantasmas saíram pela Mesa: a contada fica', [confirma().retiradas.length, db.prepare("SELECT COUNT(*) n FROM fila WHERE codigo='CINZA'").get().n], [0, 1]);
+db.exec("DELETE FROM fila");
 
 console.log('\n── 3 e 4. as montadas à vista, e a ordem das coletas ──');
 db.exec("DELETE FROM fila; UPDATE skus SET estoque=0;");
