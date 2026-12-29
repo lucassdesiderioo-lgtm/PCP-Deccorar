@@ -2,8 +2,8 @@
 tela: 107
 titulo: Montagem
 situacao: pronta
-atualizada_em: 2026-11-25
-cartoes: 
+atualizada_em: 2026-12-29
+cartoes: R-BAN-02, R-BAN-03
 parametros: 
 ---
 
@@ -21,7 +21,7 @@ A persiana montada vai sozinha para o carrinho da revisão.
 - **Ver a semana**: o quadro do que falta, dia a dia, só para ler.
 
 ## O que a tela mostra
-À direita, a lista do que montar: Hoje em vermelho, depois os próximos dias, depois o alvo. O número já desconta o que está montado esperando no carrinho da revisão. Cada cartão diz o que há cortado na prateleira; sem tecido ou sem tubo, ele fica em âmbar e não deixa começar.
+À direita, a lista do que montar: Hoje em vermelho, na ordem das coletas da Etiqueta de Venda, depois os próximos dias, depois o alvo. O número já desconta o que está montado esperando no carrinho da revisão. Cada cartão diz o que há cortado na prateleira; sem tecido ou sem tubo, ele fica em âmbar e não deixa começar.
 
 À esquerda, a montagem na mão: uma tabela com os quatro bipes de cada peça, e no fim o tempo por peça ao lado da sua média.
 
@@ -37,5 +37,8 @@ Na montagem em lote, a pessoa trabalha nas peças ao mesmo tempo; o tempo por pe
 
 **Quem imprime as etiquetas de SKU em série?** O Supervisor, na aba Etiquetas da produção do Planejamento.
 
+**Alguém deixou uma montagem aberto e foi embora.** O Supervisor cancela no Planejamento, na aba Etiquetas da produção.
+
 ## Mudanças
 - 25/11/2026 — tela nova: a montagem da persiana com a etiqueta de SKU em série, o tecido e o tubo
+- 29/12/2026 — o Hoje vem na ordem das coletas, e o Supervisor pode cancelar o que alguém deixou aberto

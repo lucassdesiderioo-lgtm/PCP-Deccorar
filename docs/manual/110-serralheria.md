@@ -2,8 +2,8 @@
 tela: 110
 titulo: Serralheria
 situacao: pronta
-atualizada_em: 2026-11-25
-cartoes: 
+atualizada_em: 2026-12-29
+cartoes: R-BAN-02, R-BAN-03
 parametros: 
 ---
 
@@ -24,7 +24,7 @@ O tubo cortado vai para a prateleira da sua medida (serve para qualquer cor), e 
 - **Ver a semana**: o quadro do que falta, dia a dia, só para ler.
 
 ## O que a tela mostra
-À direita, a lista: Hoje em vermelho, depois os próximos dias, depois o alvo. O cartão é a medida da persiana (Tubo 1,50), com o tubo da ficha técnica, a medida de corte e os SKUs que ele serve. O número já desconta o que está cortado na prateleira.
+À direita, a lista: Hoje em vermelho, na ordem das coletas da Etiqueta de Venda, depois os próximos dias, depois o alvo. O cartão é a medida da persiana (Tubo 1,50), com o tubo da ficha técnica, a medida de corte e os SKUs que ele serve. O número já desconta o que está cortado na prateleira.
 
 À esquerda, o corte na mão, as etiquetas já bipadas e, no fim, o tempo por peça ao lado da sua média.
 
@@ -38,5 +38,8 @@ Só o tubo leva etiqueta. A base é cortada junto e vai sem etiqueta.
 
 **Quem imprime o maço de tubo?** O Supervisor, na aba Etiquetas da produção do Planejamento.
 
+**Alguém deixou um corte aberto e foi embora.** O Supervisor cancela no Planejamento, na aba Etiquetas da produção.
+
 ## Mudanças
 - 25/11/2026 — tela nova: o corte de tubo e base pela lista do planejamento, com o maço de etiquetas em branco
+- 29/12/2026 — o Hoje vem na ordem das coletas, e o Supervisor pode cancelar o que alguém deixou aberto
