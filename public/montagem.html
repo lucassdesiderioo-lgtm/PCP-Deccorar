@@ -198,7 +198,7 @@ async function carregarFila(){
 function sendoTxt(x){ return x.sendo&&x.sendo.length ? ' · '+plural(x.sendo.length,'sendo embalada','sendo embaladas')+' por '+esc(x.sendo.join(', ')) : ''; }
 /* Os grupos do vermelho, com o nome que a 201 usa. */
 function tituloGrupo(g,p){
-  if(g.tipo==='atrasada') return '⚠ Atrasada — o prazo do ML já passou';
+  if(g.tipo==='atrasada') return '⚠ Atrasada — a saída já passou';
   if(g.tipo==='coleta') return '🟣 Coleta '+esc(g.inicio)+' – '+esc(g.fim)+(g.passou?' <span class="selo par">a janela passou</span>':(g.da_vez?' <span class="selo vez">a da vez</span>':''));
   if(g.tipo==='coleta_sem') return '🚚 Coleta sem horário marcado';
   if(g.tipo==='agencia') return '🚗 Agência';

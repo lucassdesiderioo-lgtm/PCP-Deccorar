@@ -142,10 +142,17 @@ function pedidoPorGrupo(db){
       passou:b.estado === 'passou', da_vez:!!b.da_vez })))
     .concat([{ chave:'coleta_sem', tipo:'coleta_sem' }, { chave:'agencia', tipo:'agencia' },
       { chave:'proxima', tipo:'proxima', data:ate, rotulo:rotulo(db, ate, h) }]);
+  /* A ATRASADA É A DA 201 (fila_dia.ATRASADA, R-SEQ-05, 29/12/2026): a venda
+     marcada numa coleta de hoje é dessa coleta, mesmo de prazo vencido; a de
+     coleta de dia anterior, ou subida antes do último dia de coleta, sem data,
+     é atrasada; a agência só pela data. Banco sem as colunas: a régua de antes. */
+  const regra201 = cols.has('modalidade') && cols.has('horario_id') && cols.has('data');
+  const ATR = regra201 ? `CASE WHEN ${require('./fila_dia').ATRASADA('l', saidaAnterior(db, h))} THEN 1 ELSE 0 END` : '0';
   const chaveDe = r => {
     if(r.desp && r.desp > h) return 'proxima';
-    if(r.desp && r.desp < h) return 'atrasada';
-    if(r.mod === 'coleta') return ids.has(r.hor) ? 'coleta:' + r.hor : 'coleta_sem';
+    if(r.mod === 'coleta' && ids.has(r.hor)) return 'coleta:' + r.hor;
+    if(regra201 ? r.atr : (r.desp && r.desp < h)) return 'atrasada';
+    if(r.mod === 'coleta') return 'coleta_sem';
     return 'agencia';
   };
   const porSku = new Map(), semData = new Map();
@@ -157,12 +164,12 @@ function pedidoPorGrupo(db){
       m.set(k, (m.get(k) || 0) + n);
     }
   };
-  const CAMPOS = `l.despachar_em desp, ${MOD} mod, ${HOR} hor`;
+  const CAMPOS = `l.despachar_em desp, ${MOD} mod, ${HOR} hor, ${ATR} atr`;
   for(const r of db.prepare(`SELECT l.codigo c, ${CAMPOS}, COUNT(*) n FROM lote l
-      WHERE ${regua('l', ate)} AND NOT COALESCE(${VARIAS('l')},0) GROUP BY UPPER(l.codigo), desp, mod, hor`).all()) soma(r.c, r, r.n);
+      WHERE ${regua('l', ate)} AND NOT COALESCE(${VARIAS('l')},0) GROUP BY UPPER(l.codigo), desp, mod, hor, atr`).all()) soma(r.c, r, r.n);
   for(const r of db.prepare(`SELECT i.codigo c, ${CAMPOS}, SUM(MAX(1, COALESCE(i.qtd,1))) n
       FROM lote_item i JOIN lote l ON l.id=i.lote_id
-      WHERE ${regua('l', ate)} AND ${VARIAS('l')} GROUP BY UPPER(i.codigo), desp, mod, hor`).all()) soma(r.c, r, r.n);
+      WHERE ${regua('l', ate)} AND ${VARIAS('l')} GROUP BY UPPER(i.codigo), desp, mod, hor, atr`).all()) soma(r.c, r, r.n);
   return { grupos, porSku, semData, ate, hoje:h };
 }
 
