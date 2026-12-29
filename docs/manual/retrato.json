@@ -97,7 +97,7 @@
   "R-EMB-09": "fc5292da3309196a",
   "R-EMB-10": "754dc6056b8f74df",
   "R-EMB-11": "c17a99ab6f2c2a88",
-  "R-EMB-12": "74c304743ee80cd0",
+  "R-EMB-12": "aeba07a109a284be",
   "R-EMB-13": "6e0686a9edc44521",
   "R-ENT-01": "8c1d2c458828596a",
   "R-ENT-02": "228705614c79542f",
@@ -449,7 +449,8 @@
     "29/12/2026 — A peça com etiqueta numerada é reservada exatamente ela; a ordem de escolha vale só para a peça sem número.",
     "29/12/2026 — Conferir a bancada e a etiqueta numerada estão no ar. Se a tela ainda for a antiga, recarregue o tablet.",
     "29/12/2026 — A atrasada do vermelho é a mesma da Etiqueta de Venda: a venda de uma coleta que já passou, mesmo sem data de despacho, aparece no grupo das atrasadas; a venda marcada numa coleta de hoje fica no grupo dessa coleta.",
-    "29/12/2026 — O título do grupo das atrasadas diz \"a saída já passou\", porque ali também entra a venda sem data de despacho."
+    "29/12/2026 — O título do grupo das atrasadas diz \"a saída já passou\", porque ali também entra a venda sem data de despacho.",
+    "29/12/2026 — No ar: as atrasadas da lista são as mesmas da Etiqueta de Venda."
    ],
    "situacao": "rascunho"
   },
