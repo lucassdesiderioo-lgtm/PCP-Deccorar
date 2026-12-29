@@ -27,7 +27,7 @@ h1{font-size:17px;margin:0}.hdia{font-size:13px;color:var(--muted)}.hesp{flex:1}
 .chip{font:600 13px ui-monospace,monospace;padding:4px 8px;border-radius:8px;background:#e7f5eb;color:var(--green);border:1px solid #a9d8b4}
 .aviso{background:#fbe9e8;border:1px solid #efb1ad;color:#8e1f1f;border-radius:10px;padding:10px 12px;font-size:15px;font-weight:600}
 .aviso.okk{background:#e7f5eb;border-color:#a9d8b4;color:var(--green)}
-.espera{font-size:15px;font-weight:700;color:var(--blue);text-align:center;min-height:20px}
+.espera{font-size:15px;line-height:16px;font-weight:700;color:var(--blue);text-align:center;min-height:16px;margin:-7px 0}
 .caixa{border:1px solid var(--line);border-radius:12px;padding:12px;display:flex;flex-direction:column;gap:8px}
 .caixa select{font-size:16px;padding:10px;border-radius:10px;border:1px solid var(--line);min-height:48px}
 .entrada{display:flex;gap:10px;align-items:center;font-size:14px;color:var(--amber);font-weight:700;border:1px dashed #e7cb8c;border-radius:10px;padding:10px 12px}

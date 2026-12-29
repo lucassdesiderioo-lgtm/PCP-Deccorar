@@ -59,7 +59,7 @@ CORTE.iniciar(db, { tipo:'tecido', item:B, quantidade:10, etiqueta:cod('TC', 21)
 CORTE.iniciar(db, { tipo:'tubo', item:'c2:147', quantidade:10, etiqueta:cod('TB', 21) }, P.SUP); for(let i = 22; i <= 30; i++) CORTE.bipar(db, cod('TB', i), P.SUP);
 H.lancar(db, hoje, { coletas:[{ inicio:'10:15', fim:'11:30' }] }, P.ANA, 'tela');
 const cs = H.dia(db, hoje).coletas;
-for(let k = 1; k <= 40; k++) db.prepare("INSERT INTO lote (codigo,buyer,nf,packId,codes,estagio,data,despachar_em,modalidade,horario_id) VALUES (?,?,?,?,?,'pendente',?,?,'coleta',?)").run(k % 2 ? B : Z, 'C' + k, '' + k, 'P' + k, '["P' + k + '"]', hoje, hoje, cs[0].id);
+for(let k = 1; k <= 90; k++) db.prepare("INSERT INTO lote (codigo,buyer,nf,packId,codes,estagio,data,despachar_em,modalidade,horario_id) VALUES (?,?,?,?,?,'pendente',?,?,'coleta',?)").run(k % 2 ? B : Z, 'C' + k, '' + k, 'P' + k, '["P' + k + '"]', hoje, hoje, cs[0].id);
 require('./urgencia').aplicar(db, hoje);
 
 (async () => {
@@ -69,9 +69,9 @@ require('./urgencia').aplicar(db, hoje);
   const ctx = await br.newContext(pw.devices['iPad (gen 7) landscape']);
   const erros = [], esp = ms => new Promise(r => setTimeout(r, ms));
   /* REDE: a demora de cada POST e GET da bancada, e o POST que cai. */
-  const REDE = { post:0, get:0, cai:0, depois:false, posts:[] };
+  const REDE = { post:0, get:0, cai:0, caiGet:0, depois:false, posts:[] };
   const abrir = async t => {
-    REDE.post = REDE.get = REDE.cai = 0; REDE.depois = false; REDE.posts = [];
+    REDE.post = REDE.get = REDE.cai = REDE.caiGet = 0; REDE.depois = false; REDE.posts = [];
     const p = await ctx.newPage(); p.on('pageerror', e => erros.push(t + ': ' + e.message));
     await p.route(u => /\/api\/producao\/(corte|montagem)/.test(u.pathname), async r => {
       const post = r.request().method() === 'POST';
@@ -79,6 +79,7 @@ require('./urgencia').aplicar(db, hoje);
       await esp(post ? REDE.post : REDE.get);
       try{
         if(post && REDE.cai){ REDE.cai--; if(REDE.depois) await r.fetch(); return await r.abort(); }
+        if(!post && REDE.caiGet){ REDE.caiGet--; return await r.abort(); }
         await r.continue();
       }catch(e){}
     });
@@ -121,12 +122,12 @@ require('./urgencia').aplicar(db, hoje);
     await escolher(p, item, 3); await bipa(p, cod(T, 6)); await esp(600);
     REDE.post = 500; REDE.cai = 1; await bipa(p, cod(T, 7)); await bipa(p, cod(T, 8)); await esp(1500); await pronto(p);
     let e = await txt(p, '.esq');
-    ok('a queda diz as duas que não entraram', /Sem conexão/.test(e) && /7\b/.test(e) && /8\b/.test(e), e);
+    ok('a queda diz as duas que não entraram', /A conexão caiu/.test(e) && /7\b/.test(e) && /8\b/.test(e), e);
     REDE.post = 0; await bipa(p, cod(T, 7)); await esp(700); e = await txt(p, '.esq');
     ok('...e a lista encolhe conforme são bipadas', /não entr/.test(e) && /[^0-9]8\b/.test(e.split('não entr')[1]) && !/ 7\b/.test(e.split('não entr')[1].split('\n')[0]), e);
     /* gravou e a resposta se perdeu, no ultimo bipe: o corte fechou */
     REDE.cai = 1; REDE.depois = true; await bipa(p, cod(T, 8)); await esp(900); e = await txt(p, '.esq');
-    ok('gravado sem resposta: a tela diz que fechou e não abre outro corte', !abertoC() && /gravad/.test(e) && !/INÍCIO/.test(e), e);
+    ok('gravado sem resposta: a tela diz que fechou e não abre outro corte', !abertoC() && /o corte fechou/.test(e) && !/INÍCIO/.test(e), e);
     limpar();
 
     /* o redesenho nao apaga o codigo pela metade */
@@ -144,6 +145,43 @@ require('./urgencia').aplicar(db, hoje);
     ok('o cancelar espera o bipe, e pede confirmação pelas etiquetas', /2 etiquetas bipadas voltam/.test(e), e + ' ' + REDE.posts);
     await p.click('[data-acao=cancelar]'); await esp(1200); eq('...e aí cancela', abertoC(), null);
     limpar(); await p.close();
+
+    console.log('\n── 108, a queda completa e o que a revisão achou ──');
+    const novo = async q => { limpar(); await p.reload(); await p.waitForSelector('[data-item]'); await escolher(p, item, q); };
+    p = await abrir(tela); await escolher(p, item, 5); await bipa(p, cod(T, 11)); await esp(400);
+    /* cai o bipe E a leitura; a 12 gravou, a 13 esperava */
+    REDE.post = 300; REDE.cai = 1; REDE.caiGet = 1; REDE.depois = true; await bipa(p, cod(T, 12)); await bipa(p, cod(T, 13)); await esp(900); e = await txt(p, '.esq');
+    ok('sem a leitura, diz que a 12 está em dúvida e que a 13 não entrou', /não sei se (o )?tecido 12 entrou/i.test(e) && /não entrou: tecido 13/.test(e), e);
+    REDE.depois = false; REDE.cai = 1; await bipa(p, cod(T, 13)); await esp(1200); e = await txt(p, '.esq');
+    ok('a dúvida se resolve antes do próximo, e a que caiu não é dada por gravada', !/em dúvida|não sei/i.test(e) && /não entrou: tecido 13/.test(e) && !/foi gravado/.test(e), e);
+    eq('...o banco confirma', abertoC().pecas.map(x => x.codigo), [cod(T, 11), cod(T, 12)]);
+    /* a que nao gravou, em duvida, e resolvida sozinha */
+    REDE.cai = 1; REDE.caiGet = 1; await bipa(p, cod(T, 14)); await esp(5500); e = await txt(p, '.esq');
+    ok('a tela tenta de novo sozinha e diz que a 14 não entrou', /tecido 14/.test(e) && !/não sei/i.test(e), e);
+    /* o Supervisor cancelou enquanto a rede caiu */
+    CORTE.cancelar(db, P.ANA); REDE.cai = 1; await bipa(p, cod(T, 15)); await esp(900); e = await txt(p, '.esq');
+    ok('corte cancelado pelo Supervisor não é dado por gravado', !/gravad/.test(e) && /não está mais aberto/.test(e) && !/INÍCIO/.test(e), e);
+    /* fechou e a resposta e a leitura se perderam */
+    await novo(2); REDE.post = 0; await bipa(p, cod(T, 11)); await esp(400); REDE.cai = 1; REDE.caiGet = 1; REDE.depois = true; await bipa(p, cod(T, 12)); await esp(400);
+    await bipa(p, cod(T, 13)); await esp(800); e = await txt(p, '.esq');
+    ok('fechado sem ninguém ver: o bipe seguinte não abre outro corte', !abertoC() && !/INÍCIO/.test(e) && /o corte fechou/.test(e), e);
+    /* o fim da peca unica com a lista demorando */
+    REDE.depois = false; await novo(1); REDE.get = 2500; await bipa(p, cod(T, 14)); await esp(500);
+    ok('a tela sai do INÍCIO assim que o bipe grava, sem esperar a lista', !/INÍCIO/.test(await txt(p, '.esq')));
+    await p.waitForTimeout(300); await bipa(p, cod(T, 14)); await esp(500); eq('o FIM entra com a lista ainda carregando', abertoC(), null); REDE.get = 0;
+    /* duas perdidas seguidas */
+    await novo(5); await bipa(p, cod(T, 15)); await esp(400); REDE.post = 700;
+    for(let i = 0; i < 2; i++){ await p.click('[data-acao=perda]'); await p.click('[data-acao=perdaOk]'); } await esp(2000);
+    eq('duas peças perdidas seguidas contam as duas', abertoC().perdidas, 2);
+    /* cancelado, e a resposta se perdeu: a tela nao fica pronta para outro corte */
+    await novo(2); REDE.post = 0; await bipa(p, cod(T, 16)); await esp(400); await p.click('[data-acao=cancelar]'); await esp(200);
+    REDE.cai = 1; REDE.depois = true; await p.click('[data-acao=cancelar]'); await esp(500); await bipa(p, cod(T, 16)); await esp(500); REDE.depois = false;
+    eq('cancelado sem resposta: o próximo bipe não abre outro corte', [abertoC(), /INÍCIO/.test(await txt(p, '.esq'))], [null, false]);
+    /* a lista das que nao entraram nao passa para outro item */
+    await novo(3); REDE.post = 300; await bipa(p, cod(T, 1)); await bipa(p, cod(T, 16)); await esp(1200);
+    ok('a que esperava atrás da recusa aparece', /não entrou: tecido 16/.test(await txt(p, '.esq')));
+    await p.click('[data-acao=voltar]'); await p.click('[data-item="' + Z + '"]');
+    ok('...e some ao escolher outro item', !/não entr/.test(await txt(p, '.esq'))); limpar(); await p.close();
   }
 
   console.log('\n── 107 Montagem ──');
@@ -159,6 +197,11 @@ require('./urgencia').aplicar(db, hoje);
   await bipa(p, cod('TB', 22)); await esp(1500); await pronto(p);
   await bipa(p, ps[0]); await bipa(p, ps[1]); await esp(2600); await pronto(p); e = await txt(p, '.esq');
   eq('as duas fecham, bipadas em seguida', [abertoM(), /2 persianas montadas/.test(e)], [null, true]);
+  /* o tecido e o ultimo ④ gravados, com a resposta perdida */
+  REDE.post = REDE.get = 0; await escolher(p, B, 1); await esp(400); await bipa(p, ps[3]); await esp(300); REDE.cai = 1; REDE.depois = true; await bipa(p, cod('TC', 24)); await esp(500);
+  ok('o tecido gravado sem resposta não é pedido de novo', /foi gravado/.test(await txt(p, '.esq')) && !/não entr/.test(await txt(p, '.esq')), await txt(p, '.esq'));
+  await bipa(p, cod('TB', 24)); await esp(400); REDE.cai = 1; await bipa(p, ps[3]); await esp(500); REDE.depois = false;
+  eq('a última persiana fechada sem resposta: a tela diz que a montagem fechou', [abertoM(), /a montagem fechou/.test(await txt(p, '.esq'))], [null, true]);
   /* a lista demorada ao abrir a tela nao faz o bipe se perder */
   MONT.iniciar(db, { sku:B, quantidade:1 }, P.ANA); REDE.get = 1500; REDE.post = 0;
   await p.goto(url + '/montagem-persiana.html', { waitUntil:'domcontentloaded' }); await p.waitForSelector('#scan'); await bipa(p, ps[2]); await esp(3800);
