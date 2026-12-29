@@ -49,3 +49,6 @@ parametros: kit_codigo = Código do kit de instalação, emb_minimo_seg = Tempo 
 - 29/12/2026 — Se o tablet disser que a tela está desatualizada, recarregue a página: é a versão antiga, que não sabe qual persiana está na mão.
 - 29/12/2026 — A peça com etiqueta numerada é reservada exatamente ela; a ordem de escolha vale só para a peça sem número.
 - 29/12/2026 — Conferir a bancada e a etiqueta numerada estão no ar. Se a tela ainda for a antiga, recarregue o tablet.
+- 29/12/2026 — A atrasada do vermelho é a mesma da Etiqueta de Venda: a venda de uma coleta que já passou, mesmo sem data de despacho, aparece no grupo das atrasadas; a venda marcada numa coleta de hoje fica no grupo dessa coleta.
+- 29/12/2026 — O título do grupo das atrasadas diz "a saída já passou", porque ali também entra a venda sem data de despacho.
+- 29/12/2026 — No ar: as atrasadas da lista são as mesmas da Etiqueta de Venda.

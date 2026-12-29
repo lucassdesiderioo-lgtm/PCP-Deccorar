@@ -50,5 +50,7 @@ Na montagem em lote, a pessoa trabalha nas peças ao mesmo tempo; o tempo por pe
 - 29/12/2026 — o Hoje vem na ordem das coletas, e o Supervisor pode cancelar o que alguém deixou aberto
 - 29/12/2026 — correção de texto na pergunta sobre a montagem deixada aberta
 - 29/12/2026 — A lista na ordem das coletas está no ar. Se a tela ainda for a antiga, recarregue o tablet.
+- 29/12/2026 — A venda de uma coleta que já passou, mesmo sem data de despacho, conta entre as atrasadas da Etiqueta de Venda, e a persiana dela vem primeiro na lista.
+- 29/12/2026 — O título do grupo das atrasadas diz "a saída já passou", porque ali também entra a venda sem data de despacho.
 - 29/12/2026 — Com a internet lenta, o bipe não se perde mais: ele espera a vez, e a tela diz quais etiquetas não entraram.
 - 29/12/2026 — O que fazer quando a tela diz que está sem conexão ou que o trabalho não está mais aberto.

@@ -4,8 +4,12 @@
 > recomendações"*: P1 a P3 como recomendado) · **no ar desde 18/12/2026**
 > (PR #401; o dono: *"deu tudo certo no deploy"*; ainda não provado com dado
 > real: um dia com duas coletas, a 102 e a 201 lado a lado) ·
-> `teste_embalagem_coletas.js` (29), `teste_embalagem_prioridade.js` (90) ·
+> `teste_embalagem_coletas.js` (44), `teste_embalagem_prioridade.js` (90) ·
 > cartão R-EMB-12 em `docs/regras/estoque.md`; linha em `docs/DECISOES.md`.
+> **CONSERTO de 29/12/2026, no ar desde 29/12/2026 (PR #426):** a atrasada passou a ser a
+> do `fila_dia.ATRASADA` (R-SEQ-05) — a venda de coleta passada sem data vai para
+> o grupo atrasada, e a marcada numa coleta de hoje fica nessa coleta mesmo de
+> prazo vencido; o título do grupo diz "a saída já passou".
 > `REGRA` 🟡 (tela e prioridade, sem estoque, acesso ou schema).
 >
 > **O que mudou na construção** (vale o que está aqui):
