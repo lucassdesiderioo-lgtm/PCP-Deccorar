@@ -46,3 +46,4 @@ parametros: rev_minimo_seg = Tempo mínimo da revisão (segundos)
 - 29/12/2026 — Com persiana montada daquele SKU no carrinho, bipar o SKU ou tocar no cartão pede a etiqueta numerada. Se a peça é antiga, sem número, toque em "É peça antiga, sem número".
 - 29/12/2026 — A tela também pede a etiqueta numerada quando há persiana daquele SKU com problema ou retirada na conferência, ainda por revisar.
 - 29/12/2026 — A pergunta "é peça antiga, sem número?" vem no começo da revisão, e não no fim.
+- 29/12/2026 — Conferir a bancada e a etiqueta numerada estão no ar. Se a tela ainda for a antiga, recarregue o tablet.

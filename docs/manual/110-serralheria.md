@@ -43,3 +43,4 @@ Só o tubo leva etiqueta. A base é cortada junto e vai sem etiqueta.
 ## Mudanças
 - 25/11/2026 — tela nova: o corte de tubo e base pela lista do planejamento, com o maço de etiquetas em branco
 - 29/12/2026 — o Hoje vem na ordem das coletas, e o Supervisor pode cancelar o que alguém deixou aberto
+- 29/12/2026 — A lista na ordem das coletas está no ar. Se a tela ainda for a antiga, recarregue o tablet.

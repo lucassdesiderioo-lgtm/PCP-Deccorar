@@ -290,21 +290,21 @@
 - **Por quê:** o dono, 29/12/2026: *"sempre acontece de ter um acúmulo de coisas nas telas … a lista não bate 100% com o que de fato existe de verdade na prateleira"*.
 - **Exceções:** ao "Terminei" fica gravado o que faltou, e é isso que o Supervisor decide, mesmo que a bancada embale as outras antes; a que andou e voltou à lista não sai. **Não mexe em saldo** e **não trava ninguém** — a tela só diz há quantos dias foi a última. A peça que chega no meio não conta como faltando, e a que está sendo embalada não sai. Da peça antiga sai a linha mais velha. A achada que não está na lista nunca entra na fila por aqui: a tela diz para onde levar (Montagem, Revisão, Embalagem ou estoque), e a sem número vai para a Revisão. A numerada retirada que aparece depois se revisa de novo. Uma conferência aberta por bancada, e não se começa outra com uma esperando decisão.
 - **Teste que trava:** `teste_bancada_conferencia.js` (seção 2) e `teste_bancada_tela.js`.
-- **Status:** construído em 29/12/2026, falta subir.
+- **Status:** no ar desde 29/12/2026 (PR #423); ainda não provado com dado real.
 
 ### R-BAN-02 · A montagem ou o corte largado aberto, o Supervisor cancela
 - **Regra:** a 401 (aba Etiquetas da produção) lista toda montagem e todo corte abertos, com quem e há quanto tempo; quem tem `producao.corrigir` cancela, com motivo, e vai para a auditoria. As etiquetas voltam a ficar livres e o tecido e o tubo voltam à prateleira, como no "Cancelar" da própria pessoa.
 - **Por quê:** só quem abriu podia cancelar; a pessoa ia embora e o material ficava preso para todos (29/12/2026).
 - **Exceções:** a peça já fechada (o 4º bipe) fica montada.
 - **Teste que trava:** `teste_bancada_conferencia.js` (seção 2).
-- **Status:** construído em 29/12/2026, falta subir.
+- **Status:** no ar desde 29/12/2026 (PR #423); ainda não provado com dado real.
 
 ### R-BAN-03 · A fábrica num ritmo só: o Hoje na ordem das coletas, e a Revisão vê o que chegou
 - **Regra:** o "Hoje" da 101, 107, 108 e 110 vem nos grupos da 201 e da 102 — atrasada → cada coleta pelo horário → sem horário → agência → próxima saída —, pela conta única `prioridade_dia.faltaPorGrupo`. O que já está pronto à frente cobre o grupo de cima primeiro, e o SKU de duas coletas aparece nas duas. A 101 diz quantas persianas montadas esperam no carrinho, no cartão e no topo.
 - **Por quê:** o dono, 29/12/2026: *"o ideal é a fábrica inteira trabalhar em um ritmo só, todo mundo focado no principal que é a entrega dentro do prazo"*. Até ali vinha primeiro o SKU com mais peças.
 - **Exceções:** **a soma não muda** (é o Hoje de sempre): o saldo negativo e o sob medida, que não batem com a divisão, vão para o grupo de cima. As montadas só informam, não descontam o que falta revisar. Sem a divisão, um grupo "Hoje".
 - **Teste que trava:** `teste_bancada_conferencia.js` (seções 3 e 4), `teste_embalagem_coletas.js` (29).
-- **Status:** construído em 29/12/2026, falta subir.
+- **Status:** no ar desde 29/12/2026 (PR #423); ainda não provado com dado real.
 
 ---
 
