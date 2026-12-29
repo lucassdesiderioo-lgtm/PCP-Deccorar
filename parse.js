@@ -7,6 +7,7 @@ const {tipoDaPagina,nfDaNota,itensDaFolha,irmaosDe,irmaosDoPacote,etiquetasSemIt
 /* "Estes dois nomes sao a mesma pessoa?" e do nome.js, dono unico: a conferencia
    de NF faz a MESMA pergunta, e duas reguas discordariam sobre o mesmo cliente. */
 const {mesmoCliente} = require('./nome');
+const CAMPOS_ETQ = require('./etiqueta_campos');
 
 /* A DATA LIMITE DE DESPACHO, QUE A ETIQUETA SEMPRE TRAZ.
  *
@@ -304,7 +305,7 @@ async function parsePdf(uint8){
      de uma etiqueta sem "NF:" nao pode ser uma delas (R-CONF-07). */
   const nfsDasEtiquetas=new Set();
   for(let p=1;p<=N;p++){ if(pages[p].type==='label'){ const x=nfDaEtiqueta(pages[p].text); if(x) nfsDasEtiquetas.add(x); } }
-  const orders=[], seen=new Map();
+  const orders=[], seen=new Map(), falhasPorEtiqueta=[];
   for(let p=1;p<=N;p++){
     if(pages[p].type!=='label')continue;
     const t=pages[p].text, lines=pages[p].lines;
@@ -547,7 +548,7 @@ async function parsePdf(uint8){
        Retida, a nota NAO vai junto (danfePage null): nota errada na caixa e
        pior que nota faltando, e quem confere no ML imprime a certa de la.
        Passando, o volume grava o numero da nota, que a etiqueta nao trazia. */
-    let danfePage=null, nfGravada=nf;
+    let danfePage=null, nfGravada=nf, notaRecusada=false;
     if(nf&&danfeByNf[nf]) danfePage=danfeByNf[nf];
     else if(pages[p+1]&&pages[p+1].type==='danfe'){
       const nfNota=nf?null:nfDaNota(pages[p+1].text);
@@ -570,6 +571,7 @@ async function parsePdf(uint8){
         motivoNota.push('a etiqueta nao traz NF, e a nota da pagina seguinte'+(nfNota?' (NF '+nfNota+')':'')
           +' e de um destinatario de '+ufN+', mas a etiqueta vai para '+ufE);
       if(motivoNota.length){
+        notaRecusada=true;   /* a nota esta la: o aviso de etiqueta nao acusa NF (a caixa ja fica retida) */
         motivos.push(motivoNota.join(' · ')+' — confira a nota no Mercado Livre: ela nao sai junto na impressao');
       } else {
         danfePage=p+1;
@@ -599,7 +601,13 @@ async function parsePdf(uint8){
          gravada com menos pecas do que a folha diz (rastrear.js --auditar). */
       leituras:{ bloco: r1?lido:null, item: (r2&&r2.qtd)?r2.qtd:null, crua: crua?crua.total:null },
       buyer:buyer||'(sem nome)',city,nf:nfGravada,packId,venda,envio,codes:[...codes],labelPage:p-1,danfePage:danfePage!=null?danfePage-1:null});
+    /* O QUE ESTA ETIQUETA TRAZ E NAO SE LEU (spec AVISO-ETIQUETA-DIFERENTE,
+       21/12/2026): so conta, nao muda nada do que foi lido acima. Quem decide
+       o que e falha e o etiqueta_campos.js. */
+    falhasPorEtiqueta.push(CAMPOS_ETQ.falhasDaEtiqueta({texto:t, despachoLinha, despacharEm, modalidade,
+      nf:nfGravada, notaRecusada, buyer, city, packId, venda, envio}));
   }
+  orders.falhas=CAMPOS_ETQ.resumir(falhasPorEtiqueta, falhasPorEtiqueta.length);
   /* A CONTA DO PDF (leitura L4): quantas persianas a folha declara contra
      quantas o sistema decidiu gravar. Etiqueta sem item conta 1 — e o que ela
      vira. Vai pendurada no array para o upload mostrar; nao retem ninguem,

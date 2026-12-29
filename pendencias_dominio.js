@@ -59,6 +59,14 @@ const LINHAS = [
     quemTexto:'os cards logo abaixo dizem quem', quemCaixa:'nível Admin',
     ajuda:'SKU fora do cadastro, dúvida na leitura, pacote, formato novo, venda sem etiqueta e PDF cuja conta não fechou',
     contar(db){ const r = require('./exp_route').bloqueados(db); return { n:r.n, desde:r.desde, sem_etiqueta:r.sem_etiqueta }; } },
+  /* A ETIQUETA DO ML COM CAMPO QUE NAO SE LE (spec AVISO-ETIQUETA-DIFERENTE,
+     21/12/2026): uma linha aberta por campo, ate alguem de nivel Admin
+     resolver com motivo. Nada ficou retido: e aviso de que o ML mudou. */
+  { chave:'etiqueta_falha', tela:204, frase:['a etiqueta do Mercado Livre trouxe um campo que o sistema não leu','a etiqueta do Mercado Livre trouxe campos que o sistema não leu'],
+    nome:'Etiqueta do ML com campo que não se lê', perm:[], onde:{ aba:'blq', ancora:'etqFalhaCard' }, aqui:true,
+    quemTexto:'nível Admin', quemCaixa:'nível Admin',
+    ajuda:'o Mercado Livre mudou a etiqueta: avisar o suporte do sistema',
+    contar(db){ return require('./etiqueta_falha_dominio').contar(db); } },
   { chave:'correcoes', tela:204, nome:'Correções', perm:['correcao.executar'], onde:{ aba:'blq', ancora:'corCard' },
     ajuda:'fantasmas, vencidos, caixas sem conferência, canceladas depois da etiqueta e fila velha',
     contar(db){

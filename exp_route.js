@@ -18,6 +18,8 @@ function bloqueadosPendentes(db){
 }
 const QUEM = require('./quem');
 const URGENCIA = require('./urgencia');
+const ETQ_FALHA = require('./etiqueta_falha_dominio');
+const ETQ_CAMPOS = require('./etiqueta_campos');
 module.exports=function(app,db){
   /* SEM LOGIN NADA GRAVA (QUEM-FEZ-E-REVISAO fase 7, 05/11/2026): toda escrita
      registrada neste modulo passa pelo quem.js antes do handler — a de amanha
@@ -544,6 +546,13 @@ module.exports=function(app,db){
       /* E A CONTA QUE NAO FECHA SEM EXPLICACAO TAMBEM FICA (central de
          pendencias, fase 2): o aviso do upload aparecia uma vez e sumia. */
       const ca=gravarContaAberta(orders.conta, fname, orders);
+      /* O QUE A ETIQUETA TRAZ E NAO SE LEU (spec AVISO-ETIQUETA-DIFERENTE,
+         21/12/2026): o aviso vai na resposta, e a pendencia fica gravada ate
+         alguem de nivel Admin resolver. Falhar aqui nao derruba o upload. */
+      let etqFalhas=orders.falhas||[], etqNovas=0, etqAberta=null;
+      try{ etqNovas=ETQ_FALHA.gravar(db, etqFalhas, fname, orders);
+            etqAberta=ETQ_FALHA.abertasDosCampos(db, etqFalhas.map(f=>f.campo)); }
+      catch(e){ console.error('[upload] gravar a falha da etiqueta: '+e.message); }
       /* A URGÊNCIA ENTRA SOZINHA (spec PRODUCAO-SO-DO-PDF, D1, 05/11/2026,
          R-PRD-01): a venda sem estoque deste PDF vira ordem do dia agora, para
          quem quer que suba. Até ali só entrava quando um Admin clicava
@@ -566,6 +575,10 @@ module.exports=function(app,db){
                 quantidade_duvida:qtdDuvida, conta_pdf:orders.conta||null,
                 sem_etiqueta_novas:se.novas, sem_etiqueta_resolvidas:se.resolvidas,
                 conta_aberta_nova:ca,
+                etiqueta_falhas:etqFalhas.map(f=>Object.assign({},f,{frase:ETQ_CAMPOS.frase(f)})),
+                etiqueta_falha_nova:etqNovas,
+                /* null = nao consegui registrar a pendencia (o log diz) */
+                etiqueta_falha_aberta:etqAberta,
                 sem_sku:semsku,bloqueados:bloq,divergencias:divs,coleta,modalidade_duvida:modal,
                 pacotes, folha_nao_fecha:naoFecha, varias_pecas:variasPecas,
                 saida: saida ? Object.assign({id:saida.id, tipo:saida.tipo, rotulo:SAIDAS.rotulo(saida),
@@ -681,6 +694,18 @@ module.exports=function(app,db){
            conta.folha, conta.sistema, conta.resto);
     return 1;
   }
+  /* A ETIQUETA DO ML COM CAMPO QUE NAO SE LE (AVISO-ETIQUETA-DIFERENTE):
+     o card da 204 lista e resolve, com motivo. */
+  ETQ_FALHA.criar(db);
+  app.get('/api/etiquetafalha',(req,res)=>res.json(ETQ_FALHA.abertas(db)));
+  app.post('/api/etiquetafalha/resolver',(req,res)=>{
+    const b=req.body||{};
+    const r=ETQ_FALHA.resolver(db, b.id, String(b.resolucao||''), b.motivo, QUEM.pessoa(req));
+    if(!r.ok) return res.status(r.status).json({erro:r.erro});
+    try{ app.locals.acesso.auditar(req,'expedicao','resolver_etiqueta_falha',r.linha.id,
+      (ETQ_CAMPOS.CAMPOS[r.linha.campo]||r.linha.campo)+' — '+ETQ_FALHA.RESOLUCAO[String(b.resolucao)]+' — '+String(b.motivo||'').trim()); }catch(e){}
+    res.json({ok:true});
+  });
   app.get('/api/contaaberta',(req,res)=>{
     res.json(db.prepare(`SELECT id,pdf,nfs,etiquetas,folha,sistema,resto,visto_em,ultimo_visto_em,
         CAST(julianday(date('now','localtime')) - julianday(date(visto_em)) AS INTEGER) dias
