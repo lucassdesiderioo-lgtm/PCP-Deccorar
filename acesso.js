@@ -1057,6 +1057,7 @@ module.exports = function(app, db){
        admin; RESOLVER fica com a aba Bloqueados, o lugar unico das pendencias
        (decisao do dono), como a modalidade logo acima. */
     if(pre('/api/contaaberta')) return '@admin';   // o PDF cuja conta nao fecha (central, fase 2)
+    if(pre('/api/etiquetafalha')) return '@admin'; // a etiqueta do ML com campo que nao se le (AVISO-ETIQUETA-DIFERENTE)
     if(M !== 'GET' && pre('/api/semetiqueta')) return '@admin';
     if(eq('/api/semetiqueta')) return ['etiqueta.emitir','@admin'];
     if(M !== 'GET' && pre('/api/pacote')) return 'pacote.assinar';

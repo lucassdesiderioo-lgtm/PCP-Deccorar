@@ -314,7 +314,7 @@
     var files = [].slice.call(arquivos || []).filter(function(f){ return /pdf/i.test(f.type) || /\.pdf$/i.test(f.name); });
     if(!files.length || ocupado) return;
     ocupado = true;
-    var nov = 0, rep = 0, rel = 0, bloq = 0, okn = 0, qtd = 0, contas = [], marcadas = 0, outroDia = 0, outraMod = 0, falhas = [], arquivos = [];
+    var nov = 0, rep = 0, rel = 0, bloq = 0, okn = 0, qtd = 0, contas = [], marcadas = 0, outroDia = 0, outraMod = 0, falhas = [], arquivos = [], etq = [], etqAberta = 0, etqSemRegistro = false;
     try{
       for(var i = 0; i < files.length; i++){
         resultado = '<div class="aviso">Lendo ' + (i + 1) + ' de ' + files.length + ' (' + esc(files[i].name) + ') para ' + esc(nomeAlvo(alvo)) + '…</div>'; redesenhar();
@@ -330,6 +330,12 @@
         var j = r.j; okn++;
         nov += j.novos || 0; rep += j.repetidas || 0; rel += j.religadas || 0; bloq += j.bloqueados || 0; qtd += j.quantidade_duvida || 0;
         if(j.conta_pdf && !j.conta_pdf.fecha) contas.push(Object.assign({ nome:files[i].name }, j.conta_pdf));
+        /* a etiqueta com campo que nao se leu (AVISO-ETIQUETA-DIFERENTE): a frase vem pronta do servidor */
+        (j.etiqueta_falhas || []).forEach(function(f){ etq.push(esc(files[i].name) + ': ' + esc(f.frase)); });
+        if((j.etiqueta_falhas || []).length){
+          if(j.etiqueta_falha_aberta == null) etqSemRegistro = true;
+          else etqAberta += j.etiqueta_falha_aberta;
+        }
         if(j.saida && !j.saida.sem_saida){ marcadas += j.saida.marcadas || 0; outroDia += j.saida.outro_dia || 0; outraMod += j.saida.outra_modalidade || 0; }
         if(j.no_pdf) arquivos.push(linhaConta(j.no_pdf, alvo));
         if(j.repetidas_fora && j.repetidas_fora.caixas) pendentes.push({ nome:files[i].name, dado:dado, alvo:alvo, info:j.repetidas_fora, arquivo: j.saida && j.saida.arquivo });
@@ -343,6 +349,7 @@
       if(okn) h += '</div>';
       if(outraMod) h += '<div class="aviso warn">⚠ ' + outraMod + ' etiqueta(s) de outra modalidade (agência num PDF de coleta, ou o contrário) ficaram sem a saída. Confira o PDF.</div>';
       if(falhas.length) h += '<div class="aviso err">' + falhas.map(esc).join('<br>') + '</div>';
+      if(etq.length) h += '<div class="aviso err">🏷️ <b>A etiqueta do Mercado Livre trouxe um campo que o sistema não leu.</b> Nada foi travado, mas o dado entrou vazio. ' + (etqSemRegistro ? 'Não consegui registrar a pendência: avise quem é nível Admin.' : etqAberta ? 'Ficou uma pendência em Pendências (204) para avisar o suporte do sistema.' : 'Esta falha já foi tratada em Pendências (204).') + '<br>' + etq.join('<br>') + '</div>';
       if(op.aviso) h += op.aviso(qtd, contas);
       resultado = h;
     } finally { ocupado = false; }

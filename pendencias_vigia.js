@@ -31,7 +31,7 @@ const AT = require('./abre_tela');
 
 /* Ação → as linhas da central que ela pode fazer crescer. */
 const VIGIA = [
-  [/^\/api\/lote\/upload$/,                 ['bloqueados']],                          // 103 Subir PDF
+  [/^\/api\/lote\/upload$/,                 ['bloqueados','etiqueta_falha']],         // 103 Subir PDF (a etiqueta do ML que não se lê, 21/12/2026)
   [/^\/api\/carregamento\/sobra$/,          ['sobras']],                              // 202 ✕ Venda cancelada
   [/^\/api\/etiqueta\/trava\/nao-encontrada$/, ['trava_nao_encontrada']],              // 201 caixa não encontrada
   [/^\/api\/reimprimir$/,                    ['caixa_reimpressa']],                    // 201 reimpressa no dia seguinte
