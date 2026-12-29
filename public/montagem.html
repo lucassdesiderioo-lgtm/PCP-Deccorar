@@ -125,6 +125,7 @@
        Quem embala decide sozinho, com motivo; a peca volta para a Revisao. -->
   <div id="defPainel" style="display:none;border:1px solid #efb1ad;background:#fbe9e8;border-radius:14px;padding:16px"></div>
   <div class="stats" id="stats"></div>
+  <button type="button" id="btConferir" style="min-height:44px;align-self:center;padding:0 14px;border-radius:10px;border:1px solid #c9d1db;background:#fff;font-size:14px;font-weight:700;cursor:pointer">Conferir a bancada</button>
 </div>
 <div class="dir">
   <div id="faixa"></div>
@@ -348,7 +349,7 @@ async function enviarDefeito(motivo, obs){
   cur.enviando=true; mostrarCancelar();
   var err=document.getElementById('defErr');
   try{
-    const resp=await fetch('/api/montagem/defeito',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({codigo:cur.codigo,motivo:motivo,obs:obs,segundos:seg})});
+    const resp=await fetch('/api/montagem/defeito',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({codigo:cur.codigo,motivo:motivo,obs:obs,segundos:seg,serie:cur.serie||undefined})});
     const r=await resp.json();
     if(r && r.erro){ cur.enviando=false; mostrarCancelar(); if(err) err.textContent=r.erro; beep(false); return; }
     clearInterval(tick); tick=null; emb=null; bipePerdido=null; fecharDefeito(); mostrarFora(); keep();
@@ -395,22 +396,22 @@ document.getElementById('defBt').addEventListener('click', abrirDefeito);
    assim mesmo: o bipe final cai na regra de sempre. */
 /* O /reservar tem prazo (③ REVISAO): com o Wi-Fi pendurado, todo bipe viraria
    "Bipe nao valeu". Em 8 s ele desiste, e a embalagem abre sem reserva. */
-async function reservarPeca(codigo){
+async function reservarPeca(codigo, serie){
   const ctl=(typeof AbortController==='function')?new AbortController():null;
   const prazo=ctl?setTimeout(()=>ctl.abort(),8000):null;
-  try{ return await (await fetch('/api/montagem/reservar',{method:'POST',headers:{'Content-Type':'application/json'},signal:ctl?ctl.signal:undefined,body:JSON.stringify({codigo})})).json(); }
+  try{ return await (await fetch('/api/montagem/reservar',{method:'POST',headers:{'Content-Type':'application/json'},signal:ctl?ctl.signal:undefined,body:JSON.stringify({codigo,serie:serie||undefined})})).json(); }
   finally{ if(prazo) clearTimeout(prazo); }
 }
-async function iniciar(info, notaAntes){
-  if(info.exige_medida===0){ abrir(info); if(notaAntes) $('#banner').insertAdjacentHTML('beforeend', notaAntes); return; }
+async function iniciar(info, notaAntes, serie){
+  if(info.exige_medida===0){ abrir(info, serie); if(notaAntes) $('#banner').insertAdjacentHTML('beforeend', notaAntes); return; }
   conferindo=true; bipePerdido=null;
   let r=null;
-  try{ r=await reservarPeca(info.codigo); }
+  try{ r=await reservarPeca(info.codigo, serie); }
   catch(e){ r=null; }
   finally{ conferindo=false; }
   if(emb) return;
-  if(r && r.erro){ avisoFixo=true; banner('err', r.motivo==='reservada'?'Esta peça já está com outra pessoa':'Não deu para começar', esc(r.erro)+(notaAntes||'')+perdido()); beep(false); carregarFila(); return; }
-  const nota=(notaAntes||'')+perdido(); abrir(info); if(nota) $('#banner').insertAdjacentHTML('beforeend', nota);
+  if(r && r.erro){ avisoFixo=true; banner('err', r.motivo==='reservada'?'Esta peça já está com outra pessoa':({sem_revisao:'Não passou pela Revisão',ja_embalada:'Esta peça já foi embalada',use_serie:'Bipe a etiqueta da persiana'}[r.motivo]||'Não deu para começar'), esc(r.erro)+(notaAntes||'')+perdido()); beep(false); carregarFila(); return; }
+  const nota=(notaAntes||'')+perdido(); abrir(info, serie); if(nota) $('#banner').insertAdjacentHTML('beforeend', nota);
 }
 /* O AVISO DO BIPE FORA DA PRIORIDADE (§4): o proximo bipe decide — o kit
    segue com esta (fica registrado), o SKU do dia troca. Os botoes valem o mesmo. */
@@ -439,7 +440,7 @@ function renovar(cur, dia){
 function seguirFora(){ if(!emb || !emb.foraDe || emb.trocando) return; renovar(emb, emb.foraDe); emb.foraDe=null; emb.foraVisto=true; mostrarFora(); }
 /* Troca para a peca do dia: a embalagem de agora e cancelada (a reserva solta)
    e, se veio o bipe do SKU do dia, a dele comeca do zero. */
-async function trocar(info, peloBotao){
+async function trocar(info, peloBotao, serie){
   const cur=emb; if(!cur || cur.enviando || cur.trocando) return;
   let dia=cur.foraDe;
   /* ⚠️ A PECA DO DIA E RESERVADA ANTES de cancelar a de agora (③ REVISAO): se
@@ -451,27 +452,32 @@ async function trocar(info, peloBotao){
      no meio de uma troca. */
   if(info){
     cur.trocando=true; cur.foraErro='Trocando para a '+esc(info.codigo)+'… aguarde: o bipe neste meio não vale.'; mostrarFora(); mostrarCancelar(); fecharDefeito();
-    let r=null; try{ r=await reservarPeca(info.codigo); }catch(e){ r=null; }
-    cur.trocando=false; mostrarCancelar();
+    let r=null; try{ r=await reservarPeca(info.codigo, serie); }catch(e){ r=null; }
+    /* Pelo botao nao se sabe qual persiana numerada a pessoa vai pegar: a troca
+       acontece, e a reserva vem no bipe da etiqueta dela. */
+    const semReserva=!!(peloBotao && r && r.motivo==='use_serie'); if(semReserva) r={ok:true,fila_id:0};
+    cur.trocando=false; cur.semReserva=semReserva; mostrarCancelar();
     if(emb!==cur) return;
     let erro=null;
     /* SEM RESPOSTA, A TROCA PODE TER ACONTECIDO NO SERVIDOR (§12, ③ r3): a tela
        segue com esta e pede de volta a reserva dela. */
-    if(!r){ erro='Sem conexão: não deu para confirmar a troca. Siga com esta, ou bipe a do dia de novo.'; reservarPeca(cur.codigo).catch(function(){}); }
+    if(!r){ erro='Sem conexão: não deu para confirmar a troca. Siga com esta, ou bipe a do dia de novo.'; reservarPeca(cur.codigo, cur.serie).catch(function(){}); }
     else if(r.erro){ erro=esc(r.erro); if(r.motivo==='reservada' && info.codigo.toUpperCase()===String(cur.foraDe||'').toUpperCase()) cur.foraRecusada=cur.foraDe; }
     else if(r.fila_id==null) erro='Não há nenhuma '+esc(info.codigo)+' esperando embalagem: ela ainda está na produção. Siga com esta ou bipe outra do dia.';
     if(erro){ cur.foraErro=erro; mostrarFora(); beep(false); return; }
   }
   clearInterval(tick); tick=null; emb=null; bipePerdido=null; mostrarFora();
   try{ await fetch('/api/montagem/cancelar',{method:'POST',headers:{'Content-Type':'application/json'},
-    body:JSON.stringify({codigo:cur.codigo,trocou:1,manter:info?1:0,codigo_dia:(info?info.codigo:dia)||'',segundos:Math.round((Date.now()-cur.inicio)/1000)})}); }catch(e){}
-  if(info && !peloBotao){ abrir(info); return; }
+    body:JSON.stringify({codigo:cur.codigo,trocou:1,manter:info&&!cur.semReserva?1:0,codigo_dia:(info?info.codigo:dia)||'',segundos:Math.round((Date.now()-cur.inicio)/1000)})}); }catch(e){}
+  if(info && !peloBotao){ abrir(info, serie); return; }
   if(info) dia=info.codigo;
-  avisoFixo=true; banner('go','Pegue a peça do dia','A embalagem de <b>'+esc(cur.codigo)+'</b> foi cancelada e a peça continua esperando. Bipe a <b>'+esc(dia)+'</b> para começar'+(info?' — ela já está reservada para você.':'.'));
+  avisoFixo=true; banner('go','Pegue a peça do dia','A embalagem de <b>'+esc(cur.codigo)+'</b> foi cancelada e a peça continua esperando. Bipe a <b>'+esc(dia)+'</b> para começar'+(info&&!cur.semReserva?' — ela já está reservada para você.':'.'));
   beep(true); carregarFila();
 }
-function abrir(info){
-  emb={codigo:info.codigo,cor:info.cor||'',peca:pecaHtml(info),inicio:Date.now(),kitOk:false,persiana:info.exige_medida!==0}; startTimer();
+function abrir(info, serie){
+  /* `serie`: a etiqueta numerada desta persiana (R-EMB-02, 29/12/2026). O bipe
+     final tem que ser o DELA, e o servidor so embala a peca revisada. */
+  emb={codigo:info.codigo,serie:serie||null,cor:info.cor||'',peca:pecaHtml(info),inicio:Date.now(),kitOk:false,persiana:info.exige_medida!==0}; startTimer();
   NOVA=null;
   const ld=emb.persiana?linhaDia(info.codigo):null;
   emb.dia=!!ld;
@@ -525,9 +531,9 @@ function perdido(){
   const c=bipePerdido; bipePerdido=null;
   return c ? '<div class="confira">O bipe de <b>'+c+'</b> chegou enquanto a tela conferia e <b>não valeu</b>: bipe de novo.</div>' : '';
 }
-function handle(code){
+function handle(code, serie){
   code=(code||'').trim().toUpperCase(); if(!code) return;
-  const now=Date.now(); if(last.c===code && now-last.t<700) return; last={c:code,t:now};
+  const now=Date.now(), lido=serie||code; if(last.c===lido && now-last.t<700) return; last={c:lido,t:now};
   /* solta o aviso fixo so o bipe que passou do filtro de 700 ms (③ r3) */
   avisoFixo=false;
   /* COM O ENVIO NO AR, O BIPE E IGNORADO (③ REVISAO, EMBALAGEM-TEMPO-MINIMO):
@@ -559,10 +565,12 @@ function handle(code){
     /* A PERSIANA SO EMBALA SE VEIO DA REVISAO (R-EMB-02, 21/11/2026). A tela
        avisa ja no 1o bipe, para ninguem embalar a peca a toa; quem decide e o
        servidor, no bipe final. */
-    if(!emb){ if(naoNaFila(info)) conferirRevisao(info); else iniciar(info); return; }
+    if(!emb){ if(serie) iniciar(info, '', serie); else if(naoNaFila(info)) conferirRevisao(info); else iniciar(info); return; }
     /* Com o aviso aberto, bipar a peca do dia troca (§4). */
-    if(emb.foraDe && !emb.kitOk && emb.codigo.toUpperCase()!==code && doDia(code)){ trocar(info); return; }
+    if(emb.foraDe && !emb.kitOk && emb.codigo.toUpperCase()!==code && doDia(code)){ trocar(info, false, serie); return; }
     if(emb.codigo.toUpperCase()===code){
+      /* a mesma persiana do comeco ao fim: a irma do mesmo SKU nao fecha esta */
+      if((emb.serie||null)!==(serie||null)){ banner('err',emb.serie?'Não é a mesma persiana':'Esta embalagem começou pelo SKU',(emb.peca||'')+(emb.serie?'Bipe a etiqueta da persiana que você começou a embalar.':'Termine bipando o SKU, ou cancele e comece pela etiqueta da persiana.')+'<div class="timer" id="tm">'+mmss(Date.now()-emb.inicio)+'</div>'+steps()); beep(false); return; }
       if(!emb.kitOk){ banner('err','⚠ FALTOU O KIT','Bipe o <b>kit</b> antes de finalizar '+emb.codigo+'.<div class="timer" id="tm">'+mmss(Date.now()-emb.inicio)+'</div>'+steps()); beep(false); return; }
       finish(); return;
     }
@@ -593,7 +601,7 @@ async function finish(){
     const ctl=(typeof AbortController==='function')?new AbortController():null;
     const prazo=ctl?setTimeout(()=>ctl.abort(),20000):null;
     let resp, r;
-    try{ resp=await fetch('/api/montagem',{method:'POST',headers:{'Content-Type':'application/json'},signal:ctl?ctl.signal:undefined,body:JSON.stringify({codigo:cur.codigo,segundos:seg,kit_ok:cur.kitOk?1:0,kit_codigo:cur.kitCod||'',inicio:new Date(cur.inicio).toISOString(),fim:new Date().toISOString()})});
+    try{ resp=await fetch('/api/montagem',{method:'POST',headers:{'Content-Type':'application/json'},signal:ctl?ctl.signal:undefined,body:JSON.stringify({codigo:cur.codigo,serie:cur.serie||undefined,segundos:seg,kit_ok:cur.kitOk?1:0,kit_codigo:cur.kitCod||'',inicio:new Date(cur.inicio).toISOString(),fim:new Date().toISOString()})});
          r=await resp.json(); }
     finally{ if(prazo) clearTimeout(prazo); }
     /* RAPIDO DEMAIS (EMBALAGEM-TEMPO-MINIMO, 21/11/2026): o servidor recusou
@@ -638,7 +646,7 @@ const scan=$('#scan');
    quem tivesse descido pra usar qualquer coisa no fim. O keep existe pro
    BIPE cair no lugar certo, nao pra mexer no que a pessoa esta olhando. */
 /* o painel da peca com defeito tem campo proprio: o foco nao volta ao bipe enquanto se escreve nele */
-const keep=()=>{ var a=document.activeElement; if(a && a.id==='defObs') return; if(a!==scan) scan.focus({preventScroll:true}); };
+const keep=()=>{ var a=document.activeElement; if(a && a.id==='defObs') return; if(window.conferindoBancada&&conferindoBancada()) return; if(a!==scan) scan.focus({preventScroll:true}); };
 scan.addEventListener('blur',()=>setTimeout(keep,50));
 document.addEventListener('click',e=>{ if(!e.target.closest('button,a,input')) keep(); });
 /* Enter ou Tab: alguns leitores terminam o codigo com Tab (§12) */
@@ -648,6 +656,10 @@ function beep(ok){ try{const a=new (window.AudioContext||window.webkitAudioConte
 load(); setInterval(()=>{ if(!emb) load(); },4000);
 /* A ETIQUETA DE SKU EM SERIE (PRODUCAO-MAPA-E-MOTOR v7, §14.2): o bipe da
    etiqueta por fora da persiana nova vira o SKU dela antes do resto. */
-(function(){ var h0=handle; handle=async function(c){ return h0(window.codigoSerie ? await window.codigoSerie.sku(c) : c); }; })();
-</script><script src="/nav.js"></script>
+(function(){ var h0=handle; handle=async function(c){ 
+  if(!window.codigoSerie || !window.codigoSerie.eh(c)) return h0(c);
+  const sku=await window.codigoSerie.sku(c), k=String(c).replace(/[^A-Za-z0-9]/g,'').toUpperCase();
+  return h0(sku, sku===c?undefined:k); }; })();
+window.CONFERIR={ local:'embalagem', ocupada:function(){ if(emb){ banner('err','Termine a embalagem antes','Termine ou cancele a embalagem de <b>'+esc(emb.codigo)+'</b> antes de conferir a bancada.'+(emb.kitOk?'':' Falta o kit.')+'<div class="timer" id="tm">'+mmss(Date.now()-emb.inicio)+'</div>'+steps()); return true; } return conferindo; }, aoFechar:function(){ load(); keep(); } };
+</script><script src="/bancada_conferir.js"></script><script src="/nav.js"></script>
 </body></html>

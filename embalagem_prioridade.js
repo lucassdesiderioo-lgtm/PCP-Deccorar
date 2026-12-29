@@ -125,17 +125,11 @@ function montar(db, opcoes){
      hoje e próxima saída, como antes. A soma bate com `p.falta` por construção
      (o livre cobre na ordem); se não bater, fica a divisão antiga. */
   function faltasPorGrupo(p){
-    const livre0 = Math.max(0, p.estoque || 0);
-    const m = PG && PG.porSku.get(p.codigo), sd = (PG && PG.semData.get(p.codigo)) || new Map();
-    let partes = m ? GRUPOS.map(g => ({ g, n:m.get(g.chave) || 0, sem:sd.get(g.chave) || 0 })) : null;
-    if(!partes || partes.reduce((s, x) => s + x.n, 0) !== p.pedido_hoje + p.pedido_proxima)
-      partes = [{ g:NEUTROS[0], n:p.pedido_hoje, sem:0 }, { g:NEUTROS[1], n:p.pedido_proxima, sem:0 }];
-    /* o livre vai primeiro à venda sem data (o bipe da 201 a imprime antes),
-       e depois aos grupos de cima para baixo */
-    let livre = livre0;
-    const cob = partes.map(x => { const c = Math.min(livre, x.sem); livre -= c; return c; });
-    return partes.map((x, i) => { const c = cob[i] + Math.min(livre, x.n - cob[i]); livre -= c - cob[i];
-      return { g:x.g, falta:x.n - c }; }).filter(x => x.falta > 0);
+    /* a conta é do prioridade_dia.faltaPorGrupo (dono único desde 29/12/2026) */
+    const F = require('./prioridade_dia').faltaPorGrupo;
+    const m = PG && PG.porSku.get(p.codigo);
+    if(m && [...m.values()].reduce((s, n) => s + n, 0) === p.pedido_hoje + p.pedido_proxima) return F(PG, p.codigo, p.estoque);
+    return F({ grupos:NEUTROS, semData:new Map(), porSku:new Map([[p.codigo, new Map([['hoje', p.pedido_hoje], ['proxima', p.pedido_proxima]])]]) }, p.codigo, p.estoque);
   }
 
   const dia = [], doDiaSet = new Set(), excesso = new Map(), soReservadas = [];

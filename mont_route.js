@@ -10,6 +10,7 @@ const TEMPO    = require('./tempo_operador');
 const DEFEITO  = require('./defeito_dominio');
 const RESERVA  = require('./embalagem_reserva');
 const PRIO     = require('./embalagem_prioridade');
+const MONTP    = require('./montagem_persiana');
 /* O tempo minimo da embalagem, em segundos (EMBALAGEM-TEMPO-MINIMO, 21/11/2026).
    E so o padrao do boot: quem manda e config.emb_minimo_seg. */
 const EMB_MINIMO_PADRAO = 45;
@@ -346,6 +347,24 @@ module.exports=function(app,db){
        consome — e como o handler e sincrono, ninguem consome a linha entre
        esta pergunta e a transacao. */
     const emTeste = cfg('modo_teste')==='1' ? 1 : 0;
+    /* A ETIQUETA EM SERIE DIZ QUAL PECA E (PRODUCAO-MAPA-E-MOTOR fase 4,
+       decisao do dono de 29/12/2026: "Embalagem nao aceita peca sem revisao").
+       Ate aqui ela virava so o SKU, e a persiana que ninguem revisou embalava no
+       lugar da irma revisada. O SKU comum so alcanca a peca antiga, sem serie —
+       e o tablet com a pagina antiga, que manda so o SKU, e recusado, e nao
+       fura a regra. */
+    let alvo=null;
+    const recusar=(tipo,motivo,msg,st)=>{
+      try{ db.prepare(`INSERT INTO montagem_evento (tipo,codigo,segundos,usuario_id,usuario_nome,detalhe) VALUES (?,?,?,?,?,?)`)
+        .run(tipo,cod,Math.round(+segundos||0),q.usuario_id,q.usuario_nome,req.body.serie||null); }
+      catch(e){ console.error('[montagem] o registro da recusa falhou (a recusa vale igual):', e.message); }
+      return res.status(st||409).json({erro:'⚠ '+msg,motivo});
+    };
+    if(req.body.serie){
+      try{ alvo=MONTP.paraEmbalar(db,req.body.serie,cod); }
+      catch(e){ if(e instanceof MONTP.Recusa) return recusar('sem_revisao',e.motivo||'etiqueta',e.message,e.status); throw e; }
+    } else if(exigeRevisao(cod) && RESERVA.soSerie(db,cod,emTeste)) return recusar('use_serie','use_serie',RESERVA.USE_SERIE(cod)+' NADA foi gravado.');
+    const filaAlvo=alvo?alvo.fila.id:null;
     if(exigeRevisao(cod) && !db.prepare("SELECT 1 FROM fila WHERE UPPER(codigo)=? AND situacao='aguardando' AND COALESCE(teste,0)=? LIMIT 1").get(cod,emTeste)){
       try{ db.prepare(`INSERT INTO montagem_evento (tipo,codigo,segundos,usuario_id,usuario_nome)
         VALUES ('sem_revisao',?,?,?,?)`).run(cod,Math.round(+segundos||0),q.usuario_id,q.usuario_nome); }
@@ -356,8 +375,8 @@ module.exports=function(app,db){
     /* A PECA RESERVADA POR OUTRA PESSOA NAO SE CONSOME (EMBALAGEM-PRIORIDADE §5,
        ③ REVISAO): quem nao tem reserva — a pagina antiga em cache, a reserva
        vencida — e que leva o 409, e nao quem reservou no 1o bipe. */
-    if(exigeRevisao(cod) && !RESERVA.linhaParaConsumir(db,cod,q,emTeste)){
-      const por=RESERVA.reservadaPor(db,cod,emTeste);
+    if(exigeRevisao(cod) && !RESERVA.linhaParaConsumir(db,cod,q,emTeste,filaAlvo)){
+      const por=RESERVA.reservadaPor(db,cod,emTeste,filaAlvo);
       try{ db.prepare(`INSERT INTO montagem_evento (tipo,codigo,segundos,usuario_id,usuario_nome,detalhe)
         VALUES ('reservada',?,?,?,?,?)`).run(cod,Math.round(+segundos||0),q.usuario_id,q.usuario_nome,por); }
       catch(e){ console.error('[montagem] o registro da recusa reservada falhou (a recusa vale igual):', e.message); }
@@ -404,8 +423,8 @@ module.exports=function(app,db){
            1o bipe; sem reserva, a de modo `hoje` primeiro, depois `estoque`,
            depois `devolucao` (embalagem_reserva.js, dono unico). Ate aqui era a
            mais antiga de qualquer modo. */
-        const f=RESERVA.linhaParaConsumir(db,cod,q,emTeste);
-        if(f){ db.prepare("UPDATE fila SET situacao='embalado', embalado_em=datetime('now','localtime') WHERE id=?").run(f.id); naFila=true; modo=f.modo; }
+        const f=RESERVA.linhaParaConsumir(db,cod,q,emTeste,filaAlvo);
+        if(f){ db.prepare("UPDATE fila SET situacao='embalado', embalado_em=datetime('now','localtime') WHERE id=?").run(f.id); naFila=true; modo=f.modo; if(alvo) MONTP.embalada(db,alvo.persiana.id); }
         /* O modo da fila fica na linha da embalagem (FICHAS-NO-CADASTRO-UNICO):
            o "consumido por operacao" nao conta a devolucao reembalada. */
         db.prepare('UPDATE montagem SET modo=? WHERE id=?').run(naFila?modo:'estoque',mid);
@@ -518,12 +537,15 @@ module.exports=function(app,db){
         const cod=String((req.body||{}).codigo||'').trim().toUpperCase();
         RESERVA.limpar(db);
         const minha=db.prepare('SELECT fila_id FROM embalagem_reserva WHERE usuario_id=? AND codigo=?').get(q.usuario_id,cod);
-        const out=DEFEITO.marcar(db,req.body||{},q,emTeste,minha?minha.fila_id:null);
+        /* Com a etiqueta em serie, a peca e exatamente aquela (29/12/2026). */
+        const alvo=(req.body||{}).serie?MONTP.paraEmbalar(db,req.body.serie,cod):null;
+        const out=DEFEITO.marcar(db,req.body||{},q,emTeste,alvo?alvo.fila.id:(minha?minha.fila_id:null),alvo?alvo.persiana.id:null);
         RESERVA.soltar(db,q);
         return out;
       })();
       res.json(Object.assign({ok:true},r));
     }catch(e){
+      if(e instanceof MONTP.Recusa) return res.status(e.status).json({erro:e.message,motivo:e.motivo});
       if(e instanceof DEFEITO.Recusa) return res.status(e.status).json(Object.assign({erro:e.message},e.extra));
       console.error('[montagem] POST /api/montagem/defeito falhou:', e);
       res.status(500).json({erro:'Não deu para devolver a peça à Revisão: '+e.message+' — NADA foi gravado.'});
@@ -547,9 +569,11 @@ module.exports=function(app,db){
     if(!cod) return res.status(400).json({erro:'codigo'});
     if(!exigeRevisao(cod)) return res.json({ok:true, fila_id:null, sem_reserva:true});
     try{
-      const r=db.transaction(()=>RESERVA.reservar(db,cod,q,emTeste))();
+      const r=db.transaction(()=>RESERVA.reservar(db,cod,q,emTeste,
+        (req.body||{}).serie?MONTP.paraEmbalar(db,req.body.serie,cod).fila.id:null))();
       res.json(Object.assign({ok:true, minutos:RESERVA.minutos(db)},r));
     }catch(e){
+      if(e instanceof MONTP.Recusa) return res.status(e.status).json({erro:e.message,motivo:e.motivo});
       if(e instanceof RESERVA.Recusa) return res.status(e.status).json(Object.assign({erro:e.message},e.extra));
       console.error('[montagem] POST /api/montagem/reservar falhou:', e);
       res.status(500).json({erro:'Não deu para reservar a peça: '+e.message});

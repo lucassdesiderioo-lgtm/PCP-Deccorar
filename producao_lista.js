@@ -85,15 +85,16 @@ function necessidade(db){
   L.hoje_lista.concat(L.proximos_lista, L.alvo_lista).forEach(x => {
     const c = String(x.codigo).toUpperCase();
     if(m.has(c)) return;
-    m.set(c, { codigo:x.codigo, hoje:x.hoje || 0, na_embalagem:x.hoje_na_embalagem || 0,
+    m.set(c, { codigo:x.codigo, hoje:x.hoje || 0, na_embalagem:x.hoje_na_embalagem || 0, grupos:(x.grupos || []).map(g => Object.assign({}, g)),
       dias:(x.dias || []).map(d => ({ dia:d.dia, rotulo:d.rotulo, n:d.n || 0 })), alvo:x.alvo || 0 });
   });
-  return { itens:[...m.values()], dias:L.dias, hoje:L.hoje };
+  return { itens:[...m.values()], dias:L.dias, hoje:L.hoje, grupos:L.grupos || [] };
 }
 
 /* Tirar `q` na ordem hoje → proximos dias → alvo. */
 function descontar(nec, q){
-  const r = { hoje:nec.hoje, dias:nec.dias.map(d => Object.assign({}, d)), alvo:nec.alvo };
+  /* Os grupos da coleta descem junto com o Hoje, o de cima primeiro (§15). */
+  const r = { hoje:nec.hoje, grupos:require('./prioridade_dia').abater(nec.grupos || [], q), dias:nec.dias.map(d => Object.assign({}, d)), alvo:nec.alvo };
   let resto = Math.max(0, q || 0);
   const t = v => { const x = Math.min(resto, v); resto -= x; return v - x; };
   r.hoje = t(r.hoje);
@@ -130,10 +131,10 @@ function base(db){
     if(p.erro){ if(total > 0) fora.push({ codigo:x.codigo, falta:total, motivo:p.erro }); continue; }
     ok.push({ nec:x, p });
   }
-  return { ok, fora, dias:nec.dias, hoje:nec.hoje, cont:contagens(db) };
+  return { ok, fora, grupos:nec.grupos, dias:nec.dias, hoje:nec.hoje, cont:contagens(db) };
 }
 
-const cartao = (chave, p, partes, extra) => Object.assign({ chave, hoje:partes.hoje, dias:partes.dias.filter(d => d.n > 0),
+const cartao = (chave, p, partes, extra) => Object.assign({ chave, hoje:partes.hoje, grupos:partes.grupos || [], dias:partes.dias.filter(d => d.n > 0),
   proximos:somaDias(partes), alvo:partes.alvo, primeiro_dia:primeiroDia(partes) }, p, extra || {});
 
 /* A 107: o que montar, por SKU, com o que ha cortado na prateleira. */
@@ -147,7 +148,7 @@ function listaMontagem(db){
     itens.push(cartao(nec.codigo, { titulo:p.final, cor:p.cor, sku:nec.codigo, sub:nec.codigo }, partes,
       { carrinho:c.carrinho[k] || 0, tecido:c.tecPrat[k] || 0, tubo:c.tubPrat[p.tubo.item] || 0 }));
   }
-  return { itens, fora:b.fora, dias:b.dias };
+  return { itens, fora:b.fora, dias:b.dias, grupos:b.grupos };
 }
 
 /* A 108: o tecido, por SKU. */
@@ -163,7 +164,7 @@ function listaTecido(db){
       sub:p.tecido.texto + ' · ' + nec.codigo, corte_l:p.tecido.corte_l, corte_a:p.tecido.corte_a }, partes,
       { prateleira:c.tecPrat[k] || 0 }));
   }
-  return { itens, fora:b.fora, dias:b.dias };
+  return { itens, fora:b.fora, dias:b.dias, grupos:b.grupos };
 }
 
 /* A 110: o tubo, somado pelo tubo (material + medida de corte), sem cor. */
@@ -173,13 +174,16 @@ function listaTubo(db){
     const k = nec.codigo.toUpperCase();
     const partes = descontar(nec, (c.carrinho[k] || 0) + (c.montTub[k] || 0));
     let g = grupos.get(p.tubo.item);
-    if(!g){ g = { p, skus:[], nec:{ hoje:0, dias:b.dias.map(d => ({ dia:d.dia, rotulo:d.rotulo, n:0 })), alvo:0 } }; grupos.set(p.tubo.item, g); }
+    if(!g){ g = { p, skus:[], nec:{ hoje:0, grupos:[], dias:b.dias.map(d => ({ dia:d.dia, rotulo:d.rotulo, n:0 })), alvo:0 } }; grupos.set(p.tubo.item, g); }
     g.skus.push(nec.codigo);
+    partes.grupos.forEach(d => { const x = g.nec.grupos.find(y => y.chave === d.chave); if(x) x.n += d.n; else g.nec.grupos.push(Object.assign({}, d)); });
     g.nec.hoje += partes.hoje; g.nec.alvo += partes.alvo;
     partes.dias.forEach(d => { const x = g.nec.dias.find(y => y.dia === d.dia); if(x) x.n += d.n; else g.nec.dias.push(Object.assign({}, d)); });
   }
   const itens = [];
+  const ordem = new Map(b.grupos.map((x, i) => [x.chave, i]));
   for(const [item, g] of grupos){
+    g.nec.grupos.sort((x, y) => ordem.get(x.chave) - ordem.get(y.chave));
     const partes = descontar(g.nec, (c.tubPrat[item] || 0) + (c.tubCorte[item] || 0));
     const tot = partes.hoje + somaDias(partes) + partes.alvo;
     if(!tot) continue;
@@ -187,7 +191,7 @@ function listaTubo(db){
       sub:g.p.tubo.texto + ' · ' + g.skus.join(', '), corte:g.p.tubo.corte, skus:g.skus }, partes,
       { prateleira:c.tubPrat[item] || 0 }));
   }
-  return { itens, fora:b.fora, dias:b.dias };
+  return { itens, fora:b.fora, dias:b.dias, grupos:b.grupos };
 }
 
 /* A aba "Etiquetas da producao" da 401 — com a regra F do §14.3:

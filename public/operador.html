@@ -58,6 +58,8 @@
   .fh .ft{color:var(--red)} .fp .ft{color:var(--blue)}
   .fcab .fs{font-size:14px;color:#3b4552}
   .fcab .fn{margin-left:auto;font-size:15px;color:#3b4552}.fcab .fn b{font-size:30px;color:var(--txt);font-variant-numeric:tabular-nums}
+  .gt{font-size:16px;font-weight:800;color:#3a2a5a;margin-top:4px;padding-top:8px;border-top:1px solid #f1c9c4}.fcab+.gt{border-top:0;padding-top:0}
+  .mt{margin-top:6px;font-size:15px;font-weight:800;color:#1e6b32}
   .gd{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
   .cd{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 10px;text-align:left;padding:14px 16px;border-radius:14px;border:1px solid var(--line);background:#fff;cursor:pointer;font-family:inherit;color:var(--txt);width:100%}
   .cd.active{outline:3px solid var(--amber);background:#fbf1db}
@@ -101,6 +103,7 @@
 <span class="hesp"></span>
 <div class="cont"><div><b id="cQtd">—</b>revisadas hoje</div><div><b id="cMed">—</b>sua média hoje</div></div>
 <button type="button" class="btTopo" id="btDev" data-perm="devolucao.registrar">↩ Devoluções</button>
+<button type="button" class="btTopo" id="btConferir">Conferir a bancada</button>
 <button type="button" class="btTopo" id="btSemana">Ver a semana</button></header>
 <div id="faixaNova" hidden></div>
 <div class="corpo">
@@ -164,7 +167,9 @@ function diasTxt(x){
   if(x.dias.length>1 && x.resto_semana) p.push((x.dias[0].n?'até ':'até ')+ate+' '+x.resto_semana);
   return p.join(' · ');
 }
-function cardTxt(x, modo){
+/* As persianas montadas que ja chegaram da Montagem (o carrinho da revisao). */
+function montadasTxt(n){ return n?'<div class="mt">● '+n+(n===1?' montada, pronta':' montadas, prontas')+' para revisar</div>':''; }
+function cardTxt(x, modo, noGrupo){
   var md=medidaDe(x.codigo), f, falta, d;
   /* A peça já revisada e esperando a embalagem conta como feita para hoje
      (decisão do dono, 24/11/2026): o número grande é só o que falta revisar. */
@@ -179,13 +184,24 @@ function cardTxt(x, modo){
   return '<button type="button" class="cd'+(act?' active':'')+'" data-cod="'+escH(x.codigo)+'">'
     +'<div class="m">'+escH(md?md.medida:x.codigo)+'</div><div class="c">'+escH(md?md.cor:(x.cor||''))+'</div>'
     +(md?'<div class="sk">'+escH(x.codigo)+'</div>':'')
-    +'<div class="n"><b>'+falta+'</b><small>'+(modo==='hoje'?'faltam hoje':'faltam')+'</small></div>'
-    +'<div class="prog"><i style="width:'+pct+'%"></i></div><div class="d">'+d+'</div></button>';
+    +'<div class="n"><b>'+(noGrupo==null?falta:noGrupo)+'</b><small>'+(modo==='hoje'?'faltam hoje':'faltam')+'</small></div>'
+    +'<div class="prog"><i style="width:'+pct+'%"></i></div><div class="d">'+d+'</div>'+montadasTxt(x.montadas)+'</button>';
 }
 function miniTxt(lista, campo){
   return '<div class="mini">'+lista.map(function(x){ var md=medidaDe(x.codigo), act=emRev&&emRev.codigo===x.codigo;
     return '<button type="button" class="'+(act?'active':'')+'" data-cod="'+escH(x.codigo)+'">'
       +escH(md?md.medida+' '+(md.cor||'').toLowerCase():x.codigo)+'<b>'+x[campo]+'</b></button>'; }).join('')+'</div>';
+}
+/* O Hoje na ordem das coletas da 201 e da 102 (§15, 29/12/2026): o SKU de duas
+   coletas aparece nas duas, com o numero de cada uma. */
+function porColeta(L){
+  var g=(window.grupoTitulo&&L.grupos)||[];
+  if(!g.length) return '<div class="gd">'+L.hoje_lista.map(function(x){ return cardTxt(x,'hoje'); }).join('')+'</div>';
+  return g.map(function(gr){
+    var l=[]; L.hoje_lista.forEach(function(x){ var p=(x.grupos||[]).filter(function(y){ return y.chave===gr.chave; })[0]; if(p) l.push([x,p.n]); });
+    l.sort(function(a,b){ return b[1]-a[1]; });
+    return l.length?'<div class="gt">'+grupoTitulo(gr)+'</div><div class="gd">'+l.map(function(p){ return cardTxt(p[0],'hoje',p[1]); }).join('')+'</div>':'';
+  }).join('');
 }
 function renderTiles(){
   var erro=LISTA_ERRO?'<div class="aviso">Não deu para atualizar a lista agora. A tela tenta de novo sozinha; os números abaixo podem estar velhos.</div>':'';
@@ -194,7 +210,7 @@ function renderTiles(){
   var alvo=L.alvo_lista.length?'<div class="depois"><h3>Completar o alvo<b>faltam '+t.alvo+'</b></h3>'+miniTxt(L.alvo_lista,'alvo')+'</div>':'';
   if(!L.hoje_terminado && !L.sem_venda_hoje && L.hoje_lista.length){
     h+='<div class="foco fh"><div class="fcab"><span class="ft">Hoje</span><span class="fs">'+(t.hoje+(t.hoje_na_embalagem||0))+' sem peça'+(t.hoje_na_embalagem?' · '+t.hoje_na_embalagem+' na embalagem':'')+'</span>'
-      +'<span class="fn">faltam <b>'+t.hoje+'</b></span></div><div class="gd">'+L.hoje_lista.map(function(x){ return cardTxt(x,'hoje'); }).join('')+'</div></div>';
+      +'<span class="fn">faltam <b>'+t.hoje+'</b></span></div>'+porColeta(L)+'</div>';
     if(L.proximos_lista.length) h+='<div class="depois"><h3>Depois de hoje'+ate+'<b>faltam '+t.proximos+'</b></h3>'+miniTxt(L.proximos_lista,'proximos')+'</div>';
   } else {
     h+=L.hoje_terminado
@@ -204,7 +220,9 @@ function renderTiles(){
       h+='<div class="foco fp"><div class="fcab"><span class="ft">Próximos dias</span><span class="fs">o dia mais cedo primeiro'+ate+'</span>'
         +'<span class="fn">faltam <b>'+t.proximos+'</b></span></div><div class="gd">'+L.proximos_lista.map(function(x){ return cardTxt(x,'prox'); }).join('')+'</div></div>';
   }
-  h=erro+h+alvo;
+  /* O que esta no carrinho, com ou sem falta: e o que ha de verdade para revisar. */
+  var car=L.carrinho&&L.carrinho.total?'<div class="aviso" style="background:#e7f5eb;border-color:#a9d8b4;color:#1e6b32;font-weight:700">'+L.carrinho.total+(L.carrinho.total===1?' persiana montada':' persianas montadas')+' no carrinho da revisão: '+L.carrinho.skus.map(function(c){ var md=medidaDe(c.codigo); return escH(md?md.medida+' '+(md.cor||'').toLowerCase():c.codigo)+' '+c.n; }).join(' · ')+'</div>':'';
+  h=erro+car+h+alvo;
   if(!L.hoje_lista.length && !L.proximos_lista.length && !L.alvo_lista.length)
     h+='<div class="muted">Nada a produzir agora: as vendas estão cobertas e o alvo está cheio. (Confira o Planejamento se acabou de importar a planilha.)</div>';
   $('#tiles').innerHTML=h;
@@ -442,7 +460,7 @@ const scan=$('#scan');
    (③ REVISÃO, 23/11/2026): um bipe nessa espera fechava a revisão por baixo,
    e a mesma peça ia para a fila da embalagem e para a peça com problema. */
 var RJ_ENVIANDO=false;
-function janelaAberta(){ return RJ_ENVIANDO || !!document.getElementById('rjBox'); }
+function janelaAberta(){ return RJ_ENVIANDO || (window.conferindoBancada&&conferindoBancada()) || !!document.getElementById('rjBox'); }
 const keep=()=>{
   if(janelaAberta()) return;
   var a=document.activeElement;
@@ -687,5 +705,7 @@ document.addEventListener('click',function(e){
 /* O aviso de status antigo (os quadros da tela vermelha e azul) saiu com a
    tela única: a lista diz o que falta, e a venda nova de hoje é a faixa. */
 
-</script><script src="/tempo_bancada.js"></script><script src="/nav.js"></script>
+window.CONFERIR={ local:'revisao', ocupada:function(){ if(emRev){ banner_aviso('Termine ou cancele a revisão aberta antes de conferir a bancada.'); return true; } return false; }, aoFechar:function(){ load(); scan.focus({preventScroll:true}); } };
+function banner_aviso(t){ var bs=document.querySelector('#banner .bs'); if(bs && !document.getElementById('cfAviso')) bs.insertAdjacentHTML('beforeend','<div class="aviso" id="cfAviso" style="margin-top:10px">'+t+'</div>'); }
+</script><script src="/grupo_titulo.js"></script><script src="/bancada_conferir.js"></script><script src="/tempo_bancada.js"></script><script src="/nav.js"></script>
 </body></html>

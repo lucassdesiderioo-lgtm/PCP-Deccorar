@@ -41,8 +41,8 @@
 
   // ── o que a tela mostra ────────────────────────────────────────────────
   function resta(x){ return x.hoje + x.proximos + x.alvo; }
-  function cartao(x, grupo){
-    var n = grupo === 'hoje' ? x.hoje : grupo === 'prox' ? x.proximos : x.alvo;
+  function cartao(x, grupo, noGrupo){
+    var n = noGrupo != null ? noGrupo : grupo === 'hoje' ? x.hoje : grupo === 'prox' ? x.proximos : x.alvo;
     var act = SEL && SEL.chave === x.chave;
     var extra = MONT
       ? '<div class="d" style="font-weight:700;color:' + ((x.tecido < 1 || x.tubo < 1) ? 'var(--amber)' : 'var(--muted)') + '">Na prateleira: ' +
@@ -53,6 +53,16 @@
       '<div class="sk">' + esc(x.sub).split(' · ').join('<br>') + '</div><div class="n"><b>' + n + '</b><small>' + (grupo === 'hoje' ? 'faltam hoje' : 'faltam') + '</small></div>' + dias + extra + '</button>';
   }
   function mini(x, campo){ return '<button type="button" class="' + (SEL && SEL.chave === x.chave ? 'active' : '') + '" data-item="' + esc(x.chave) + '">' + esc(x.titulo + ' ' + (MONT || C.tipo === 'tecido' ? x.cor.toLowerCase() : '')) + '<b>' + x[campo] + '</b></button>'; }
+  /* O Hoje na ordem das coletas da 201 (§15, 29/12/2026): a fabrica num ritmo so. */
+  function porColeta(H){
+    var g = (window.grupoTitulo && DADOS.lista.grupos) || [];
+    if(!g.length) return '<div class="gd">' + H.map(function(x){ return cartao(x, 'hoje'); }).join('') + '</div>';
+    return g.map(function(gr){
+      var l = []; H.forEach(function(x){ var p = (x.grupos || []).find(function(y){ return y.chave === gr.chave; }); if(p) l.push([x, p.n]); });
+      l.sort(function(a, b){ return b[1] - a[1]; });
+      return l.length ? '<div class="gt">' + window.grupoTitulo(gr) + '</div><div class="gd">' + l.map(function(p){ return cartao(p[0], 'hoje', p[1]); }).join('') + '</div>' : '';
+    }).join('');
+  }
   function lista(){
     /* Na entrada inicial (§14.10) a lista e de TODO item que a ficha conhece:
        a prateleira pode ter o que hoje nao falta. */
@@ -64,7 +74,7 @@
     var P = L.filter(function(x){ return x.proximos > 0; }).sort(function(a, b){ return a.primeiro_dia < b.primeiro_dia ? -1 : a.primeiro_dia > b.primeiro_dia ? 1 : b.proximos - a.proximos; });
     var A = L.filter(function(x){ return x.alvo > 0; }).sort(function(a, b){ return b.alvo - a.alvo; });
     var soma = function(l, k){ return l.reduce(function(s, x){ return s + x[k]; }, 0); };
-    if(H.length) h += '<div class="foco fh"><div class="fcab"><span class="ft">Hoje</span><span class="fs">o que falta para as vendas de hoje</span><span class="fn">faltam <b>' + soma(H, 'hoje') + '</b></span></div><div class="gd">' + H.map(function(x){ return cartao(x, 'hoje'); }).join('') + '</div></div>';
+    if(H.length) h += '<div class="foco fh"><div class="fcab"><span class="ft">Hoje</span><span class="fs">o que falta para as vendas de hoje</span><span class="fn">faltam <b>' + soma(H, 'hoje') + '</b></span></div>' + porColeta(H) + '</div>';
     else h += '<div class="fechado">✓ Hoje está terminado</div>';
     if(P.length) h += H.length ? '<div class="depois"><h3>Depois de hoje<b>faltam ' + soma(P, 'proximos') + '</b></h3><div class="mini">' + P.map(function(x){ return mini(x, 'proximos'); }).join('') + '</div></div>'
       : '<div class="foco fp"><div class="fcab"><span class="ft">Próximos dias</span><span class="fs">o dia mais cedo primeiro</span><span class="fn">faltam <b>' + soma(P, 'proximos') + '</b></span></div><div class="gd">' + P.map(function(x){ return cartao(x, 'prox'); }).join('') + '</div></div>';

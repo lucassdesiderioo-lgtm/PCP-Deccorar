@@ -132,6 +132,13 @@ function perdida(db, motivo, quem){
 function cancelar(db, quem){
   const l = aberto(db, quem, null);
   if(!l) throw new Recusa('Nenhum corte aberto.', 409);
+  return cancelarLote(db, l.id);
+}
+/* O corte que alguem largou aberto: o Supervisor cancela pelo numero (401). */
+function cancelarLote(db, lote_id){
+  const l = db.prepare("SELECT * FROM corte_lote WHERE id=? AND situacao='aberto'").get(+lote_id);
+  if(!l) throw new Recusa('Esse corte não está mais aberto.', 409);
+  l.pecas = db.prepare('SELECT etiqueta_id FROM corte_peca WHERE lote_id=?').all(l.id);
   db.transaction(() => {
     for(const x of l.pecas) ETQ.soltar(db, x.etiqueta_id);
     db.prepare('DELETE FROM corte_peca WHERE lote_id=?').run(l.id);
@@ -165,5 +172,5 @@ function doDia(db, quem, tipo){
   return r;
 }
 
-module.exports = { Recusa, TIPOS, MOTIVOS_PERDA, garantirSchema, aberto, iniciar, bipar, perdida, cancelar,
+module.exports = { Recusa, TIPOS, MOTIVOS_PERDA, garantirSchema, aberto, iniciar, bipar, perdida, cancelar, cancelarLote,
   naPrateleira, emCorte, doDia, mesma };

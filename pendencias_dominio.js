@@ -157,6 +157,12 @@ const LINHAS = [
     nome:'Conferência — caixa não achada no carrinho', perm:['carregamento.executar'], onde:{ url:'/carregamento' },
     ajuda:'caixas conferidas que a recontagem do carrinho não achou: procurar e bipar num carrinho',
     contar(db){ const r = require('./carrinho_dominio').naoAchadas(db); return { n:r.n, desde:r.desde }; } },
+  /* A CONFERENCIA DA BANCADA (PRODUCAO-MAPA-E-MOTOR §15, 29/12/2026): o que nao
+     foi achado no carrinho da revisao ou na mesa da Embalagem. */
+  { chave:'bancada_conferencia', tela:401, frase:['conferência da bancada espera a confirmação do Supervisor','conferências da bancada esperam a confirmação do Supervisor'],
+    nome:'Produção — conferência da bancada', perm:['producao.corrigir'], onde:{ url:'/planejamento#etiquetas' },
+    ajuda:'peças que estão na lista e ninguém achou na bancada: confirmar a retirada ou descartar',
+    contar(db){ return require('./bancada_conferencia').contarPendentes(db); } },
   /* COMPRAS-E-RECEBIMENTO fase 1 (R-CMP-05): material sem almoxarifado padrão
      não sabe para onde vai no Recebimento nem em que contagem entra. */
   { chave:'material_sem_almox', tela:1101, frase:['material ficou sem almoxarifado','materiais ficaram sem almoxarifado'], nome:'Material sem almoxarifado', perm:['componente.cadastrar'], onde:{ url:'/admin/materiais' },
