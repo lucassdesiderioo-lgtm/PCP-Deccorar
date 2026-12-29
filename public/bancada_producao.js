@@ -15,28 +15,79 @@
   var $ = function(s){ return document.querySelector(s); };
   var esc = function(t){ return String(t == null ? '' : t).replace(/[&<>"]/g, function(c){ return { '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;' }[c]; }); };
   var CONF_CANC = false;
-  var DADOS = null, ERRO_LISTA = false, SEL = null, DIG = '', ENTRADA = false, MSG = null, FIM = null, PERDA = false, ENVIANDO = false, SEMANA = false;
+  var DADOS = null, ERRO_LISTA = false, SEL = null, DIG = '', ENTRADA = false, MSG = null, FIM = null, PERDA = false, SEMANA = false;
+  /* A FILA (CONSERTO de 29/12/2026): com a rede lenta, o bipe que chega
+     enquanto o servidor responde ESPERA a vez, na ordem. Ate aqui ele era
+     jogado fora calado, e a pessoa seguia achando que tinha bipado.
+     FILA = o que espera ({v} bipe, {acao, fn} botao); ATUAL = o que esta no
+     servidor; FALTOU = as etiquetas que nao entraram, na tela ate serem bipadas. */
+  var FILA = [], ATUAL = null, FALTOU = [], JA = false, LEITURA = 0, tmrEsp = null;
+  function ocupado(){ return !!ATUAL || FILA.length > 0; }
   var MONT = C.tipo === 'montagem';
 
   function beep(ok){ try{ var a = new (window.AudioContext || window.webkitAudioContext)(), o = a.createOscillator(), g = a.createGain();
-    o.connect(g); g.connect(a.destination); o.frequency.value = ok ? 820 : 240; g.gain.value = .05; o.start();
+    o.connect(g); g.connect(a.destination); o.frequency.value = ok === 'espera' ? 520 : ok ? 820 : 240; g.gain.value = .05; o.start();
     setTimeout(function(){ o.stop(); a.close(); }, ok ? 100 : 220); }catch(e){} }
 
+  /* Toda ida ao servidor desiste em 20 s: a rede pendurada nao pode segurar a fila. */
+  async function ir(url, op){
+    var ctl = ('AbortController' in window) ? new AbortController() : null, t = setTimeout(function(){ if(ctl) ctl.abort(); }, 20000);
+    try{ var r = await fetch(url, Object.assign({ signal:ctl ? ctl.signal : undefined }, op || {})); return { ok:r.ok, j:await r.json().catch(function(){ return null; }) }; }
+    finally{ clearTimeout(t); }
+  }
+  /* So a leitura mais nova vale: a que saiu antes de um bipe voltaria com o lote velho. */
   async function carregar(){
-    if(ENVIANDO) return;
-    try{ var r = await fetch(C.api); if(!r.ok) throw new Error(r.status); DADOS = await r.json(); ERRO_LISTA = false; }
-    catch(e){ ERRO_LISTA = true; }
-    desenhar();
+    var n = ++LEITURA;
+    try{ var r = await ir(C.api); if(!r.ok || !r.j) throw new Error('lista'); if(n !== LEITURA) return false; DADOS = r.j; ERRO_LISTA = false; }
+    catch(e){ if(n !== LEITURA) return false; ERRO_LISTA = true; }
+    desenhar(); return !ERRO_LISTA;
   }
   async function post(acao, corpo){
-    ENVIANDO = true;
-    var ctl = ('AbortController' in window) ? new AbortController() : null, t = setTimeout(function(){ if(ctl) ctl.abort(); }, 20000);
+    LEITURA++;
     try{
-      var r = await fetch(C.api + '/' + acao, { method:'POST', headers:{ 'Content-Type':'application/json' }, body:JSON.stringify(corpo || {}), signal:ctl ? ctl.signal : undefined });
-      var j = await r.json().catch(function(){ return { erro:'resposta inválida do servidor' }; });
-      return j;
+      var r = await ir(C.api + '/' + acao, { method:'POST', headers:{ 'Content-Type':'application/json' }, body:JSON.stringify(corpo || {}) });
+      return r.j || { erro:'O servidor não respondeu direito. O bipe pode ter sido gravado: confira a tela antes de bipar de novo.', conexao:true };
     }catch(e){ return { erro:'Sem conexão. O bipe pode ter sido gravado: confira a tela antes de bipar de novo.', conexao:true }; }
-    finally{ clearTimeout(t); ENVIANDO = false; }
+  }
+
+  // ── a fila ─────────────────────────────────────────────────────────────
+  /* TC000012 -> "tecido 12"; a etiqueta de SKU, pelo numero que vai escrito
+     nela (o do codigo de barras nao vai escrito). */
+  function nomeEtq(v){
+    var t = { TC:'tecido ', TB:'tubo ' }[v.slice(0, 2)];
+    if(t) return t + v.slice(2).replace(/^0+/, '');
+    var p = DADOS && DADOS.aberto && (DADOS.aberto.pecas || []).find(function(x){ return x.codigo === v; });
+    return p ? 'SKU Nº ' + p.numero : v.slice(0, 2) === 'PS' ? 'a etiqueta de SKU' : v;
+  }
+  function faltou(v){ if(FALTOU.indexOf(v) < 0) FALTOU.push(v); }
+  function textoEspera(){
+    var b = FILA.filter(function(x){ return x.v; }).length;
+    return JA ? 'Já recebi esta etiqueta, aguarde…' : 'Recebido, aguarde…' + (b ? ' (' + b + ' na espera)' : '');
+  }
+  function espera(){
+    clearTimeout(tmrEsp);
+    var mostra = function(){ var e = $('#espera'); if(e) e.textContent = ocupado() ? textoEspera() : ''; };
+    if(ocupado() && $('#espera') && !$('#espera').textContent) tmrEsp = setTimeout(mostra, 200); else mostra();
+  }
+  function enfileirar(x){
+    JA = false;
+    if(x.v){
+      /* A mesma etiqueta de novo, por impaciencia, conta UMA vez: no corte de 1
+         peca ela e o inicio E o fim, e fecharia o corte no ato. */
+      var ult = FILA.length ? FILA[FILA.length - 1] : ATUAL;
+      if(ult && ult.v === x.v){ JA = true; espera(); return; }
+    }else if((ATUAL && ATUAL.acao === x.acao) || FILA.some(function(y){ return y.acao === x.acao; })) return;
+    if(ocupado() && x.v) beep('espera');
+    FILA.push(x);
+    if(!ATUAL) rodar(); else espera();
+  }
+  async function rodar(){
+    while(FILA.length){
+      ATUAL = FILA.shift(); espera();
+      try{ if(ATUAL.v) await bipe(ATUAL.v); else await ATUAL.fn(); }
+      catch(e){ MSG = { t:'Algo deu errado na tela. Confira o que está gravado antes de bipar de novo.' }; beep(false); }
+    }
+    ATUAL = null; JA = false; desenhar();
   }
 
   // ── o que a tela mostra ────────────────────────────────────────────────
@@ -100,6 +151,8 @@
   }
   function esquerda(){
     var h = '<input id="scan" autocomplete="off" autocorrect="off" autocapitalize="characters" spellcheck="false" inputmode="text" placeholder="bipe aqui" aria-label="Bipe a etiqueta">';
+    h += '<div id="espera" class="espera" role="status">' + (ocupado() && $('#espera') && $('#espera').textContent ? esc(textoEspera()) : '') + '</div>';
+    if(FALTOU.length) h += '<div class="aviso">' + (FALTOU.length > 1 ? 'Estas etiquetas não entraram: ' : 'Esta etiqueta não entrou: ') + FALTOU.map(function(v){ return esc(nomeEtq(v)); }).join(' · ') + '. Bipe de novo.</div>';
     if(MSG) h += '<div class="aviso' + (MSG.ok ? ' okk' : '') + '">' + esc(MSG.t) + '</div>';
     var ab = DADOS && DADOS.aberto;
     if(MONT) h += voltou();
@@ -172,11 +225,14 @@
   }
 
   /* §12: o redesenho nao apaga o que se digita (a quantidade mora em DIG; o
-     motivo da perda e o unico campo, e a atualizacao espera por ele). */
+     motivo da perda e o unico campo, e a atualizacao espera por ele). O campo do
+     bipe e o MESMO elemento de antes: criado de novo no meio do bipe, ele
+     nascia vazio e o codigo chegava cortado. */
   function desenhar(){
     var foco = document.activeElement && document.activeElement.id;
-    var mot = $('#motivo') ? $('#motivo').value : null;
+    var mot = $('#motivo') ? $('#motivo').value : null, scan = $('#scan');
     $('#app').innerHTML = topo() + '<div class="corpo"><div class="esq">' + esquerda() + '</div><div class="dir">' + lista() + '</div></div>' + semana();
+    if(scan && $('#scan')) $('#scan').replaceWith(scan);
     if(mot && $('#motivo')) $('#motivo').value = mot;
     var D = ['domingo','segunda','terça','quarta','quinta','sexta','sábado'], M = ['janeiro','fevereiro','março','abril','maio','junho','julho','agosto','setembro','outubro','novembro','dezembro'], d = new Date();
     if($('#hdia')) $('#hdia').textContent = D[d.getDay()] + ', ' + d.getDate() + ' de ' + M[d.getMonth()];
@@ -186,35 +242,57 @@
     var a = document.activeElement, s = $('#scan');
     if(!s) return;
     if(a && a !== s && /^(INPUT|SELECT|TEXTAREA)$/.test(a.tagName) && a.type !== 'checkbox') return;
-    if(a !== s) s.focus({ preventScroll:true });
+    if(a !== s){ s.focus({ preventScroll:true }); try{ s.setSelectionRange(s.value.length, s.value.length); }catch(e){} }
   }
 
   // ── o que a pessoa faz ─────────────────────────────────────────────────
   function achar(chave){ if(!DADOS) return null; var l = (ENTRADA && DADOS.itens_entrada) ? DADOS.itens_entrada : DADOS.lista.itens; return l.find(function(x){ return x.chave === chave; }); }
   async function bipe(v){
-    if(ENVIANDO) return;
     MSG = null; CONF_CANC = false;   // a confirmação do cancelar vale para o que estava bipado
-    var ab = DADOS && DADOS.aberto, r;
+    if(!DADOS && !(await carregar())){ faltou(v); await parar({ erro:'Não deu para carregar a lista.' }); return; }
+    FALTOU = FALTOU.filter(function(x){ return x !== v; });
+    var ab = DADOS.aberto, antes = JSON.stringify(ab || null), r;
     if(ab) r = await post('bipar', { codigo:v });
     else if(!MONT && SEL && SEL.qtd) r = await post('iniciar', { item:SEL.chave, quantidade:SEL.qtd, etiqueta:v, entrada_inicial:ENTRADA });
-    else { MSG = { t:'Escolha na lista o que vai ' + (MONT ? 'montar' : 'cortar') + ', e a quantidade, antes de bipar.' }; beep(false); desenhar(); return; }
-    resposta(r);
+    else { await parar({ erro:'Escolha na lista o que vai ' + (MONT ? 'montar' : 'cortar') + ', e a quantidade, antes de bipar.' }); return; }
+    if(r.erro) await parar(r, v, antes); else await feito(r);
   }
-  async function resposta(r){
-    if(r.erro){ MSG = { t:r.erro }; beep(false); }
-    else {
-      beep(true);
-      if(r.fechado){ FIM = { fechado:r.fechado, tempo:r.tempo, titulo: (SEL ? SEL.titulo + ' ' + SEL.cor : (r.fechado.descricao || r.fechado.sku || '')) }; SEL = null; DIG = ''; ENTRADA = false; PERDA = false; }
+  /* Deu errado: o que esperava atras NAO segue (na montagem o tecido entraria no
+     lugar do tubo recusado, e o aviso sumiria no bipe seguinte). A tela diz
+     quais bipar de novo. Sem resposta, quem diz se gravou e o servidor. */
+  async function parar(r, v, antes){
+    beep(false); MSG = { t:r.erro };
+    var leu = await carregar();
+    if(r.conexao && v && leu){
+      var ab = DADOS.aberto || null, entrou = JSON.stringify(ab) !== antes;
+      if(!entrou) { faltou(v); MSG = { t:'Sem conexão: o último bipe não entrou.' }; }
+      else {
+        MSG = { t:'A conexão caiu, mas o último bipe foi gravado' + (ab ? '.' : (MONT ? ', e a montagem fechou.' : ', e o corte fechou.')) };
+        if(!ab) zerar();
+      }
     }
-    await carregar();
+    FILA = FILA.filter(function(x){ if(x.v) faltou(x.v); return !x.v; });
+    desenhar();
+  }
+  function zerar(){ SEL = null; DIG = ''; ENTRADA = false; PERDA = false; FALTOU = []; }
+  async function feito(r){
+    beep(true);
+    if(r.fechado){ var f = { fechado:r.fechado, tempo:r.tempo, titulo: (SEL ? SEL.titulo + ' ' + SEL.cor : (r.fechado.descricao || r.fechado.sku || '')) }; zerar(); FIM = f; }
+    /* a resposta ja traz o lote: com bipe esperando, a lista fica para o fim da fila */
+    if(DADOS) DADOS.aberto = r.fechado ? null : (r.aberto || DADOS.aberto);
+    if(FILA.length && FILA[0].v) desenhar(); else await carregar();
   }
   document.addEventListener('click', async function(e){
     var b = e.target.closest('button,[data-item],input[type=checkbox]');
     if(!b){ manter(); return; }
-    if(b.id === 'entrada'){ ENTRADA = b.checked; SEL = null; desenhar(); return; }
+    if(b.id === 'entrada'){
+      if(ocupado()){ b.checked = ENTRADA; return; } ENTRADA = b.checked; SEL = null; desenhar(); return; }
     var item = b.getAttribute('data-item'), dig = b.getAttribute('data-dig'), acao = b.getAttribute('data-acao');
     /* a confirmação do cancelar só vale com o aviso à vista: qualquer outro toque a desarma */
     if(acao !== 'cancelar') CONF_CANC = false;
+    /* Com bipe no servidor, escolher outro item ou outra quantidade mudaria o que
+       ele esta gravando: espera. Os botoes de gravar entram na fila, na ordem. */
+    if(ocupado() && (item || dig || acao === 'voltar')){ espera(); manter(); return; }
     if(item){
       if(DADOS && DADOS.aberto){ MSG = { t:'Termine ou cancele ' + (MONT ? 'esta montagem' : 'este corte') + ' antes.' }; beep(false); desenhar(); return; }
       var x = achar(item); if(!x) return;
@@ -227,9 +305,11 @@
         var q = +DIG; if(!(q >= 1)) return;
         if(MONT){
           if(q > Math.min(SEL.tecido, SEL.tubo)){ beep(false); return; }
-          var r = await post('iniciar', { sku:SEL.chave, quantidade:q }); DIG = '';
-          if(r.erro){ MSG = { t:r.erro }; beep(false); } else beep(true);
-          await carregar(); return;
+          enfileirar({ acao:'iniciar', fn:async function(){
+            var r = await post('iniciar', { sku:SEL.chave, quantidade:q }); DIG = '';
+            if(r.erro) await parar(r); else await feito(r);
+          } });
+          manter(); return;
         }
         SEL.qtd = q; DIG = '';
       }
@@ -238,15 +318,24 @@
     }
     if(acao === 'voltar'){ SEL = null; DIG = ''; desenhar(); return; }
     if(acao === 'semana'){ SEMANA = !SEMANA; desenhar(); return; }
-    if(acao !== 'cancelar') CONF_CANC = false;
     if(acao === 'perda'){ PERDA = true; desenhar(); var m = $('#motivo'); if(m) m.focus(); return; }
     if(acao === 'perdaNao'){ PERDA = false; desenhar(); return; }
-    if(acao === 'perdaOk'){ var mo = $('#motivo') ? $('#motivo').value : ''; PERDA = false; resposta(await post('perdida', { motivo:mo })); return; }
-    if(acao === 'cancelar' && !MONT && DADOS && DADOS.aberto && DADOS.aberto.pecas.length >= 1 && !CONF_CANC){
-      /* ③ REVISAO: cancelar solta as etiquetas bipadas — so se as pecas NAO foram cortadas. */
-      CONF_CANC = true; MSG = { t:(DADOS.aberto.pecas.length > 1 ? 'As ' + DADOS.aberto.pecas.length + ' etiquetas bipadas voltam' : 'A etiqueta bipada volta') + ' para o maço, e as peças saem do sistema. Só cancele se elas NÃO foram cortadas. Toque em Cancelar corte de novo para confirmar.' }; beep(false); desenhar(); return; }
-    if(acao === 'cancelar'){ CONF_CANC = false; var rc = await post('cancelar', {}); if(rc.erro){ MSG = { t:rc.erro }; beep(false); } else MSG = { t:(MONT ? 'Montagem' : 'Corte') + ' cancelad' + (MONT ? 'a' : 'o') + '.' }; SEL = null; FIM = null; await carregar(); return; }
+    if(acao === 'perdaOk'){ var mo = $('#motivo') ? $('#motivo').value : ''; PERDA = false; desenhar();
+      enfileirar({ acao:'perdida', fn:async function(){ var r = await post('perdida', { motivo:mo }); if(r.erro) await parar(r); else await feito(r); } }); return; }
+    if(acao === 'cancelar'){ enfileirar({ acao:'cancelar', fn:cancelar }); manter(); return; }
   });
+  /* Roda na vez dele: a confirmação conta os bipes que ja tinham entrado. */
+  async function cancelar(){
+    var ab = DADOS && DADOS.aberto;
+    if(!MONT && ab && ab.pecas.length >= 1 && !CONF_CANC){
+      /* ③ REVISAO: cancelar solta as etiquetas bipadas — so se as pecas NAO foram cortadas. */
+      CONF_CANC = true; MSG = { t:(ab.pecas.length > 1 ? 'As ' + ab.pecas.length + ' etiquetas bipadas voltam' : 'A etiqueta bipada volta') + ' para o maço, e as peças saem do sistema. Só cancele se elas NÃO foram cortadas. Toque em Cancelar corte de novo para confirmar.' }; beep(false); desenhar(); return; }
+    CONF_CANC = false;
+    var r = await post('cancelar', {});
+    if(r.erro){ await parar(r); return; }
+    MSG = { t:(MONT ? 'Montagem' : 'Corte') + ' cancelad' + (MONT ? 'a' : 'o') + '.' }; SEL = null; FIM = null; FALTOU = []; DADOS.aberto = null;
+    await carregar();
+  }
 
   /* O bipe: o campo visivel (iPad), Enter ou Tab, e o leitor em rajada fora
      dele. Letras e digitos so; o mesmo codigo em menos de 700 ms e repeticao
@@ -257,7 +346,7 @@
     var v = (s.value || '').replace(/[^A-Za-z0-9]/g, '').toUpperCase(); s.value = '';
     if(v.length < 6) return;
     var t = Date.now(); if(v === ultimo && t - ultEm < 700) return; ultimo = v; ultEm = t;
-    bipe(v);
+    enfileirar({ v:v });
   }
   document.addEventListener('keydown', function(e){
     if(e.target && e.target.id === 'scan' && (e.key === 'Enter' || e.key === 'Tab')){ e.preventDefault(); clearTimeout(tmr); processa(); }
@@ -268,6 +357,6 @@
   document.addEventListener('focusout', function(){ setTimeout(manter, 60); });
   /* A lista se atualiza sozinha a cada 20 s, menos com a aba escondida, com o
      motivo da perda aberto ou com a quantidade sendo digitada. */
-  setInterval(function(){ if(!document.hidden && !PERDA && !DIG && !SEMANA) carregar(); }, 20000);
+  setInterval(function(){ if(!document.hidden && !ocupado() && !PERDA && !DIG && !SEMANA) carregar(); }, 20000);
   carregar();
 })();

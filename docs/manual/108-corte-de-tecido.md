@@ -42,7 +42,10 @@ Toda etiqueta é bipada, mesmo no lote, para nenhuma se perder sem o sistema sab
 
 **Alguém deixou um corte aberto e foi embora.** O Supervisor cancela no Planejamento, na aba Etiquetas da produção.
 
+**A tela diz "Recebido, aguarde…".** A internet está lenta. O bipe já entrou na espera: não bipe a mesma etiqueta de novo. Se a tela listar etiquetas que não entraram, bipe só essas.
+
 ## Mudanças
 - 25/11/2026 — tela nova: o corte de tecido pela lista do planejamento, com o maço de etiquetas em branco
 - 29/12/2026 — o Hoje vem na ordem das coletas, e o Supervisor pode cancelar o que alguém deixou aberto
 - 29/12/2026 — A lista na ordem das coletas está no ar. Se a tela ainda for a antiga, recarregue o tablet.
+- 29/12/2026 — Com a internet lenta, o bipe não se perde mais: ele espera a vez, e a tela diz quais etiquetas não entraram.

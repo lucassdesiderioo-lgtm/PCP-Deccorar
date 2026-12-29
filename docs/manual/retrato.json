@@ -518,12 +518,13 @@
    "acoes": [
     "producao.montar"
    ],
-   "corpo": "8928e7dc1cd7a371",
+   "corpo": "e0d140892443bb1b",
    "linhas": [
     "25/11/2026 — tela nova: a montagem da persiana com a etiqueta de SKU em série, o tecido e o tubo",
     "29/12/2026 — o Hoje vem na ordem das coletas, e o Supervisor pode cancelar o que alguém deixou aberto",
     "29/12/2026 — correção de texto na pergunta sobre a montagem deixada aberta",
-    "29/12/2026 — A lista na ordem das coletas está no ar. Se a tela ainda for a antiga, recarregue o tablet."
+    "29/12/2026 — A lista na ordem das coletas está no ar. Se a tela ainda for a antiga, recarregue o tablet.",
+    "29/12/2026 — Com a internet lenta, o bipe não se perde mais: ele espera a vez, e a tela diz quais etiquetas não entraram."
    ],
    "situacao": "pronta"
   },
@@ -531,11 +532,12 @@
    "acoes": [
     "producao.cortar_tecido"
    ],
-   "corpo": "6d4e475f2c698c32",
+   "corpo": "b18edd2aeeddeb53",
    "linhas": [
     "25/11/2026 — tela nova: o corte de tecido pela lista do planejamento, com o maço de etiquetas em branco",
     "29/12/2026 — o Hoje vem na ordem das coletas, e o Supervisor pode cancelar o que alguém deixou aberto",
-    "29/12/2026 — A lista na ordem das coletas está no ar. Se a tela ainda for a antiga, recarregue o tablet."
+    "29/12/2026 — A lista na ordem das coletas está no ar. Se a tela ainda for a antiga, recarregue o tablet.",
+    "29/12/2026 — Com a internet lenta, o bipe não se perde mais: ele espera a vez, e a tela diz quais etiquetas não entraram."
    ],
    "situacao": "pronta"
   },
@@ -543,11 +545,12 @@
    "acoes": [
     "producao.cortar_tubo"
    ],
-   "corpo": "53dbb455cb545e01",
+   "corpo": "6efe2e94a9461673",
    "linhas": [
     "25/11/2026 — tela nova: o corte de tubo e base pela lista do planejamento, com o maço de etiquetas em branco",
     "29/12/2026 — o Hoje vem na ordem das coletas, e o Supervisor pode cancelar o que alguém deixou aberto",
-    "29/12/2026 — A lista na ordem das coletas está no ar. Se a tela ainda for a antiga, recarregue o tablet."
+    "29/12/2026 — A lista na ordem das coletas está no ar. Se a tela ainda for a antiga, recarregue o tablet.",
+    "29/12/2026 — Com a internet lenta, o bipe não se perde mais: ele espera a vez, e a tela diz quais etiquetas não entraram."
    ],
    "situacao": "pronta"
   },
