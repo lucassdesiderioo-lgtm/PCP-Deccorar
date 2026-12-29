@@ -2,8 +2,8 @@
 tela: 401
 titulo: Planejamento
 situacao: rascunho
-atualizada_em: 2026-12-28
-cartoes: R-PLN-01, R-PLN-02, R-PLN-03, R-PLN-04, R-PLN-05, R-PLN-06, R-REV-02, R-REV-03, R-REV-04, R-EST-12
+atualizada_em: 2026-12-29
+cartoes: R-PLN-01, R-PLN-02, R-PLN-03, R-PLN-04, R-PLN-05, R-PLN-06, R-REV-02, R-REV-03, R-REV-04, R-EST-12, R-BAN-01, R-BAN-02
 parametros: janela_media = Janela da média de vendas (dias), ordem_por_falta = Ordem pela data da falta na lista antiga da Revisão (1 = ligada)
 ---
 
@@ -25,3 +25,6 @@ parametros: janela_media = Janela da média de vendas (dias), ordem_por_falta = 
 - 25/11/2026 — nova aba Etiquetas da produção: as etiquetas de SKU em série e os maços de tecido e de tubo; o Supervisor abre a tela só nesta aba
 - 26/11/2026 — A regra da falta de estoque passou a chamar a coluna da TV de "Falta do dia"; nada mudou nesta tela.
 - 28/12/2026 — As abas Vendas por dia e O que produzir mostram Estoque na empresa, Em caixa com etiqueta e Estoque livre em colunas separadas. A conta do que produzir não mudou.
+- 29/12/2026 — A aba Etiquetas da produção ganhou "Correções da bancada", para o Supervisor: confirmar a retirada das peças que a conferência não achou e cancelar a montagem ou o corte que alguém largou aberto, sempre com motivo.
+- 29/12/2026 — A retirada confirmada tira só o que faltou quando a conferência terminou; a peça que andou e voltou à lista fica.
+- 29/12/2026 — A tela da conferência diz para onde levar a peça achada que não está na lista.

@@ -959,7 +959,9 @@ module.exports = function(app, db){
        etiquetas da 401 e do Supervisor; cancelar etiqueta e corrigir. A bolinha
        do ☰ Menu pergunta so o numero. As bancadas, cada uma a sua chave. O
        tradutor e quem fez a persiana sao leitura de quem bipa. */
-    if(eq('/api/producao/etiquetas/cancelar')) return 'producao.corrigir';
+    if(eq('/api/producao/etiquetas/cancelar') || pre('/api/producao/corrigir')) return 'producao.corrigir';
+    if(pre('/api/bancada/revisao')) return 'revisao.executar';      // conferir a bancada (§15)
+    if(pre('/api/bancada/embalagem')) return 'embalagem.executar';
     if(pre('/api/producao/etiquetas')) return 'producao.etiqueta';
     if(pre('/api/producao/corte/tecido')) return 'producao.cortar_tecido';
     if(pre('/api/producao/corte/tubo')) return 'producao.cortar_tubo';

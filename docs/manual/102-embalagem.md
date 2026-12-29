@@ -2,8 +2,8 @@
 tela: 102
 titulo: Embalagem
 situacao: rascunho
-atualizada_em: 2026-12-28
-cartoes: R-EMB-01, R-EMB-02, R-EMB-03, R-EMB-04, R-EMB-05, R-EMB-06, R-EMB-07, R-EMB-08, R-EMB-09, R-EMB-10, R-EST-02, R-EST-05, R-KIT-03, R-TEM-01, R-EMB-11, R-EMB-12, R-EMB-13
+atualizada_em: 2026-12-29
+cartoes: R-EMB-01, R-EMB-02, R-EMB-03, R-EMB-04, R-EMB-05, R-EMB-06, R-EMB-07, R-EMB-08, R-EMB-09, R-EMB-10, R-EST-02, R-EST-05, R-KIT-03, R-TEM-01, R-EMB-11, R-EMB-12, R-EMB-13, R-BAN-01, R-BAN-03
 parametros: kit_codigo = Código do kit de instalação, emb_minimo_seg = Tempo mínimo da embalagem (segundos)
 ---
 
@@ -43,3 +43,8 @@ parametros: kit_codigo = Código do kit de instalação, emb_minimo_seg = Tempo 
 - 18/12/2026 — O campo do bipe aparece no alto da tela ("bipe aqui"), como na Revisão e na Etiqueta de Venda. Ele ficava escondido, e no iPad a embalagem não começava pelo bipe do leitor; no computador, sim. O leitor que termina o código com Tab também funciona.
 - 26/11/2026 — A regra da prioridade da embalagem passou a se chamar "o que destrava a venda do dia": hoje e a próxima saída.
 - 28/12/2026 — A tela ficou com dois lados, como a da Revisão: à esquerda o bipe e a peça que você está embalando, à direita a lista, que agora começa no alto. Cada produto é um cartão com a medida em letra grande. O lado do bipe fica parado enquanto a lista rola, e o total de embaladas do dia foi para o alto da tela. Com o tablet em pé, a lista fica embaixo do bipe: use o tablet deitado.
+- 29/12/2026 — A persiana com etiqueta numerada só embala pela etiqueta dela e só se ela mesma foi revisada; comece e termine pela mesma etiqueta. O SKU comum vale para a peça antiga, sem número. A peça com defeito que volta é a que você bipou.
+- 29/12/2026 — Entrou o botão "Conferir a bancada": bipe o que está na mesa (a peça sem número se conta nos botões); o que não for achado, o Supervisor tira da lista. O estoque não muda.
+- 29/12/2026 — Na conferência da bancada, o "Terminei de bipar" guarda o que faltou, mesmo que as outras peças sejam embaladas antes de o Supervisor confirmar.
+- 29/12/2026 — Se o tablet disser que a tela está desatualizada, recarregue a página: é a versão antiga, que não sabe qual persiana está na mão.
+- 29/12/2026 — A peça com etiqueta numerada é reservada exatamente ela; a ordem de escolha vale só para a peça sem número.

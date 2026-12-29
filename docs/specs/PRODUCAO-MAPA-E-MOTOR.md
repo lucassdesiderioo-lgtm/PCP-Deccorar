@@ -1,5 +1,6 @@
 > **STATUS · 12/11/2026 — APROVADA pelo dono (v6)** · **fase 1 construída, falta subir** (o roteiro na ficha: `etapas.js`, `ficha_formula.etapa`, a 404; `teste_roteiro.js`, 25; ③ REVISÃO: modelo sem ficha e sob medida ficam sem roteiro, decisão de construção; **REGRA do dono em 12/11/2026: toda linha da ficha tem etapa de preparo — sem "sai direto na embalagem" —, e o kit passa só por montagem e embalagem**, linha em `docs/DECISOES.md`) · próxima: fase 2
-> **v7 APROVADA pelo dono em 25/11/2026** (*"aprovado. Pode aprovar o projeto completo e a spec completa"*), desenhada no protótipo clicável e escrita no §14. **Onde o §14 e o resto desta spec divergirem, vale o §14.** **Fases 2 e 3 construídas em 25/11/2026, falta subir** (`etiqueta_producao.js`, `producao_lista.js`, `corte_bancada.js`, `montagem_persiana.js`, `codigo_serie.js`, as telas 107, 108 e 110 e a aba da 401; `teste_etiqueta_producao.js` 63, `teste_producao_motor.js` 112, `teste_producao_revisao.js` 47; ③ REVISÃO em três rodadas, consertos com teste). ⚠️ **Da fase 2 ficou de fora a pré-fabricação e o "já cortado" na 1101 e na 501**: a compra ainda não vê o material cortado separado do fechado. Decisão de construção: o tecido sem a linha de etapa "corte de tubo" ou sem medida de corte fica fora das listas, com o motivo; o tubo é a PRIMEIRA linha de etapa "corte de tubo e base" da ficha. Próxima: fase 4 (a 111 Kits e a embalagem consumindo a linha da persiana).
+> **v7 APROVADA pelo dono em 25/11/2026** (*"aprovado. Pode aprovar o projeto completo e a spec completa"*), desenhada no protótipo clicável e escrita no §14. **Onde o §14 e o resto desta spec divergirem, vale o §14.** **Fases 2 e 3 construídas em 25/11/2026, falta subir** (`etiqueta_producao.js`, `producao_lista.js`, `corte_bancada.js`, `montagem_persiana.js`, `codigo_serie.js`, as telas 107, 108 e 110 e a aba da 401; `teste_etiqueta_producao.js` 63, `teste_producao_motor.js` 112, `teste_producao_revisao.js` 47; ③ REVISÃO em três rodadas, consertos com teste). ⚠️ **Da fase 2 ficou de fora a pré-fabricação e o "já cortado" na 1101 e na 501**: a compra ainda não vê o material cortado separado do fechado. Decisão de construção: o tecido sem a linha de etapa "corte de tubo" ou sem medida de corte fica fora das listas, com o motivo; o tubo é a PRIMEIRA linha de etapa "corte de tubo e base" da ficha. Próxima: o resto da fase 4.
+> **§15 APROVADO pelo dono e construído em 29/12/2026, falta subir** (a parte da fase 4 em que a embalagem consome a linha da persiana, a conferência da bancada, as montadas na Revisão e a ordem das coletas; `bancada_conferencia.js`, `teste_bancada_conferencia.js` 80, `teste_bancada_tela.js` 35). Falta da fase 4: a 111 Kits e a conferência da pré-fabricação.
 > Reescrita sobre o processo que o dono descreveu em 11/11/2026 e as respostas de
 > 12/11/2026 (§10). A versão de 17/08/2026 está em
 > `docs/arquivo/PRODUCAO-MAPA-E-MOTOR-v1.md` (histórico, não é regra). Absorve a
@@ -471,7 +472,7 @@ pronto na prateleira.
 ### 14.7 A transição — a peça de antes
 
 A peça sem etiqueta em série (o estoque de hoje, a devolução, o saco com a etiqueta
-comum) **continua revisada e embalada pelo SKU, como hoje**, até acabar. **A peça
+comum) **continua revisada e embalada pelo SKU, como hoje** (ver §15), até acabar. **A peça
 devolvida que volta à embalagem segue como peça antiga** até a fase 7.
 
 ### 14.10 A virada — como entra o que já está em andamento (proposta de 25/11/2026)
@@ -527,6 +528,29 @@ cliente. Numa devolução, bipa-se o saco e vê-se a história inteira daquela p
 | F | ✅ A regra do §14.3 "Quando abre cada parte" (o dono, 25/11/2026) |
 | G | ✅ A **111 Kits**, as duas coisas na mesma tela (§14.4) |
 | H | ✅ Os kits **não levam etiqueta**; a embalagem bipa o código fixo do kit, como hoje. A lista abate os prontos na ordem hoje → próximos dias → alvo |
+
+## 15. A Montagem conversando com a Revisão, a Embalagem e a Etiqueta de Venda (29/12/2026)
+
+> Decisões do dono na conversa de 29/12/2026, antes de a Montagem entrar em uso.
+> Cartões R-EMB-02 (mudou), R-BAN-01, R-BAN-02 e R-BAN-03 em `docs/regras/estoque.md`.
+
+1. **A Embalagem só embala a persiana revisada**, pela etiqueta numerada dela, e consome
+   a linha dela na fila. O SKU comum fica para a peça antiga (§14.7).
+2. **Conferir a bancada**: na 101 e na 102, bipa-se o que existe; o que não foi achado o
+   Supervisor tira da lista na 401, com motivo. Não mexe em saldo, não trava ninguém.
+   O Supervisor também cancela a montagem ou o corte largado aberto.
+3. **A Revisão mostra as montadas** que esperam no carrinho.
+4. **Um ritmo só**: 108, 110, 107 e 101 na ordem das coletas da 201 e da 102.
+
+**Alçada:** nenhuma tela, ação ou setor novo. Bipar a conferência é da chave de cada tela
+(`revisao.executar`, `embalagem.executar`); confirmar, descartar e cancelar o que ficou
+aberto é `producao.corrigir` (Supervisor, sensível). **Onde mora:** botão na 101 e na 102;
+o bloco "Correções da bancada" na aba Etiquetas da produção da 401.
+
+**O que mudou na construção:** a confirmação ficou só na 401 (é onde a `producao.corrigir`
+já mora, e o Supervisor não precisa abrir a 101 nem a 102); a conferência à espera entra
+na central de Pendências; e, da ③ REVISÃO, a persiana numerada não se revisa pelo
+SKU: a 101 pede a etiqueta ou a confirmação de que é peça antiga, sem número.
 
 ---
 

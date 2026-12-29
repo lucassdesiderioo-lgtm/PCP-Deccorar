@@ -46,9 +46,9 @@ function garantir(db){
     achou_por_id INTEGER, achou_por TEXT, achou_em TEXT DEFAULT (datetime('now','localtime')),
     decisao TEXT, setor TEXT, decisao_obs TEXT, decidido_por_id INTEGER, decidido_por TEXT, decidido_em TEXT,
     rejeicao_id INTEGER, teste INTEGER DEFAULT 0, revisao_id INTEGER, revisado_por_id INTEGER,
-    revisado_por TEXT, revisao_segundos INTEGER)`);
+    revisado_por TEXT, revisao_segundos INTEGER, persiana_id INTEGER)`);
   /* As colunas da revisão apagada (22/11/2026): no fim, para o banco que já tinha a tabela (§17). */
-  for(const c of ['revisao_id INTEGER','revisado_por_id INTEGER','revisado_por TEXT','revisao_segundos INTEGER'])
+  for(const c of ['revisao_id INTEGER','revisado_por_id INTEGER','revisado_por TEXT','revisao_segundos INTEGER','persiana_id INTEGER'])
     try{ db.exec('ALTER TABLE embalagem_defeito ADD COLUMN ' + c); }catch(e){}
 }
 
@@ -73,7 +73,7 @@ function motivoValido(db, motivo){
 const txt = (v, n) => v == null || String(v).trim() === '' ? null : String(v).trim().slice(0, n);
 
 /* d: { codigo, motivo, obs, segundos }  quem: { usuario_id, usuario_nome }  emTeste: 0|1 */
-function marcar(db, d, quem, emTeste, filaId){
+function marcar(db, d, quem, emTeste, filaId, persianaId){
   const cod = String(d.codigo || '').trim().toUpperCase().slice(0, 80);
   if(!cod) throw new Recusa(400, 'Falta o SKU da peça.');
   const motivo = txt(d.motivo, 120);
@@ -83,8 +83,10 @@ function marcar(db, d, quem, emTeste, filaId){
   if(!ehPersiana(db, cod)) throw new Recusa(400, cod + ' não é persiana: kit, acessório e sob medida não voltam para a Revisão.', { motivo:'nao_persiana' });
   /* A peca reservada para quem embala (EMBALAGEM-PRIORIDADE §5, 23/11/2026);
      sem reserva, a mais antiga do SKU (decisao do dono de 22/11/2026). */
+  /* A peca em serie so volta pela etiqueta dela: sem ela, so a peca antiga (29/12/2026). */
+  const SERIE = require('./montagem_persiana').ehSerieSql(db, 'fila');
   const f = (filaId != null && db.prepare("SELECT * FROM fila WHERE id=? AND UPPER(codigo)=? AND situacao='aguardando' AND COALESCE(teste,0)=?").get(filaId, cod, emTeste ? 1 : 0))
-    || db.prepare("SELECT * FROM fila WHERE UPPER(codigo)=? AND situacao='aguardando' AND COALESCE(teste,0)=? ORDER BY id LIMIT 1").get(cod, emTeste ? 1 : 0);
+    || db.prepare("SELECT * FROM fila WHERE UPPER(codigo)=? AND situacao='aguardando' AND COALESCE(teste,0)=? AND NOT " + SERIE + " ORDER BY id LIMIT 1").get(cod, emTeste ? 1 : 0);
   if(!f) throw new Recusa(409, 'Não há nenhuma ' + cod + ' esperando embalagem: ela não pode voltar para a Revisão por aqui.', { motivo:'sem_revisao' });
   db.prepare("UPDATE fila SET situacao='defeito' WHERE id=?").run(f.id);
   /* A revisão daquela peça deixa de contar (a linha da fila sabe de qual nasceu). */
@@ -96,14 +98,14 @@ function marcar(db, d, quem, emTeste, filaId){
         VALUES ('devolvida_embalagem',?,?,?,?,?,?,?,?)`).run(rv.id, rv.codigo, rv.segundos, rv.modo,
         rv.inicio, rv.fim, quem.usuario_id, quem.usuario_nome);
       db.prepare('DELETE FROM revisao WHERE id=?').run(rv.id);
-      require('./montagem_persiana').revisaoApagada(db, rv.id, true);   // a persiana em serie volta ao carrinho (PRODUCAO-MAPA-E-MOTOR v7)
+      require('./montagem_persiana').revisaoApagada(db, rv.id, persianaId == null);   // a persiana em serie volta ao carrinho (PRODUCAO-MAPA-E-MOTOR v7)
     }
   }
   const id = db.prepare(`INSERT INTO embalagem_defeito (codigo,fila_id,modo,motivo,obs,segundos,achou_por_id,achou_por,
-      revisao_id,revisado_por_id,revisado_por,revisao_segundos)
-    VALUES (?,?,?,?,?,?,?,?,?,?,?,?)`).run(cod, f.id, f.modo || null, motivo, txt(d.obs, 500), Math.round(+d.segundos || 0),
+      revisao_id,revisado_por_id,revisado_por,revisao_segundos,persiana_id)
+    VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)`).run(cod, f.id, f.modo || null, motivo, txt(d.obs, 500), Math.round(+d.segundos || 0),
       quem.usuario_id, quem.usuario_nome, rv ? rv.id : null, rv ? rv.usuario_id : null, rv ? rv.usuario_nome : null,
-      rv ? rv.segundos : null).lastInsertRowid;
+      rv ? rv.segundos : null, persianaId == null ? null : persianaId).lastInsertRowid;
   try{ db.prepare(`INSERT INTO montagem_evento (tipo,codigo,segundos,usuario_id,usuario_nome) VALUES ('defeito',?,?,?,?)`)
     .run(cod, Math.round(+d.segundos || 0), quem.usuario_id, quem.usuario_nome); }catch(e){}
   return { id, fila_id:f.id };
@@ -139,7 +141,8 @@ function decidir(db, id, b, quem){
      da 101 (montagem_persiana.comProblema). Sem defeito ela fica marcada, para
      a troca na revisão de novo. */
   if(decisao === 'defeito'){
-    try{ db.prepare(`UPDATE persiana SET situacao='problema', voltou_defeito=0 WHERE id=(SELECT id FROM persiana
+    try{ if(d.persiana_id != null) db.prepare("UPDATE persiana SET situacao='problema' WHERE id=? AND situacao='montada'").run(d.persiana_id);
+      else db.prepare(`UPDATE persiana SET situacao='problema', voltou_defeito=0 WHERE id=(SELECT id FROM persiana
       WHERE sku=? AND situacao='montada' AND voltou_defeito=1 ORDER BY id LIMIT 1)`).run(d.codigo); }
     catch(e){ if(!/no such table/.test(e.message)) throw e; }
   }

@@ -745,6 +745,9 @@ async function etiquetasAba(){
   if(EP && epDigitando()) return;   // §12: com o foco num campo, espera (o resto o epDesenhar devolve)
   try{ const r=await fetch('/api/producao/etiquetas'); EP = r.ok ? await r.json() : { erro:(await r.json().catch(function(){ return {}; })).erro || ('erro '+r.status) }; }
   catch(e){ EP={ erro:'Não deu para falar com o servidor.' }; }
+  /* O QUE O SUPERVISOR CORRIGE NA PRODUCAO (§15, 29/12/2026): a conferencia da
+     bancada a confirmar, e a montagem ou o corte que alguem largou aberto. */
+  if(EP && EP.pode_cancelar){ try{ const c=await fetch('/api/producao/corrigir'); EP.corrigir = c.ok ? await c.json() : { erro:true }; }catch(e){ EP.corrigir={ erro:true }; } }
   if(!EP_SKUS){ try{ EP_SKUS=(await (await fetch('/api/skus')).json()).filter(function(s){ return s.ativo!==0 && s.largura_cm!=null; }).map(function(s){ return s.codigo; }); }catch(e){ EP_SKUS=[]; } }
   epDesenhar();
 }
@@ -780,6 +783,7 @@ function epDesenhar0(box){
     : a.alvo.total ? linha('Completar o alvo', 'até '+a.alvo.total+' (o tecido e o tubo cortados livres) de '+a.alvo.falta+' que faltam',
         '<input type="number" id="epAlvoQt" min="1" max="'+a.alvo.total+'" value="'+Math.min(20,a.alvo.total)+'" aria-label="quantas do alvo"> <button class="prim" data-ep="alvo">Imprimir</button>')
     : linha('Completar o alvo', a.alvo.falta ? a.alvo.falta+' faltam, mas não há tecido e tubo cortados livres' : 'completo ✓', '<span class="chip '+(a.alvo.falta?'am':'ok')+'">'+(a.alvo.falta?'espera o corte':'completo')+'</span>');
+  const cg=epCorrigir(); if(cg) h.push(cg);
   h.push('<div class="eb"><h2>Etiquetas de SKU em série</h2>'+dia+prox+alvo+
     '<details><summary class="sub" style="cursor:pointer">Ver a conta SKU a SKU</summary><div class="tbwrap" style="margin-top:8px"><table><thead><tr class="cols"><th class="l">SKU</th><th>Falta hoje</th><th>Na embalagem</th><th>No carrinho da revisão</th><th>Sendo montadas</th><th>Etiquetas livres</th><th>Imprimir hoje</th><th>Tecido cortado</th><th>Tubo cortado</th></tr></thead><tbody>'+
     (a.conta.map(function(x){ return '<tr><td class="l code">'+epEsc(x.sku)+'</td><td>'+x.hoje+'</td><td>'+x.na_embalagem+'</td><td>'+x.carrinho+'</td><td>'+x.montando+'</td><td>'+x.impressas+'</td><td><b>'+x.imprimir_hoje+'</b></td><td>'+x.tecido+'</td><td>'+x.tubo+'</td></tr>'; }).join('')||'<tr><td class="l dim" colspan="9">Nada a mostrar.</td></tr>')+
@@ -808,6 +812,21 @@ function epDesenhar0(box){
     '<div class="el"><input type="text" id="epReimpTxt" placeholder="TC 000123 ou BK160140BEGE Nº 45" aria-label="etiqueta a reimprimir" style="min-width:260px"> <button class="ghost" data-ep="reimpTxt">Reimprimir com o mesmo número</button></div></div>');
   box.innerHTML=h.join('');
 }
+function epCorrigir(){
+  const c=EP.corrigir; if(!c) return '';
+  if(c.erro) return '<div class="eb"><div class="emsg err">Não deu para carregar as correções da bancada.</div></div>';
+  if(!c.conferencias.length && !c.abertos.length) return '';
+  const ha=function(m){ return m<60?'há '+m+' min':m<1440?'há '+Math.floor(m/60)+' h':'há '+Math.floor(m/1440)+' dia(s)'; };
+  let h='<div class="eb" style="border-color:#b26a00"><h2>Correções da bancada</h2>';
+  c.conferencias.forEach(function(x){
+    h+='<div class="el"><div class="en"><b>'+epEsc(x.nome)+': '+x.faltando.length+(x.faltando.length===1?' peça não achada':' peças não achadas')+'</b><div class="sub">conferida por '+epEsc(x.terminada_por||'—')+' em '+epEsc(String(x.terminada_em||'').slice(8,10)+'/'+String(x.terminada_em||'').slice(5,7)+' às '+epHora(x.terminada_em))+' · '+x.achadas+' de '+x.na_lista+' achadas</div>'+
+      '<div style="margin-top:4px">'+(x.faltando.length?x.faltando.map(function(f){ return '<span class="chip" style="display:inline-block;white-space:nowrap;margin:2px 0">'+epEsc(f.rotulo)+(f.serie?'':' (sem número)')+'</span>'; }).join(' '):'As que faltavam já andaram: nada sai da lista.')+'</div>'+
+      '<div class="sub">Confirmar tira da lista; o estoque não muda, e a venda que ainda precisar volta para a produção.</div></div>'+
+      '<input type="text" id="cfMot'+x.id+'" placeholder="motivo" aria-label="motivo da retirada" maxlength="300"> <button class="perigo" data-ep="cfSim" data-id="'+x.id+'">Confirmar a retirada</button> <button class="ghost" data-ep="cfNao" data-id="'+x.id+'">Descartar</button></div>'; });
+  if(c.abertos.length) h+='<div class="sub" style="margin-top:8px"><b>Abertos agora na bancada</b> — cancele só o que ficou largado: as etiquetas e as peças voltam para onde estavam.</div>'+c.abertos.map(function(x){
+    return '<div class="el"><div class="en"><b>'+(x.tipo==='montagem'?'Montagem':'Corte')+' de '+x.quantidade+' × '+epEsc(x.descricao)+'</b><div class="sub">'+epEsc(x.por||'—')+' · começou '+ha(x.ha_min)+'</div></div><input type="text" id="abMot'+x.tipo+x.id+'" placeholder="motivo" aria-label="motivo do cancelamento" maxlength="300"> <button class="ghost" data-ep="abCanc" data-tipo="'+x.tipo+'" data-id="'+x.id+'">Cancelar</button></div>'; }).join('');
+  return h+'</div>';
+}
 function epPdf(r){
   const bin=atob(r.arquivo), u8=new Uint8Array(bin.length);
   for(let i=0;i<bin.length;i++) u8[i]=bin.charCodeAt(i);
@@ -827,6 +846,10 @@ document.getElementById('epCorpo').addEventListener('click',function(e){
   const k=b.getAttribute('data-ep'), v=function(id){ const x=document.getElementById(id); return x?x.value:''; };
   const n=function(r){ return r.quantidade+' etiqueta'+(r.quantidade>1?'s':'')+' impressa'+(r.quantidade>1?'s':'')+'.'+(r.quantidade>=200?' O máximo por vez são 200: se ainda faltar, toque em Imprimir de novo.':''); };
   if(k==='dia'||k==='proximos'||k==='alvo') return epPost('/api/producao/etiquetas/imprimir',{ parte:k, quantidade: k==='alvo' ? +v('epAlvoQt') : undefined }, n);
+  const id=b.getAttribute('data-id'), tp=b.getAttribute('data-tipo');
+  if(k==='cfSim') return epPost('/api/producao/corrigir/confirmar',{ id:+id, motivo:v('cfMot'+id) }, function(r){ return r.retiradas.length+' peça(s) saíram da lista.'+(r.ficaram.length?' Ficaram, porque estão sendo embaladas: '+r.ficaram.join(', ')+'.':''); });
+  if(k==='cfNao') return epPost('/api/producao/corrigir/descartar',{ id:+id }, function(){ return 'Conferência descartada: a lista não mudou.'; });
+  if(k==='abCanc') return epPost('/api/producao/corrigir/cancelar-aberto',{ tipo:tp, id:+id, motivo:v('abMot'+tp+id) }, function(){ return (tp==='montagem'?'Montagem':'Corte')+' cancelad'+(tp==='montagem'?'a.':'o.'); });
   if(k==='maco') return epPost('/api/producao/etiquetas/maco',{ tipo:b.getAttribute('data-tipo'), quantidade:+v('epMaco'+b.getAttribute('data-tipo')) }, n);
   if(k==='fora') return epPost('/api/producao/etiquetas/fora',{ sku:v('epForaSku'), quantidade:+v('epForaQt'), motivo:v('epForaMot'), texto:v('epForaTxt') }, n);
   if(k==='reimp') return epPost('/api/producao/etiquetas/reimprimir',{ ids:[+b.getAttribute('data-id')] }, function(){ return 'Reimpressa com o mesmo número.'; });

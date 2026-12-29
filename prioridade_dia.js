@@ -166,4 +166,23 @@ function pedidoPorGrupo(db){
   return { grupos, porSku, semData, ate, hoje:h };
 }
 
-module.exports = { ehDiaDeColeta, proximaSaida, saidaAnterior, rotulo, regua, pedido, pedidoPorGrupo, addDias, hoje };
+/* A FALTA DE UM SKU EM CADA GRUPO DA 201, dona unica desde 29/12/2026 (a 101, a
+   107, a 108, a 110 e a 102 leem daqui: "um ritmo so"). O livre vai primeiro a
+   venda sem data (o bipe da 201 a imprime antes), depois aos grupos de cima para
+   baixo. Devolve [{ g, falta }] so com o que falta. */
+function faltaPorGrupo(PG, codigo, estoque){
+  const m = PG.porSku.get(up(codigo)), sd = PG.semData.get(up(codigo)) || new Map();
+  if(!m) return [];
+  let livre = Math.max(0, estoque || 0);
+  const partes = PG.grupos.map(g => ({ g, n:m.get(g.chave) || 0, sem:sd.get(g.chave) || 0 }));
+  const cob = partes.map(x => { const c = Math.min(livre, x.sem); livre -= c; return c; });
+  return partes.map((x, i) => { const c = cob[i] + Math.min(livre, x.n - cob[i]); livre -= c - cob[i];
+    return { g:x.g, falta:x.n - c }; }).filter(x => x.falta > 0);
+}
+/* Tirar `q` pecas prontas, de cima para baixo, de [{ chave, n }]. */
+function abater(partes, q){
+  let resto = Math.max(0, q || 0);
+  return partes.map(x => { const t = Math.min(resto, x.n); resto -= t; return Object.assign({}, x, { n:x.n - t }); }).filter(x => x.n > 0);
+}
+
+module.exports = { faltaPorGrupo, abater, ehDiaDeColeta, proximaSaida, saidaAnterior, rotulo, regua, pedido, pedidoPorGrupo, addDias, hoje };

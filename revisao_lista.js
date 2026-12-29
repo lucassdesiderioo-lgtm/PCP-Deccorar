@@ -223,12 +223,38 @@ function montar(db){
       parte: hojeFalta > 0 ? 'hoje' : (proxTotal > 0 ? 'proximos' : (alvo > 0 ? 'alvo' : null))
     });
   }
-  /* Ordem: em Hoje, quem mais falta; nos próximos dias, a data da primeira
+  /* UM RITMO SO (PRODUCAO-MAPA-E-MOTOR §15, decisao do dono de 29/12/2026: "a
+     fabrica inteira trabalhar em um ritmo so … a entrega dentro do prazo"): o
+     Hoje na ordem das coletas da 201 e da 102 — atrasada → cada coleta pelo
+     horario → sem horario → agencia → proxima saida. A peca na embalagem cobre
+     os grupos de cima primeiro. A SOMA NAO MUDA: e o `hoje` de sempre. */
+  let PG = null;
+  try{ PG = PRI.pedidoPorGrupo(db); }catch(e){ console.error('[revisao] os grupos das coletas não carregaram:', e.message); }
+  const NEUTRO = { chave:'hoje', tipo:'hoje' };
+  for(const x of itens){
+    if(!(x.hoje > 0)){ x.grupos = []; continue; }
+    const o = hojeMap[x.codigo.toUpperCase()];
+    let p = PG ? PRI.abater(PRI.faltaPorGrupo(PG, x.codigo, x.sob_medida ? 0 : o.livre).map(f => ({ chave:f.g.chave, n:f.falta })), x.hoje_na_embalagem) : [];
+    /* O saldo negativo e o sob medida (que conta pelas revisadas do dia) nao
+       batem com a divisao: a sobra sai do fim, e o que falta vai para cima. */
+    let soma = p.reduce((a, y) => a + y.n, 0);
+    while(soma > x.hoje){ const u = p[p.length - 1], t = Math.min(u.n, soma - x.hoje); u.n -= t; soma -= t; if(!u.n) p.pop(); }
+    if(soma < x.hoje){ if(p.length) p[0].n += x.hoje - soma; else p = [{ chave:NEUTRO.chave, n:x.hoje }]; }
+    x.grupos = p;
+  }
+  const usados = new Set(); itens.forEach(x => x.grupos.forEach(g => usados.add(g.chave)));
+  const grupos = (PG ? PG.grupos : []).concat([NEUTRO]).filter(g => usados.has(g.chave));
+  const posG = x => { const i = x.grupos.length ? grupos.findIndex(g => g.chave === x.grupos[0].chave) : -1; return i < 0 ? 99 : i; };
+  /* As persianas montadas esperando no carrinho da revisao (107): so informa. */
+  let carrinho = {}, por_revisar = {};
+  try{ carrinho = require('./montagem_persiana').noCarrinho(db); por_revisar = require('./montagem_persiana').porRevisarTodos(db); }catch(e){ if(!/no such table/.test(e.message)) throw e; }
+  itens.forEach(x => { x.montadas = carrinho[x.codigo.toUpperCase()] || 0; });
+  /* Ordem: em Hoje, o grupo (a coleta mais cedo) e nele quem mais falta; nos próximos dias, a data da primeira
      falta (o dia mais cedo primeiro), e no mesmo dia mais peças primeiro; no
      alvo, mais peças primeiro. */
   const primeiraData = x => { const d = x.dias.find(y => y.n > 0); return d ? d.dia : '9999'; };
   const parte = p => itens.filter(x => x.parte === p);
-  const hojeL = parte('hoje').sort((a,b) => b.hoje - a.hoje || a.codigo.localeCompare(b.codigo));
+  const hojeL = parte('hoje').sort((a,b) => posG(a) - posG(b) || (b.grupos[0] ? b.grupos[0].n : 0) - (a.grupos[0] ? a.grupos[0].n : 0) || b.hoje - a.hoje || a.codigo.localeCompare(b.codigo));
   const proxL = parte('proximos').sort((a,b) => (primeiraData(a) < primeiraData(b) ? -1 : primeiraData(a) > primeiraData(b) ? 1 : 0)
     || b.proximos - a.proximos || a.codigo.localeCompare(b.codigo));
   const alvoL = parte('alvo').sort((a,b) => b.alvo - a.alvo || a.codigo.localeCompare(b.codigo));
@@ -243,6 +269,8 @@ function montar(db){
     hoje, dias: dias.map(d => ({ dia:d, rotulo: d === amanha ? 'amanhã' : rotulo(d) })),
     ate: dias.length ? rotulo(dias[dias.length-1]) : null,
     hoje_lista: hojeL, proximos_lista: depois, alvo_lista: alvoTodos,
+    grupos, por_revisar, carrinho:{ total:Object.values(carrinho).reduce((a, n) => a + n, 0),
+      skus:Object.keys(carrinho).map(c => ({ codigo:skus[c] ? skus[c].codigo : c, n:carrinho[c] })) },
     so_proximos: proxL, so_alvo: alvoL,
     totais: { hoje: soma(hojeL, 'hoje'), hoje_revisadas: soma(itens, 'hoje_revisadas'), hoje_na_embalagem: soma(itens, 'hoje_na_embalagem'),
               proximos: soma(depois, 'proximos'), alvo: soma(alvoTodos, 'alvo') },

@@ -1,6 +1,9 @@
 {
  "cartoes": {
   "R-ADI-01": "e0916c3eab6381e2",
+  "R-BAN-01": "b14574ed96f357af",
+  "R-BAN-02": "d116f45f1e2b59e3",
+  "R-BAN-03": "8068733209eb881a",
   "R-CAR-01": "3ad7691bdb47bcb7",
   "R-CAR-02": "1d8ba83710440029",
   "R-CAR-03": "a4742132bfa09f83",
@@ -84,7 +87,7 @@
   "R-CRR-04": "f7f71f0eadfb8c00",
   "R-CRR-05": "8e638877409e3931",
   "R-EMB-01": "22ad1a743cbde25d",
-  "R-EMB-02": "e12038f15c20049f",
+  "R-EMB-02": "aef0dc80f74ea306",
   "R-EMB-03": "ac98d7177936c841",
   "R-EMB-04": "32ce706aa0f191b3",
   "R-EMB-05": "5a0e9832fea40533",
@@ -93,9 +96,9 @@
   "R-EMB-08": "a41323c92d2bf4ce",
   "R-EMB-09": "fc5292da3309196a",
   "R-EMB-10": "754dc6056b8f74df",
-  "R-EMB-11": "3ea97ab5f438fd8c",
+  "R-EMB-11": "c17a99ab6f2c2a88",
   "R-EMB-12": "bcf5c0a1eb1b9f3a",
-  "R-EMB-13": "5916498cd8e6636e",
+  "R-EMB-13": "6e0686a9edc44521",
   "R-ENT-01": "8c1d2c458828596a",
   "R-ENT-02": "228705614c79542f",
   "R-ENT-03": "1c7e43311eb7f0c0",
@@ -398,7 +401,12 @@
     "26/11/2026 — Correção da linha acima: a primeira abertura só traz as vendas da próxima saída em dia de coleta; no fim de semana e no dia sem coleta, sem PDF novo, elas ficam em Próximos dias.",
     "23/12/2026 — Consertado o número de Hoje: ele é o que a Etiqueta de Venda pede sem peça agora, menos as peças que esperam na embalagem. Antes, as peças revisadas de manhã e já entregues eram descontadas das vendas do PDF seguinte, e a Revisão pedia peças a menos. O cartão mostra a conta: \"6 sem peça na Etiqueta de Venda · 3 na embalagem\".",
     "23/12/2026 — Com o saldo negativo, o cartão diz quantas peças são dele (\"6 sem peça na Etiqueta de Venda · 2 do saldo negativo\"). O aviso de venda nova aparece também quando, no mesmo instante, sai uma etiqueta e entra uma venda do mesmo SKU.",
-    "28/12/2026 — O conserto do número de Hoje (23/12/2026) está no ar."
+    "28/12/2026 — O conserto do número de Hoje (23/12/2026) está no ar.",
+    "29/12/2026 — O Hoje vem na ordem das coletas, a mesma da Etiqueta de Venda e da Embalagem. O cartão e o topo dizem quantas persianas montadas já esperam no carrinho da revisão.",
+    "29/12/2026 — Entrou o botão \"Conferir a bancada\": bipe todas as persianas do carrinho; o que não for achado, o Supervisor tira da lista.",
+    "29/12/2026 — Com persiana montada daquele SKU no carrinho, bipar o SKU ou tocar no cartão pede a etiqueta numerada. Se a peça é antiga, sem número, toque em \"É peça antiga, sem número\".",
+    "29/12/2026 — A tela também pede a etiqueta numerada quando há persiana daquele SKU com problema ou retirada na conferência, ainda por revisar.",
+    "29/12/2026 — A pergunta \"é peça antiga, sem número?\" vem no começo da revisão, e não no fim."
    ],
    "situacao": "rascunho"
   },
@@ -430,7 +438,12 @@
     "18/12/2026 — Os grupos por coleta estão no ar. Se a tela ainda mostrar a lista antiga, recarregue o tablet.",
     "18/12/2026 — O campo do bipe aparece no alto da tela (\"bipe aqui\"), como na Revisão e na Etiqueta de Venda. Ele ficava escondido, e no iPad a embalagem não começava pelo bipe do leitor; no computador, sim. O leitor que termina o código com Tab também funciona.",
     "26/11/2026 — A regra da prioridade da embalagem passou a se chamar \"o que destrava a venda do dia\": hoje e a próxima saída.",
-    "28/12/2026 — A tela ficou com dois lados, como a da Revisão: à esquerda o bipe e a peça que você está embalando, à direita a lista, que agora começa no alto. Cada produto é um cartão com a medida em letra grande. O lado do bipe fica parado enquanto a lista rola, e o total de embaladas do dia foi para o alto da tela. Com o tablet em pé, a lista fica embaixo do bipe: use o tablet deitado."
+    "28/12/2026 — A tela ficou com dois lados, como a da Revisão: à esquerda o bipe e a peça que você está embalando, à direita a lista, que agora começa no alto. Cada produto é um cartão com a medida em letra grande. O lado do bipe fica parado enquanto a lista rola, e o total de embaladas do dia foi para o alto da tela. Com o tablet em pé, a lista fica embaixo do bipe: use o tablet deitado.",
+    "29/12/2026 — A persiana com etiqueta numerada só embala pela etiqueta dela e só se ela mesma foi revisada; comece e termine pela mesma etiqueta. O SKU comum vale para a peça antiga, sem número. A peça com defeito que volta é a que você bipou.",
+    "29/12/2026 — Entrou o botão \"Conferir a bancada\": bipe o que está na mesa (a peça sem número se conta nos botões); o que não for achado, o Supervisor tira da lista. O estoque não muda.",
+    "29/12/2026 — Na conferência da bancada, o \"Terminei de bipar\" guarda o que faltou, mesmo que as outras peças sejam embaladas antes de o Supervisor confirmar.",
+    "29/12/2026 — Se o tablet disser que a tela está desatualizada, recarregue a página: é a versão antiga, que não sabe qual persiana está na mão.",
+    "29/12/2026 — A peça com etiqueta numerada é reservada exatamente ela; a ordem de escolha vale só para a peça sem número."
    ],
    "situacao": "rascunho"
   },
@@ -470,7 +483,9 @@
     "23/11/2026 — Na Revisão, a mesma peça com problema não é mais registrada duas vezes, nem vai também para a embalagem quando alguém bipa enquanto ela está sendo gravada.",
     "23/11/2026 — Na Revisão, se o registro da peça com problema não tiver resposta em 20 segundos, a tela avisa: confira nesta lista se ela entrou antes de registrar de novo.",
     "23/11/2026 — A peça achada na Embalagem é a que estava reservada para quem embalava; sem reserva, a mais antiga daquele SKU.",
-    "23/11/2026 — Na Revisão, o código bipado por engano na observação da peça com problema não vai mais junto para esta lista, nem com o leitor mais lento."
+    "23/11/2026 — Na Revisão, o código bipado por engano na observação da peça com problema não vai mais junto para esta lista, nem com o leitor mais lento.",
+    "29/12/2026 — Na peça que voltou da Embalagem por defeito, a persiana com etiqueta numerada é exatamente a que foi bipada lá, e não mais a mais antiga daquele SKU.",
+    "29/12/2026 — Sem etiqueta numerada, a peça que volta por defeito é a mais antiga sem número daquele SKU."
    ],
    "situacao": "rascunho"
   },
@@ -501,9 +516,11 @@
    "acoes": [
     "producao.montar"
    ],
-   "corpo": "cbdbe6f9bf8c02d6",
+   "corpo": "8928e7dc1cd7a371",
    "linhas": [
-    "25/11/2026 — tela nova: a montagem da persiana com a etiqueta de SKU em série, o tecido e o tubo"
+    "25/11/2026 — tela nova: a montagem da persiana com a etiqueta de SKU em série, o tecido e o tubo",
+    "29/12/2026 — o Hoje vem na ordem das coletas, e o Supervisor pode cancelar o que alguém deixou aberto",
+    "29/12/2026 — correção de texto na pergunta sobre a montagem deixada aberta"
    ],
    "situacao": "pronta"
   },
@@ -511,9 +528,10 @@
    "acoes": [
     "producao.cortar_tecido"
    ],
-   "corpo": "b16ab01e27098d5c",
+   "corpo": "6d4e475f2c698c32",
    "linhas": [
-    "25/11/2026 — tela nova: o corte de tecido pela lista do planejamento, com o maço de etiquetas em branco"
+    "25/11/2026 — tela nova: o corte de tecido pela lista do planejamento, com o maço de etiquetas em branco",
+    "29/12/2026 — o Hoje vem na ordem das coletas, e o Supervisor pode cancelar o que alguém deixou aberto"
    ],
    "situacao": "pronta"
   },
@@ -521,9 +539,10 @@
    "acoes": [
     "producao.cortar_tubo"
    ],
-   "corpo": "13cba994c2d43903",
+   "corpo": "53dbb455cb545e01",
    "linhas": [
-    "25/11/2026 — tela nova: o corte de tubo e base pela lista do planejamento, com o maço de etiquetas em branco"
+    "25/11/2026 — tela nova: o corte de tubo e base pela lista do planejamento, com o maço de etiquetas em branco",
+    "29/12/2026 — o Hoje vem na ordem das coletas, e o Supervisor pode cancelar o que alguém deixou aberto"
    ],
    "situacao": "pronta"
   },
@@ -587,7 +606,8 @@
    "linhas": [
     "21/11/2026 — ficha criada em rascunho",
     "25/11/2026 — Os botões \"Fechar vencidos em bloco…\" e \"Fechar conferências antigas em bloco…\" e o clique num volume da lista voltaram a abrir o quadro (ou o volume) já na tela de Correções. Desde a separação do Admin em telas, a tela de Correções abria vazia.",
-    "21/12/2026 — Novo card \"Etiqueta do ML com campo que não se lê\": aparece quando o Mercado Livre muda a etiqueta e o sistema deixa um campo vazio. Quem é nível Admin fecha com \"Avisei o suporte do sistema\" ou \"Corrigido\", sempre com o motivo."
+    "21/12/2026 — Novo card \"Etiqueta do ML com campo que não se lê\": aparece quando o Mercado Livre muda a etiqueta e o sistema deixa um campo vazio. Quem é nível Admin fecha com \"Avisei o suporte do sistema\" ou \"Corrigido\", sempre com o motivo.",
+    "29/12/2026 — Entrou a linha \"Produção — conferência da bancada\": as conferências da Revisão e da Embalagem que esperam o Supervisor decidir, no Planejamento."
    ],
    "situacao": "rascunho"
   },
@@ -710,7 +730,10 @@
     "23/11/2026 — A tela da Revisão deixou de ter as telas vermelha e azul: a falta por dia e o alvo calculados aqui aparecem lá como \"Próximos dias\" e \"Completar o alvo\", e a ordem pela data da falta vale lá sempre, com a chave ligada ou não.",
     "25/11/2026 — nova aba Etiquetas da produção: as etiquetas de SKU em série e os maços de tecido e de tubo; o Supervisor abre a tela só nesta aba",
     "26/11/2026 — A regra da falta de estoque passou a chamar a coluna da TV de \"Falta do dia\"; nada mudou nesta tela.",
-    "28/12/2026 — As abas Vendas por dia e O que produzir mostram Estoque na empresa, Em caixa com etiqueta e Estoque livre em colunas separadas. A conta do que produzir não mudou."
+    "28/12/2026 — As abas Vendas por dia e O que produzir mostram Estoque na empresa, Em caixa com etiqueta e Estoque livre em colunas separadas. A conta do que produzir não mudou.",
+    "29/12/2026 — A aba Etiquetas da produção ganhou \"Correções da bancada\", para o Supervisor: confirmar a retirada das peças que a conferência não achou e cancelar a montagem ou o corte que alguém largou aberto, sempre com motivo.",
+    "29/12/2026 — A retirada confirmada tira só o que faltou quando a conferência terminou; a peça que andou e voltou à lista fica.",
+    "29/12/2026 — A tela da conferência diz para onde levar a peça achada que não está na lista."
    ],
    "situacao": "rascunho"
   },

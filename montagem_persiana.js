@@ -17,6 +17,9 @@
  *    e possivel, e nada a pega (o dono aceita, §14.4).
  * ⚠️ Montar NAO mexe em saldo nem na fila da embalagem: a persiana vai para o
  *    carrinho da revisao, e o +1 continua na embalagem (R-EST-02).
+ * As situacoes depois da montagem: `problema` (com defeito, fora do carrinho),
+ *    `embalada`, e `retirada` (a conferencia da bancada nao achou a peca; se ela
+ *    aparecer, volta pela revisao — bancada_conferencia.js).
  */
 'use strict';
 const ETQ = require('./etiqueta_producao');
@@ -39,11 +42,15 @@ function garantirSchema(db){
       inicio TEXT DEFAULT (datetime('now','localtime')), fim TEXT,
       montada_por TEXT, montada_por_id INTEGER,
       revisao_id INTEGER, revisada_em TEXT, embalada_em TEXT,
-      voltou_defeito INTEGER DEFAULT 0)`);
+      voltou_defeito INTEGER DEFAULT 0, revisoes INTEGER DEFAULT 0)`);
   /* a coluna no banco de antes desta revisao (③, 25/11/2026), no fim (§17) */
   const cols = db.prepare('PRAGMA table_info(persiana)').all().map(c => c.name);
   if(cols.indexOf('voltou_defeito') < 0) db.exec('ALTER TABLE persiana ADD COLUMN voltou_defeito INTEGER DEFAULT 0');
+  /* quantas vezes foi revisada: a conferencia da bancada sabe por ela se a peca
+     andou desde a foto (29/12/2026) */
+  if(cols.indexOf('revisoes') < 0) db.exec('ALTER TABLE persiana ADD COLUMN revisoes INTEGER DEFAULT 0');
   db.exec(`CREATE INDEX IF NOT EXISTS ix_persiana_sku ON persiana(sku, situacao)`);
+  db.exec(`CREATE INDEX IF NOT EXISTS ix_persiana_revisao ON persiana(revisao_id)`);
 }
 
 function pessoa(q){ q = q || {}; return { id: q.id == null ? null : q.id, nome: q.nome || null }; }
@@ -178,6 +185,14 @@ function bipar(db, codigo, quem){
 function cancelar(db, quem){
   const l = aberto(db, quem);
   if(!l) throw new Recusa('Nenhuma montagem aberta.', 409);
+  return cancelarLote(db, l.id);
+}
+/* A montagem que alguem largou aberta: o Supervisor cancela pelo numero do lote
+   (producao.corrigir, na 401). A regra do que volta e a mesma. */
+function cancelarLote(db, lote_id){
+  const l = db.prepare("SELECT * FROM montagem_lote WHERE id=? AND situacao='aberto'").get(+lote_id);
+  if(!l) throw new Recusa('Essa montagem não está mais aberta.', 409);
+  l.pecas = pecasDoLote(db, l.id);
   db.transaction(() => {
     for(const pc of l.pecas.filter(x => x.situacao === 'montando')){
       ETQ.soltar(db, pc.etiqueta_id);
@@ -195,6 +210,16 @@ function cancelar(db, quem){
 function noCarrinho(db){
   const m = {};
   db.prepare("SELECT sku, COUNT(*) n FROM persiana WHERE situacao='montada' GROUP BY sku").all().forEach(r => { m[String(r.sku).toUpperCase()] = r.n; });
+  return m;
+}
+/* As numeradas deste SKU que so a etiqueta revisa: no carrinho, com problema
+   (consertada) ou retirada na conferencia (achada depois). */
+function porRevisar(db, sku){
+  return db.prepare("SELECT COUNT(*) n FROM persiana WHERE UPPER(sku)=? AND situacao IN ('montada','problema','retirada')").get(String(sku).toUpperCase()).n;
+}
+function porRevisarTodos(db){
+  const m = {};
+  db.prepare("SELECT UPPER(sku) k, COUNT(*) n FROM persiana WHERE situacao IN ('montada','problema','retirada') GROUP BY 1").all().forEach(r => { m[r.k] = r.n; });
   return m;
 }
 /* O que os lotes abertos JA tiraram de cada lado (③ REVISAO, 25/11/2026): a
@@ -246,6 +271,10 @@ function paraRevisar(db, codigo){
   if(r.etiqueta.situacao === 'cancelada') throw new Recusa(rot + ' foi cancelada.', 409);
   if(!r.persiana) throw new Recusa(rot + ' ainda não passou pela montagem (107): monte a persiana antes de revisar.', 409);
   if(r.persiana.situacao === 'montando') throw new Recusa(rot + ' ainda está sendo montada.', 409);
+  if(r.persiana.situacao === 'embalada') throw new Recusa(rot + ' já foi embalada.', 409);
+  /* Revisada, mas a linha dela saiu da fila da embalagem (o "Tirar da fila" da
+     Mesa): a peca que aparece e revisada de novo, como diz a R-EMB-02. */
+  if(r.persiana.situacao === 'revisada' && !linhaDaFila(db, r.persiana)) return r;
   if(r.persiana.situacao === 'revisada'){
     /* ③ REVISAO (25/11/2026): a Embalagem ainda nao sabe QUAL persiana devolveu
        por defeito (fase 4): ela volta a linha mais antiga do SKU, e a persiana
@@ -257,7 +286,7 @@ function paraRevisar(db, codigo){
     r.troca = troca.id;
     return r;
   }
-  if(r.persiana.situacao !== 'montada' && r.persiana.situacao !== 'problema') throw new Recusa(rot + ' já foi revisada.', 409);
+  if(['montada','problema','retirada'].indexOf(r.persiana.situacao) < 0) throw new Recusa(rot + ' já foi revisada.', 409);
   return r;
 }
 function revisada(db, persiana_id, revisao_id, troca){
@@ -266,8 +295,52 @@ function revisada(db, persiana_id, revisao_id, troca){
     db.prepare("UPDATE persiana SET situacao='revisada', revisao_id=?, revisada_em=?, voltou_defeito=0 WHERE id=?").run(p.revisao_id, p.revisada_em, troca);
     db.prepare("UPDATE persiana SET situacao='montada', revisao_id=NULL, revisada_em=NULL WHERE id=?").run(persiana_id);
   }
-  db.prepare("UPDATE persiana SET situacao='revisada', revisao_id=?, revisada_em=datetime('now','localtime'), voltou_defeito=0 WHERE id=? AND situacao IN ('montada','problema')").run(revisao_id, persiana_id);
+  db.prepare("UPDATE persiana SET situacao='revisada', revisoes=COALESCE(revisoes,0)+1, revisao_id=?, revisada_em=datetime('now','localtime'), voltou_defeito=0 WHERE id=? AND situacao IN ('montada','problema','retirada','revisada')").run(revisao_id, persiana_id);
 }
+/* ── A EMBALAGEM SABE QUAL PECA E (fase 4 da spec, §14.5 e §15, 29/12/2026) ──
+   A linha da fila de uma persiana em serie e a que nasceu da revisao dela. */
+function linhaDaFila(db, p){
+  if(p.revisao_id == null) return null;
+  return db.prepare('SELECT * FROM fila WHERE revisao_id=? ORDER BY id DESC LIMIT 1').get(p.revisao_id) || null;
+}
+/* "Esta linha da fila e de uma persiana em serie?", em SQL, para o alias. O
+   banco sem as tabelas (um teste, um script) responde "nao". */
+function ehSerieSql(db, alias){
+  try{
+    if(!db.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name='persiana'").get()) return '0';
+    if(!db.prepare("SELECT 1 FROM pragma_table_info('fila') WHERE name='revisao_id'").get()) return '0';
+  }catch(e){ return '0'; }
+  return `(${alias}.revisao_id IS NOT NULL AND EXISTS (SELECT 1 FROM persiana ps WHERE ps.revisao_id=${alias}.revisao_id))`;
+}
+/* A etiqueta em serie na Embalagem: so a persiana REVISADA, e so ela. Devolve
+   { persiana, fila }, ou a recusa com o `motivo` que a tela usa. */
+function paraEmbalar(db, codigo, sku){
+  const nao = (msg, motivo, st) => { const e = new Recusa(msg, st || 409); e.motivo = motivo; throw e; };
+  const t = ETQ.traduzir(db, codigo);
+  if(!t || t.tipo !== 'PS' || t.desconhecida) nao('Etiqueta não reconhecida: ' + ETQ.limpar(codigo) + '.', 'etiqueta', 404);
+  const rot = ETQ.rotulo(t);
+  if(sku && String(t.sku).toUpperCase() !== String(sku).toUpperCase()) nao(rot + ' é de outro SKU.', 'etiqueta');
+  const p = db.prepare('SELECT * FROM persiana WHERE etiqueta_id=?').get(t.id);
+  if(!p || p.situacao === 'montando') nao(rot + ' ainda não terminou a montagem (107). NADA foi gravado.', 'sem_revisao');
+  if(p.situacao === 'embalada') nao(rot + ' já foi embalada. NADA foi gravado.', 'ja_embalada');
+  if(p.situacao !== 'revisada') nao(rot + ' não passou pela Revisão' + (p.situacao === 'problema' ? ' depois do defeito' : p.situacao === 'retirada' ? ' (ela tinha saído na conferência da bancada)' : '') +
+    '. NADA foi gravado. Leve esta persiana para a Revisão e embale depois.', 'sem_revisao');
+  const f = linhaDaFila(db, p);
+  if(!f || f.situacao !== 'aguardando') nao(f && f.situacao === 'embalado' ? rot + ' já foi embalada. NADA foi gravado.'
+    : rot + ' não está na fila da Embalagem. NADA foi gravado. Leve esta persiana para a Revisão e embale depois.', f && f.situacao === 'embalado' ? 'ja_embalada' : 'sem_revisao');
+  return { persiana:p, fila:f, rotulo:rot };
+}
+/* Ha persiana numerada deste SKU no caminho (montando, no carrinho, com problema,
+   revisada)? O tablet com a pagina antiga so manda o SKU, e o servidor nao sabe
+   qual peca e: na duvida, recusa e manda recarregar (③ REVISAO, 29/12/2026). */
+function numeradaNoCaminho(db, sku){
+  if(ehSerieSql(db, 'f') === '0') return false;
+  return !!db.prepare("SELECT 1 FROM persiana WHERE UPPER(sku)=? AND situacao<>'embalada' LIMIT 1").get(String(sku).toUpperCase());
+}
+function embalada(db, persiana_id){
+  db.prepare("UPDATE persiana SET situacao='embalada', embalada_em=datetime('now','localtime') WHERE id=?").run(persiana_id);
+}
+
 /* A peca com problema na revisao (R-REV-06): a persiana sai do carrinho (a lista
    do corte e da montagem voltam a pedir a peca), e volta a ser revisavel quando
    for consertada. Quem a devolve a quem fez a etapa e a fase 5. */
@@ -284,4 +357,4 @@ function revisaoApagada(db, revisao_id, porDefeito){
   catch(e){ if(!/no such table/.test(e.message)) throw e; }
 }
 
-module.exports = { Recusa, garantirSchema, paraRevisar, revisada, revisaoApagada, comProblema, emMontagemBipado, reservado, aberto, iniciar, bipar, cancelar, noCarrinho, emMontagem, porEtiqueta, cabe, doDia };
+module.exports = { linhaDaFila, ehSerieSql, numeradaNoCaminho, porRevisar, porRevisarTodos, paraEmbalar, embalada, cancelarLote, Recusa, garantirSchema, paraRevisar, revisada, revisaoApagada, comProblema, emMontagemBipado, reservado, aberto, iniciar, bipar, cancelar, noCarrinho, emMontagem, porEtiqueta, cabe, doDia };

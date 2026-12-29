@@ -181,6 +181,7 @@ require('./material_extra_route')(app, db);
    Montagem, a 108 Corte de tecido, a 110 Serralheria e a aba de etiquetas da
    401. As rotas /montagem e /api/montagem sao da EMBALAGEM (102) e nao mudam. */
 require('./producao_route')(app, db);
+require('./bancada_conferencia_route')(app, db);   // conferir a bancada (PRODUCAO-MAPA-E-MOTOR §15)
 app.get('/montagem-persiana',(req,res)=> res.sendFile(path.join(__dirname,'public','montagem-persiana.html')));
 app.get('/corte-tecido',(req,res)=> res.sendFile(path.join(__dirname,'public','corte-tecido.html')));
 app.get('/serralheria',(req,res)=> res.sendFile(path.join(__dirname,'public','serralheria.html')));

@@ -34,6 +34,10 @@ module.exports = function(app, db){
     try{
       const p = req.path;
       if(req.method === 'POST' && CORPO[p] && req.body && typeof req.body === 'object'){
+        /* A Embalagem precisa saber QUAL persiana e (R-EMB-02, 29/12/2026): a
+           etiqueta segue em `serie`, ao lado do SKU. */
+        if(p.indexOf('/api/montagem') === 0 && typeof req.body.codigo === 'string' && traduzir(db, req.body.codigo) !== req.body.codigo)
+          req.body.serie = ETQ.limpar(req.body.codigo);
         for(const k of CORPO[p]){
           if(Array.isArray(req.body[k])) req.body[k] = req.body[k].map(x => traduzir(db, x));
           else if(k in req.body) req.body[k] = traduzir(db, req.body[k]);

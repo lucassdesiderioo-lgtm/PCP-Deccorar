@@ -65,22 +65,33 @@ function daPessoa(db, usuario_id){
    Recusa 409 quando todas as que esperam estão com outras pessoas. Sem
    nenhuma linha esperando, devolve { fila_id:null } — quem recusa a persiana
    sem revisão é o bipe final (R-EMB-02), como sempre. */
-function reservar(db, codigo, quem, emTeste){
+/* ⚠️ A PECA EM SERIE SO SE RESERVA E SE CONSOME PELA ETIQUETA DELA (29/12/2026):
+   `filaId` e a linha da persiana bipada (montagem_persiana.paraEmbalar). O bipe
+   do SKU comum so alcanca a peca antiga, sem serie. */
+const serie = (db, a) => require('./montagem_persiana').ehSerieSql(db, a);
+function soSerie(db, codigo, emTeste){
+  return !!db.prepare(`SELECT 1 FROM fila f WHERE UPPER(f.codigo)=? AND f.situacao='aguardando' AND COALESCE(f.teste,0)=? AND ${serie(db,'f')} LIMIT 1`).get(up(codigo), emTeste ? 1 : 0)
+    && !db.prepare(`SELECT 1 FROM fila f WHERE UPPER(f.codigo)=? AND f.situacao='aguardando' AND COALESCE(f.teste,0)=? AND NOT ${serie(db,'f')} LIMIT 1`).get(up(codigo), emTeste ? 1 : 0);
+}
+const USE_SERIE = c => 'As peças ' + c + ' que esperam embalagem têm etiqueta numerada: bipe a etiqueta da própria persiana. Se ela foi bipada, recarregue a tela.';
+function reservar(db, codigo, quem, emTeste, filaId){
   if(!quem || quem.usuario_id == null) throw new Recusa(401, 'Entre com o seu PIN para embalar.');
   const cod = up(codigo);
   if(!cod) throw new Recusa(400, 'Falta o SKU.');
   limpar(db);
   const minha = daPessoa(db, quem.usuario_id);
-  if(minha && up(minha.codigo) === cod){
+  if(minha && up(minha.codigo) === cod && (filaId == null ? !ehSerie(db, minha.fila_id) : minha.fila_id === filaId)){
     db.prepare("UPDATE embalagem_reserva SET ultimo_bipe=datetime('now','localtime') WHERE id=?").run(minha.id);
     const f = db.prepare('SELECT modo FROM fila WHERE id=?').get(minha.fila_id) || {};
     return { fila_id:minha.fila_id, modo:f.modo || null, nova:false };
   }
+  if(filaId == null && soSerie(db, cod, emTeste)) throw new Recusa(409, USE_SERIE(cod), { motivo:'use_serie' });
   const livre = db.prepare(`SELECT f.id, f.modo FROM fila f WHERE UPPER(f.codigo)=? AND f.situacao='aguardando'
-      AND COALESCE(f.teste,0)=? AND f.id NOT IN (SELECT fila_id FROM embalagem_reserva) ORDER BY ${ORDEM} LIMIT 1`).get(cod, emTeste ? 1 : 0);
+      AND COALESCE(f.teste,0)=? AND ${filaId == null ? 'NOT ' + serie(db,'f') : 'f.id=' + (+filaId)}
+      AND f.id NOT IN (SELECT fila_id FROM embalagem_reserva) ORDER BY ${ORDEM} LIMIT 1`).get(cod, emTeste ? 1 : 0);
   if(!livre){
     const outra = db.prepare(`SELECT r.usuario_nome FROM embalagem_reserva r JOIN fila f ON f.id=r.fila_id
-        WHERE UPPER(f.codigo)=? AND COALESCE(f.teste,0)=? ORDER BY r.desde LIMIT 1`).get(cod, emTeste ? 1 : 0);
+        WHERE UPPER(f.codigo)=? AND COALESCE(f.teste,0)=? ${filaId == null ? '' : 'AND f.id=' + (+filaId)} ORDER BY r.desde LIMIT 1`).get(cod, emTeste ? 1 : 0);
     if(outra) throw new Recusa(409, 'A ' + cod + ' que estava esperando já está sendo embalada' +
       (outra.usuario_nome ? ' por ' + outra.usuario_nome : ' por outra pessoa') + '. Embale outra peça.',
       { motivo:'reservada', por:outra.usuario_nome || null });
@@ -115,26 +126,34 @@ function soltar(db, quem){
    PESSOA (③ REVISÃO): quem não tem reserva (a página antiga em cache, a
    reserva vencida) leva o 409 no fim — e não quem reservou. `null` com linha
    esperando quer dizer "todas com outras pessoas" (ver `reservadaPor`). */
-function linhaParaConsumir(db, codigo, quem, emTeste){
+function linhaParaConsumir(db, codigo, quem, emTeste, filaId){
   limpar(db);
   const cod = up(codigo), t = emTeste ? 1 : 0;
+  if(filaId != null){
+    const r = db.prepare('SELECT usuario_id FROM embalagem_reserva WHERE fila_id=?').get(filaId);
+    if(r && (!quem || r.usuario_id !== quem.usuario_id)) return null;
+    return db.prepare("SELECT id, modo FROM fila WHERE id=? AND UPPER(codigo)=? AND situacao='aguardando' AND COALESCE(teste,0)=?").get(filaId, cod, t) || null;
+  }
   if(quem && quem.usuario_id != null){
     const minha = daPessoa(db, quem.usuario_id);
-    if(minha && up(minha.codigo) === cod){
+    if(minha && up(minha.codigo) === cod && !ehSerie(db, minha.fila_id)){
       const f = db.prepare("SELECT id, modo FROM fila WHERE id=? AND situacao='aguardando' AND COALESCE(teste,0)=?").get(minha.fila_id, t);
       if(f) return f;
     }
   }
   return db.prepare(`SELECT f.id, f.modo FROM fila f WHERE UPPER(f.codigo)=? AND f.situacao='aguardando' AND COALESCE(f.teste,0)=?
-      AND f.id NOT IN (SELECT fila_id FROM embalagem_reserva) ORDER BY ${ORDEM} LIMIT 1`).get(cod, t)
+      AND NOT ${serie(db,'f')} AND f.id NOT IN (SELECT fila_id FROM embalagem_reserva) ORDER BY ${ORDEM} LIMIT 1`).get(cod, t)
     || null;
 }
 
+function ehSerie(db, filaId){ const r = db.prepare(`SELECT ${serie(db,'f')} s FROM fila f WHERE f.id=?`).get(filaId); return !!(r && r.s); }
+
 /* Quem está com a peça do SKU (o nome da reserva mais antiga), ou null. */
-function reservadaPor(db, codigo, emTeste){
+function reservadaPor(db, codigo, emTeste, filaId){
   const r = db.prepare(`SELECT r.usuario_nome FROM embalagem_reserva r JOIN fila f ON f.id=r.fila_id
-      WHERE UPPER(f.codigo)=? AND f.situacao='aguardando' AND COALESCE(f.teste,0)=? ORDER BY r.desde LIMIT 1`).get(up(codigo), emTeste ? 1 : 0);
+      WHERE UPPER(f.codigo)=? AND f.situacao='aguardando' AND COALESCE(f.teste,0)=?
+      ${filaId == null ? '' : 'AND f.id=' + (+filaId)} ORDER BY r.desde LIMIT 1`).get(up(codigo), emTeste ? 1 : 0);
   return r ? (r.usuario_nome || 'outra pessoa') : null;
 }
 
-module.exports = { garantir, limpar, mapa, reservar, renovar, soltar, linhaParaConsumir, reservadaPor, minutos, Recusa, ORDEM, RESERVA_MIN_PADRAO };
+module.exports = { soSerie, USE_SERIE, garantir, limpar, mapa, reservar, renovar, soltar, linhaParaConsumir, reservadaPor, minutos, Recusa, ORDEM, RESERVA_MIN_PADRAO };
