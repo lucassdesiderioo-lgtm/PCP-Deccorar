@@ -65,11 +65,11 @@
         : { t:(MONT ? 'Esta montagem' : 'Este corte') + ' não está mais ' + (MONT ? 'aberta: fechou ou foi cancelada' : 'aberto: fechou ou foi cancelado') + '. Confira com o Supervisor antes de recomeçar.' };
     }else if(D){
       if(sinal(ab, D.v) === D.antes){ faltou(D.v); MSG = { t:'A conexão caiu e o último bipe não entrou.' }; }
-      else MSG = { t:'A conexão caiu, mas o último bipe foi gravado.' };
+      else { FALTOU = FALTOU.filter(function(x){ return x !== D.v; }); MSG = { t:'A conexão caiu, mas o último bipe foi gravado.' }; }
+      CONF_CANC = false;   // o aviso do cancelar saiu da tela
     }
     LIDO = d;
   }
-  function fechouAgora(){ return !!MSG && / fechou\.$/.test(MSG.t); }
   function fechou(era, d){
     if(!LIDO) return false;
     if(!MONT) return d.dia.lotes > LIDO.dia.lotes;
@@ -93,7 +93,7 @@
     var p = DADOS && DADOS.aberto && (DADOS.aberto.pecas || []).find(function(x){ return x.codigo === v; });
     return p ? 'SKU Nº ' + p.numero : v.slice(0, 2) === 'PS' ? 'a etiqueta de SKU' : v;
   }
-  function faltou(v){ if(FALTOU.indexOf(v) < 0) FALTOU.push(v); }
+  function faltou(v){ if(!(DUVIDA && DUVIDA.v === v) && FALTOU.indexOf(v) < 0) FALTOU.push(v); }
   function textoEspera(){
     var b = FILA.filter(function(x){ return x.v; }).length;
     return JA ? 'Já recebi esta etiqueta, aguarde…' : 'Recebido, aguarde…' + (b ? ' (' + b + ' na espera)' : '');
@@ -378,10 +378,7 @@
       CONF_CANC = true; MSG = { t:(ab.pecas.length > 1 ? 'As ' + ab.pecas.length + ' etiquetas bipadas voltam' : 'A etiqueta bipada volta') + ' para o maço, e as peças saem do sistema. Só cancele se elas NÃO foram cortadas. Toque em Cancelar corte de novo para confirmar.' }; beep(false); desenhar(); return; }
     CONF_CANC = false;
     var r = await post('cancelar', {});
-    if(r.erro){
-      await recusado(r);
-      if(!r.conexao || !DADOS || DADOS.aberto || fechouAgora()) return;   // cancelou, e so a resposta se perdeu
-    }
+    if(r.erro){ await recusado(r); return; }   // sem resposta, quem diz o que houve e a releitura
     MSG = { t:(MONT ? 'Montagem' : 'Corte') + ' cancelad' + (MONT ? 'a' : 'o') + '.' }; SEL = null; FIM = null; FALTOU = []; DUVIDA = null; DADOS.aberto = null;
     await carregar();
   }

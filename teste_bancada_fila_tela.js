@@ -187,6 +187,13 @@ require('./urgencia').aplicar(db, hoje);
     await novo(1); await bipa(p, cod(T, 19)); await esp(800); REDE.caiGet = 2; await bipa(p, cod(T, 19)); await esp(300); await escolher(p, item, 2); await bipa(p, cod(T, 20)); await esp(300);
     await p.click('[data-acao=cancelar]'); await esp(100); REDE.cai = 1; REDE.depois = true; await p.click('[data-acao=cancelar]'); await esp(500); REDE.depois = false; e = await txt(p, '.esq');
     ok('cancelado depois de leituras perdidas não é dado por fechado', !abertoC() && !/o corte fechou/.test(e), e);
+    /* 3a rodada: rebipada ainda sem rede, e a confirmacao do cancelar */
+    await novo(1); REDE.cai = 1; REDE.caiGet = 2; REDE.depois = true; await bipa(p, cod(T, 17)); await esp(800); await bipa(p, cod(T, 17)); await esp(400); REDE.depois = false; e = await txt(p, '.esq');
+    ok('a etiqueta em dúvida não é dada por não entrada', /não sei/.test(e) && !/não entrou:/.test(e), e);
+    await esp(3400); e = await txt(p, '.esq'); ok('...e, confirmada, a tela não manda bipar de novo', !!abertoC() && /foi gravado/.test(e) && !/não entrou:/.test(e), e);
+    await novo(4); await bipa(p, cod(T, 17)); await esp(400); REDE.cai = 1; REDE.caiGet = 1; REDE.depois = true; await bipa(p, cod(T, 18)); await esp(400); REDE.depois = false;
+    await p.click('[data-acao=cancelar]'); await esp(3600); await p.click('[data-acao=cancelar]'); await esp(400);
+    ok('o aviso sumiu: o cancelar pede confirmação de novo', !!abertoC() && /2 etiquetas bipadas voltam/.test(await txt(p, '.esq')), await txt(p, '.esq'));
     /* a lista das que nao entraram nao passa para outro item */
     await novo(3); REDE.post = 300; await bipa(p, cod(T, 1)); await bipa(p, cod(T, 16)); await esp(1200);
     ok('a que esperava atrás da recusa aparece', /não entrou: tecido 16/.test(await txt(p, '.esq')));
