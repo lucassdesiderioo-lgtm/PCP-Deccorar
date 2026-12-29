@@ -1144,7 +1144,8 @@ encerra, consome a `fila`, soma **+1** e abate a ordem do dia.
 >   atrasada (até ali caía em "coleta sem horário"), e a venda marcada numa
 >   coleta de hoje fica nessa coleta mesmo de prazo vencido. A agência continua
 >   atrasada só pela data. O total não muda; a 101 lê os mesmos grupos. O título
->   do grupo diz "a saída já passou" (era "o prazo do ML"). ⚠️ Construído, falta subir.
+>   do grupo diz "a saída já passou" (era "o prazo do ML"). ✅ No ar desde 29/12/2026
+>   (PR #426): o dono disse *"deploy feito"*. ⚠️ Ainda não provado com dado real.
 >   ✅ **No ar desde 18/12/2026** (PR #401): o dono fez o deploy e disse *"deu
 >   tudo certo no deploy"*. ⚠️ Ainda não provado com dado real: um dia com duas
 >   coletas, a 102 e a 201 lado a lado na bancada.
@@ -3275,8 +3276,8 @@ Protótipo aprovado. O que parece bug e não é:
   avisa: imprime igual. A atrasada que saiu por fora fecha-se na 205.
 - **A agência ficou como estava** (decisão do dono).
 - **A 102 Embalagem agrupa a atrasada pela mesma régua** (CONSERTO de 29/12/2026,
-  `prioridade_dia.pedidoPorGrupo` pergunta ao `fila_dia.ATRASADA`, §4). ⚠️ Construído,
-  falta subir.
+  `prioridade_dia.pedidoPorGrupo` pergunta ao `fila_dia.ATRASADA`, §4). ✅ No ar desde
+  29/12/2026 (PR #426).
 
 **Depois do deploy, recarregue os tablets da Etiqueta de Venda.** ✅ **No ar desde
 21/12/2026** (PR #410): o dono fez o deploy e disse *"deu certo o deploy"*. A spec
