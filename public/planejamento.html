@@ -130,6 +130,7 @@
   /* A linha das vendas que sairam da lista por ja ter etiqueta (09/11/2026). */
   .etq{margin:8px 0 10px;padding:9px 12px;border-radius:10px;background:#10251a;border:1px solid #23573a;color:#9be3b4;font-size:13px}
   .etq b{color:#e6edf3}
+  td.livre b{font-size:17px}td.livre.tem{background:#12251a}td.livre.tem b{color:#3fb950}td.livre.nao{background:#2a1517}td.livre.nao b{color:#f85149}
   .emcx{font-size:11px;color:var(--muted);white-space:nowrap}
 </style></head><body>
 <header><div class="mark">P</div>
@@ -217,7 +218,7 @@
     <thead>
       <tr class="cols">
         <th class="l">SKU</th>
-        <th>Vendas na janela</th><th>Comprometido</th><th>Livre</th><th>Cobertura</th><th>Precisa</th><th>Alvo</th><th></th>
+        <th>Vendas na janela</th><th>Comprometido</th><th>Estoque<br>na empresa</th><th>Em caixa<br>com etiqueta</th><th>Estoque<br>livre</th><th>Cobertura</th><th>Precisa</th><th>Alvo</th><th></th>
       </tr>
     </thead>
     <tbody id="corpo"></tbody>
@@ -296,6 +297,7 @@
   </div>
   </section>
 </div>
+<script src="/sku.js"></script>
 <script>
 const $=s=>document.querySelector(s);
 function fmt(v){ return v==null?'—':v; }
@@ -371,7 +373,7 @@ function desenhar(){
   const mostrar = VERTODOS ? trab.concat(resto) : trab;
 
   if(!mostrar.length){
-    $('#corpo').innerHTML='<tr><td colspan="8" style="color:var(--muted);padding:22px;text-align:center">'
+    $('#corpo').innerHTML='<tr><td colspan="10" style="color:var(--muted);padding:22px;text-align:center">'
       +(LINHAS.length?'Nada a produzir: todo SKU está no alvo.':'Sem dados — importe a planilha do ML.')+'</td></tr>';
   } else {
     let h='', degrauAtual=null;
@@ -380,16 +382,16 @@ function desenhar(){
          cabecalho so, e cada linha diz o porque no proprio motivo. */
       if(ORDEM){
         if(degrauAtual===null){ degrauAtual='falta';
-          h+='<tr class="deg"><td colspan="8" style="border-left:3px solid #4493f8;color:#4493f8">Pela data da falta — a mais cedo primeiro</td></tr>'; }
+          h+='<tr class="deg"><td colspan="10" style="border-left:3px solid #4493f8;color:#4493f8">Pela data da falta — a mais cedo primeiro</td></tr>'; }
         if(r.prioridade===0 && degrauAtual!=='alvo'){ degrauAtual='alvo';
-          h+='<tr class="deg"><td colspan="8" style="border-left:3px solid #2f3a48;color:var(--muted)">No alvo — nada a produzir</td></tr>'; }
+          h+='<tr class="deg"><td colspan="10" style="border-left:3px solid #2f3a48;color:var(--muted)">No alvo — nada a produzir</td></tr>'; }
       } else
       if(r.prioridade!==degrauAtual){
         degrauAtual=r.prioridade;
         const g=DEGRAUS[r.prioridade];
         h+= g
-          ? `<tr class="deg"><td colspan="8" style="border-left:3px solid ${g.c};color:${g.c}">${g.t}</td></tr>`
-          : '<tr class="deg"><td colspan="8" style="border-left:3px solid #2f3a48;color:var(--muted)">No alvo — nada a produzir</td></tr>';
+          ? `<tr class="deg"><td colspan="10" style="border-left:3px solid ${g.c};color:${g.c}">${g.t}</td></tr>`
+          : '<tr class="deg"><td colspan="10" style="border-left:3px solid #2f3a48;color:var(--muted)">No alvo — nada a produzir</td></tr>';
       }
       const cob = r.cobertura==null ? '<span class="dim">—</span>'
         : `<b style="color:${r.cobertura<2?'#f85149':(r.cobertura<5?'#ffb800':'var(--txt)')}">${r.cobertura}</b> <span class="dim">d</span>`;
@@ -404,7 +406,7 @@ function desenhar(){
             ${r.motivo?`<div class="dim" style="font-size:11px;font-family:system-ui">${r.motivo}</div>`:''}</td>
         <td>${r.vendas_janela}<div class="dim" style="font-size:11px">${r.media_dia}/d</div>${r.subindo?`<div class="subindo">subindo: ${dec1(r.media_dia)} → ${dec1(r.media_curta)}/dia</div>`:''}</td>
         <td>${comp}</td>
-        <td>${fmt(r.livre)}${r.em_caixa?`<div class="emcx">+${r.em_caixa} em caixa</div>`:''}</td>
+        ${tresEstoques(r)}
         <td>${cob}</td>
         <td class="${r.precisa>0?'precisa':'zero'}">${r.precisa>0?r.precisa:'—'}</td>
         <td><b>${fmt(r.alvo)}</b></td>
@@ -548,6 +550,16 @@ function desenharCmp(){
 document.addEventListener('click',function(e){
   if(e.target.id==='cmpTodos'){ CMPTODOS=!CMPTODOS; desenharCmp(); }
 });
+/* ESTOQUE NA EMPRESA − EM CAIXA COM ETIQUETA = LIVRE, um número por coluna, nas
+   duas abas (pedido do dono, 28/12/2026). SKU sem cadastro não tem
+   saldo, e sob medida não usa estoque: traço. */
+function tresEstoques(l){
+  if(l.sob_medida) l={};
+  const v=livreTela(l.livre), n=x=>x==null?'<span class="dim">—</span>':x;
+  return '<td>'+n(l.estoque)+'</td><td>'+(l.em_caixa||'<span class="dim">—</span>')+'</td>'
+    +'<td class="livre'+(l.livre==null?'':(l.livre>0?' tem':' nao'))+'"><b>'+v.n+'</b>'
+    +(v.aviso?'<div class="emcx" style="color:#ffb800" title="'+v.dica+'">'+v.aviso+'</div>':'')+'</td>';
+}
 /* ── FASE 1: a aba por dia ─────────────────────────────────────────────── */
 async function futuras(){
   let d; try{ d=await (await fetch('/api/planejamento/futuras')).json(); }catch(e){ d=null; }
@@ -562,19 +574,18 @@ async function futuras(){
   if(ce.vendas) $('#vfEtq').innerHTML='✔ <b>'+ce.vendas+(ce.vendas===1?' venda':' vendas')+'</b> ('+ce.pecas+(ce.pecas===1?' peça':' peças')
     +') que a planilha ainda mostra na fábrica já '+(ce.vendas===1?'tem':'têm')+' etiqueta de venda impressa — '
     +(ce.vendas===1?'saiu':'saíram')+' da lista: a produção delas acabou.';
-  const livreTd=l=>'<td>'+l.livre+(l.em_caixa?'<div class="emcx">+'+l.em_caixa+' em caixa</div>':'')+'</td>';
-  let h='<thead><tr class="cols"><th class="l">SKU</th><th>Livre</th><th>Total</th><th class="l">Falta a partir de</th>'
+  let h='<thead><tr class="cols"><th class="l">SKU</th><th>Estoque<br>na empresa</th><th>Em caixa<br>com etiqueta</th><th>Estoque<br>livre</th><th>Total</th><th class="l">Falta a partir de</th>'
     +d.dias.map(x=>'<th class="dia'+cl(x)+'">'+x.rotulo+'</th>').join('')+'</tr></thead><tbody>';
   for(const l of d.linhas){
     /* Dia sem venda do SKU mostra so o ponto: a falta acumulada nao muda ali, e
        repetir "falta 28" em vinte colunas escondia os dias que importam. */
-    h+='<tr><td class="l code sk">'+esc(l.codigo)+'</td>'+livreTd(l)+'<td><b>'+l.total+'</b></td>'
+    h+='<tr><td class="l code sk">'+esc(l.codigo)+'</td>'+tresEstoques(l)+'<td><b>'+l.total+'</b></td>'
       +'<td class="l">'+(l.falta_desde?'<span class="fdesde">'+l.falta_desde_rotulo+'</span> <span class="dim">· falta '+l.falta_total+'</span>':'<span class="sem">estoque cobre</span>')+'</td>'
       +l.celulas.map((c,i)=>'<td class="dcel'+cl(d.dias[i])+'">'+(c.vendas?'<div class="vn">'+c.vendas+'</div>'
           +(c.falta?'<div class="vfal">falta '+c.falta+'</div>':'<div class="vok">ok</div>')
           +(c.confirmar?'<div class="conf">'+c.confirmar+' data a confirmar</div>':''):'<span class="dim">·</span>')+'</td>').join('')+'</tr>';
   }
-  h+='<tr class="tot"><td class="l sk">Total da fábrica</td><td></td><td>'+d.linhas.reduce((a,l)=>a+l.total,0)+'</td><td class="l dim">vendas · falta</td>'
+  h+='<tr class="tot"><td class="l sk">Total da fábrica</td><td></td><td></td><td></td><td>'+d.linhas.reduce((a,l)=>a+l.total,0)+'</td><td class="l dim">vendas · falta</td>'
     +d.dias.map(x=>{ const t=d.total[x.dia]; return '<td class="'+cl(x).trim()+'">'+t.vendas+(t.falta?'<div class="vfal">falta '+t.falta+'</div>':'')+'</td>'; }).join('')+'</tr></tbody>';
   tab.innerHTML=h;
   const ex=[];

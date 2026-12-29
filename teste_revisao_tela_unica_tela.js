@@ -126,6 +126,7 @@ const srv = app.listen(0, async () => {
 
     console.log('\n── 5. terminado o dia ──');
     db.prepare("INSERT INTO revisao (codigo,segundos,modo,usuario_id) VALUES ('BK140160CINZA',60,'hoje',1),('BK140160CINZA',60,'hoje',1),('BK100160BEGE',60,'hoje',1)").run();
+    db.prepare("INSERT INTO fila (codigo,modo,situacao) VALUES ('BK140160CINZA','hoje','aguardando'),('BK140160CINZA','hoje','aguardando'),('BK100160BEGE','hoje','aguardando')").run();
     await p.waitForTimeout(3500);
     ok('a faixa verde "Hoje está terminado"', /Hoje está terminado/.test(await p.textContent('#tiles')));
     ok('os próximos dias sobem para o destaque', await p.isVisible('.foco.fp'));
@@ -150,6 +151,21 @@ const srv = app.listen(0, async () => {
     await p.waitForTimeout(3500);
     ok('a venda nova dele traz a faixa de novo', await p.isVisible('#faixaNova'));
     if(await p.isVisible('#faixaNova')) await p.click('#fxOk');
+
+    console.log('\n── 6-A1. sai uma etiqueta e entra uma venda entre duas leituras (23/12/2026) ──');
+    db.prepare("DELETE FROM lote WHERE codigo='BK180160BRANCO'").run();
+    db.prepare("INSERT INTO lote (codigo,estagio,venda) VALUES ('BK180160BRANCO','pendente','velha')").run();
+    db.prepare("UPDATE skus SET estoque=1 WHERE codigo='BK180160BRANCO'").run();
+    await p.waitForTimeout(3500);
+    db.transaction(() => {
+      db.prepare("INSERT INTO lote (codigo,estagio,venda) VALUES ('BK180160BRANCO','pendente','nova2')").run();
+      db.prepare("UPDATE lote SET estagio='carregado' WHERE venda='velha'").run();
+      db.prepare("UPDATE skus SET estoque=0 WHERE codigo='BK180160BRANCO'").run(); })();
+    await p.waitForTimeout(3500);
+    ok('o pedido ficou em 1, mas a venda é outra: a faixa aparece', await p.isVisible('#faixaNova'));
+    if(await p.isVisible('#faixaNova')) await p.click('#fxOk');
+    db.prepare("UPDATE skus SET estoque=1 WHERE codigo='BK180160BRANCO'").run();
+    await p.waitForTimeout(3500);
 
     console.log('\n── 6-A2. o livre que cai não é venda nova (③ REVISÃO, rodada 3) ──');
     db.prepare("UPDATE skus SET estoque=0 WHERE codigo='BK180160BRANCO'").run();

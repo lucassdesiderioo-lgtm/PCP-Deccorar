@@ -20,15 +20,45 @@
  * produzir: ou o volume já foi embalado/carregado, ou o estoque cobre. Isso vira
  * `atendidas`, e a tela escreve "saiu do estoque" em vez de cobrar produção.
  *
- * `falta` continua sendo por revisão modo 'hoje': é a régua do aviso de status
- * desde sempre, e a tela vermelha é a tela de REVISÃO — a revisão azul é
- * produção pra estoque por definição (§3), não abate pedido. A embalagem em
- * modo estoque também não (§4), e é esse o caminho pelo qual a ordem fica aberta.
+ * ⚠️ O `a_produzir` É A FALTA DE AGORA, E NÃO A ORDEM GRAVADA (CONSERTO de
+ * 23/12/2026; o dono: "o que de fato manda é a tela de etiqueta de venda e o
+ * saldo em estoque"):
+ *
+ *   sem_peca      o que a Etiqueta de Venda pede sem peça livre, na hora
+ *                 (urgencia.calcular — o mesmo número da tarja da 201)
+ *   na_embalagem  a parte disso já revisada e esperando a embalagem: ainda não
+ *                 virou saldo, e por isso a 201 continua pedindo
+ *   a_produzir    sem_peca − na_embalagem
+ *
+ * Até ali era `qtd da ordem − revisadas do dia inteiro`. A ordem é refeita do
+ * zero a cada PDF, já descontando o que saiu — e as revisadas de antes dele,
+ * embaladas e entregues, eram descontadas OUTRA VEZ das vendas novas: a 201
+ * pedia 6 e a Revisão, 2. `revisadas` e `falta` ficam só como história do dia.
+ *
+ * ⚠️ SOB MEDIDA CONTINUA PELA CONTA ANTIGA: ela não soma estoque ao ser embalada
+ * (§7), então a falta dela não desce sozinha, e sem descontar as revisadas do
+ * dia a peça pronta seria pedida de novo até a etiqueta sair. O preço disso: num
+ * dia de dois PDFs, a falta do sob medida ainda pode sair a menos.
  *
  * Só ordem URGENTE (urgente=1, vinda do PDF) tem venda atrás para comparar. A
  * ordem manual é produção sem venda (§5): nela `atendidas` é sempre zero.
  */
 const URGENCIA = require('./urgencia');
+
+/* As peças revisadas esperando a embalagem, por SKU (maiúscula). `semHoje` tira
+   as de modo 'hoje' revisadas hoje (só para o sob medida, que já as desconta
+   pelas revisadas). Sem catch além do banco que não tem a fila (um teste): um
+   zero calado pediria a mesma peça duas vezes. */
+function naFila(db, semHoje){
+  const m = {};
+  try{
+    db.prepare(`SELECT UPPER(codigo) c, COUNT(*) n FROM fila
+      WHERE situacao='aguardando' AND COALESCE(teste,0)=0
+        ${semHoje ? "AND NOT (COALESCE(modo,'')='hoje' AND data=date('now','localtime'))" : ''}
+      GROUP BY UPPER(codigo)`).all().forEach(r => { m[r.c] = r.n; });
+  }catch(e){ if(!/no such table: fila/.test(e.message)) throw e; }
+  return m;
+}
 
 function linhas(db){
   /* A virada do dia (R-PRI-03): a primeira leitura refaz a urgência. */
@@ -46,6 +76,18 @@ function linhas(db){
 
   const urg = {};
   URGENCIA.calcular(db).forEach(u => { urg[u.codigo] = u; });
+  /* A venda sem peça de um SKU que não tinha falta no último PDF (o saldo foi
+     corrigido, a caixa foi destravada): a 201 já a pede, então aqui também. Só
+     com a urgência de hoje aplicada — no fim de semana sem PDF não há "hoje". */
+  const sobMedida = require('./tarja_estoque').sobMedida(db);
+  if(URGENCIA.aplicadaHoje(db)){
+    const tem = new Set(ordens.map(o => o.codigo));
+    const sk = db.prepare('SELECT descricao, cor FROM skus WHERE codigo=?');
+    for(const u of Object.values(urg)) if(u.urgente > 0 && !tem.has(u.codigo) && !sobMedida(u.codigo))
+      ordens.push(Object.assign({ codigo:u.codigo, descricao:null, cor:null }, sk.get(u.codigo),
+        { qtd:0, produzido:0, qtd_urgente:0 }));
+  }
+  const fila = naFila(db), filaSemHoje = naFila(db, true);
 
   return ordens.map(o => {
     const revisadas = rev[o.codigo] || 0;
@@ -56,15 +98,25 @@ function linhas(db){
        por outro caminho. */
     const faltaUrg = Math.min(falta, o.qtd_urgente || 0);
     const atendidas = Math.max(0, faltaUrg - u.urgente);
+    const c = String(o.codigo).toUpperCase(), sm = sobMedida(c);
+    const urgSem = sm ? faltaUrg - atendidas : u.urgente, na_fila = (sm ? filaSemHoje : fila)[c] || 0;
+    const embUrg = Math.min(urgSem, na_fila);
+    /* A ordem manual antiga (sem venda atrás) segue pelas revisadas: a de modo
+       'hoje' de hoje já saiu dela, e não se desconta outra vez pela fila. */
+    const manual = falta - faltaUrg;
+    const embManual = Math.min(manual, Math.max(0, (filaSemHoje[c] || 0) - embUrg));
+    const sem_peca = urgSem + manual, na_embalagem = embUrg + embManual;
     return {
       codigo: o.codigo, descricao: o.descricao, cor: o.cor,
       qtd: o.qtd, produzido: o.produzido, qtd_urgente: o.qtd_urgente,
       revisadas, falta,
       urgente_agora: u.urgente,
+      livre: u.estoque || 0,
       pendentes: u.pendentes,        // volumes do SKU ainda sem etiqueta hoje
       atendidas,                     // ordem aberta cuja venda já saiu do estoque
-      a_produzir: falta - atendidas, // o que a bancada ainda tem que fazer
-      urgentes_falta: faltaUrg - atendidas, // só a parte urgente do a_produzir
+      sem_peca, na_fila, na_embalagem, sob_medida: sm,
+      a_produzir: sem_peca - na_embalagem, // o que a bancada ainda tem que fazer
+      urgentes_falta: urgSem - embUrg, // só a parte urgente do a_produzir
     };
   }).sort((a, b) => (b.a_produzir - a.a_produzir) || (b.falta - a.falta) || a.codigo.localeCompare(b.codigo));
 }
@@ -83,4 +135,4 @@ function resumo(db){
   return r;
 }
 
-module.exports = { linhas, resumo };
+module.exports = { linhas, resumo, naFila };

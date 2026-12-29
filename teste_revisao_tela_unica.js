@@ -123,6 +123,7 @@ eq('B foi gravada como estoque (não tem ordem de hoje)', modoUltima(), 'estoque
 
 console.log('\n── 5. sem ordem do dia, não é "terminado" ──');
 db.prepare("DELETE FROM producao").run();
+db.prepare("DELETE FROM lote").run();   // Hoje é a falta de agora da 201: sem venda, sem Hoje
 l = L();
 eq('sem venda de hoje no PDF', l.sem_venda_hoje, true);
 eq('e não "terminado"', l.hoje_terminado, false);
@@ -244,6 +245,48 @@ ok('J (1 venda, 3 na embalagem): não está em Hoje', !l.hoje_lista.some(x => x.
 eq('mas a peça dele na embalagem conta como já revisada para hoje', l.revisadas_hoje['BK100160BEGE'], 1);
 void jJ;
 
+
+console.log('\n── 11. Hoje bate com a tarja da Etiqueta de Venda (CONSERTO de 23/12/2026) ──');
+const TARJA = require('./tarja_estoque'), RESV = require('./baixa_dominio');
+const da201 = c => { const p = { codigo:c, estoque:db.prepare('SELECT estoque e FROM skus WHERE codigo=?').get(c).e - (RESV.reservados(db)[c] || 0) };
+  TARJA.marcar(db, [p], TARJA.pedidoPrioridade(db)); return p.falta; };
+const P = 'BK130130BEGE', URG = require('./urgencia');
+sku.run(P, 0, 1, 130, 130);
+const pend = n => { for(let i = 0; i < n; i++) db.prepare("INSERT INTO lote (codigo,estagio,venda) VALUES (?,'pendente',?)").run(P, 'P' + Math.random()); };
+pend(4); URG.aplicar(db);
+for(let i = 0; i < 4; i++) rev(P);
+db.prepare("UPDATE fila SET situacao='embalado' WHERE codigo=?").run(P);
+db.prepare("UPDATE lote SET estagio='carregado' WHERE codigo=?").run(P);
+pend(6); URG.aplicar(db);
+eq('2º PDF com 6 vendas: a Revisão pede as mesmas 6 da 201', [da201(P), item(L(), P).hoje], [6, 6]);
+rev(P); rev(P);
+let pp = item(L(), P);
+eq('com 2 na embalagem: a 201 segue em 6, a Revisão pede 4 e diz as 2', [da201(P), pp.hoje, pp.hoje_na_embalagem, pp.hoje_sem_peca], [6, 4, 2, 6]);
+const cx = db.prepare("INSERT INTO lote (codigo,estagio,venda) VALUES (?,'pendente','CX')").run(P).lastInsertRowid;
+db.prepare('INSERT INTO lote_item (lote_id,codigo,qtd) VALUES (?,?,3)').run(cx, P);
+eq('a caixa de 3 persianas conta 3 nas duas telas', [da201(P), item(L(), P).hoje_sem_peca], [9, 9]);
+vf.run('CX', P, hoje, D0); db.prepare("UPDATE venda_futura SET unidades=3 WHERE venda_id='CX'").run();
+eq('e, na planilha de amanhã, não conta de novo nos próximos dias', item(L(), P).proximos, 0);
+db.prepare("UPDATE lote SET estagio='carregado' WHERE codigo=?").run(P);
+db.prepare('UPDATE skus SET estoque=2 WHERE codigo=?').run(P); pend(2); URG.aplicar(db);
+db.prepare("DELETE FROM fila WHERE codigo=?").run(P);
+eq('coberto pelo saldo: nada em Hoje', [da201(P), (item(L(), P) || { hoje:0 }).hoje], [0, 0]);
+db.prepare('UPDATE skus SET estoque=0 WHERE codigo=?').run(P);
+eq('o saldo corrigido para baixo sem PDF novo: as duas pedem 2', [da201(P), item(L(), P).hoje], [2, 2]);
+
+db.prepare('UPDATE skus SET estoque=-2 WHERE codigo=?').run(P);
+pp = item(L(), P);
+eq('saldo −2 e 2 vendas: pede 4 e o cartão recebe quantas são do saldo negativo', [pp.hoje, pp.hoje_negativo], [4, 2]);
+/* ③ REVISÃO: caixa de SKUs diferentes. A planilha traz cada item com a venda
+   DELE, e só um é a venda da caixa. O irmão não pode contar em Hoje e amanhã. */
+sku.run('BK170170BEGE', 0, 1, 170, 170); sku.run('BK170170CINZA', 0, 1, 170, 170);
+vf.run('MV1', 'BK170170BEGE', hoje, D0); vf.run('MV2', 'BK170170CINZA', hoje, D0);
+const mx = db.prepare("INSERT INTO lote (codigo,estagio,venda,packId) VALUES ('BK170170BEGE','pendente','MV1','MP1')").run().lastInsertRowid;
+for(const c of ['BK170170BEGE','BK170170CINZA']) db.prepare('INSERT INTO lote_item (lote_id,codigo,qtd) VALUES (?,?,1)').run(mx, c);
+const mm = c => { const x = item(L(), c); return [x.hoje, x.proximos, x.hoje + x.proximos + x.alvo === precisa(c)]; };
+eq('caixa de dois SKUs: cada um 1 em Hoje, nada nos próximos dias, e a soma é o precisa da 401', [mm('BK170170BEGE'), mm('BK170170CINZA')], [[1,0,true],[1,0,true]]);
+vf.run('OUTRO', 'BK170170CINZA', hoje, D0);
+eq('e a venda de OUTRO cliente do mesmo SKU e dia continua', item(L(), 'BK170170CINZA').proximos, 1);
 
 const orig = DEMANDA.porDia;
 DEMANDA.porDia = () => { throw new Error('quebrou de propósito'); };

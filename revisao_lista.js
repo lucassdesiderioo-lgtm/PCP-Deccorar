@@ -2,9 +2,9 @@
  * (spec REVISAO-TELA-UNICA, 23/11/2026). Ele NÃO tem conta própria de
  * quantidade (#12): junta o que os donos de sempre devolvem.
  *
- *   HOJE              ordem_dia.js (a_produzir) — as vendas de hoje que estão
- *                     na Etiqueta de Venda sem peça; a mesma régua do aviso de
- *                     status e da TV.
+ *   HOJE              ordem_dia.js (a_produzir) — o que a Etiqueta de Venda pede
+ *                     sem peça livre AGORA, menos o que já espera a embalagem;
+ *                     a mesma régua do aviso de status e da TV.
  *   PRÓXIMOS DIAS     demanda_dominio.porDia — a falta ACUMULADA por dia de
  *                     envio; aqui só o que ela cresce depois de hoje, dia a
  *                     dia, até sexta (na sexta e no sábado, só a segunda).
@@ -14,9 +14,8 @@
  *
  * A peça revisada e ainda não embalada ainda não subiu o livre: sem
  * descontá-la, o número dos próximos dias só cairia na embalagem e a bancada
- * revisaria a mesma falta duas vezes. A de modo 'hoje' revisada hoje já sai de
- * Hoje (o ordem_dia); todas as outras saem primeiro dos próximos dias e depois
- * do alvo.
+ * revisaria a mesma falta duas vezes. Toda ela, de qualquer modo, sai primeiro
+ * de Hoje (o ordem_dia já faz), depois dos próximos dias e depois do alvo.
  *
  * A MESMA VENDA NÃO CONTA DUAS VEZES, E A VENDA QUE A PLANILHA NÃO TRAZ NÃO
  * APAGA A DE OUTRO CLIENTE (③ REVISÃO, 23/11/2026): a venda do PDF de hoje é
@@ -90,13 +89,11 @@ function montar(db){
 
   /* AS PEÇAS REVISADAS E AINDA NÃO EMBALADAS (fila 'aguardando'). O livre só
      sobe na embalagem: sem descontá-las, a bancada revisaria a mesma falta
-     duas vezes (③ REVISÃO, 23/11/2026). A de modo 'hoje' revisada HOJE já
-     saiu de Hoje (o ordem_dia a conta como revisada); TODAS as outras —
-     estoque, devolução e a de 'hoje' de dias anteriores — viram +1 na
+     duas vezes (③ REVISÃO, 23/11/2026). Todas, de qualquer modo, viram +1 na
      embalagem e são descontadas PRIMEIRO DE HOJE (decisão do dono, 24/11/2026:
      "tem 29 na embalagem, já tem 9 … deveria aparecer 20 para a pessoa revisar"),
      e o que sobrar, dos próximos dias e depois do alvo. */
-  const naFila = naFilaMap(db);
+  const naFila = ORDEM_DIA.naFila(db);
   /* Revisada hoje para estoque (o andamento dos próximos dias e do alvo). */
   const revEst = contar(db, `SELECT UPPER(codigo) c, COUNT(*) n FROM revisao
     WHERE data=date('now','localtime') AND COALESCE(modo,'estoque')='estoque' AND COALESCE(teste,0)=0 GROUP BY UPPER(codigo)`);
@@ -115,22 +112,47 @@ function montar(db){
      lida acima, e por isso a virada já rodou.) */
   const PRI = require('./prioridade_dia');
   const REG = require('./urgencia').aplicadaHoje(db) ? PRI.regua('l', PRI.proximaSaida(db, hoje)) : '0';
-  const pdfHoje = contar(db, `SELECT UPPER(l.codigo) c, COUNT(*) n FROM lote l
-    WHERE ${REG} GROUP BY UPPER(l.codigo)`);
+  /* Em PEÇA, como a urgência e a tarja da 201: a caixa de várias vale os itens. */
+  const pedido = PRI.pedido(db), pdfHoje = {}, pendentes = {};
+  for(const [c, v] of pedido){ pendentes[c] = v.hoje + v.proxima; if(REG !== '0') pdfHoje[c] = pendentes[c]; }
+  const { VARIAS } = require('./carga');
+  const PECAS = `(SELECT l.id, l.venda, l.packId, UPPER(l.codigo) c, 1 q FROM lote l
+      WHERE ${REG} AND NOT COALESCE(${VARIAS('l')},0)
+    UNION ALL
+    SELECT l.id, l.venda, l.packId, UPPER(i.codigo) c, SUM(MAX(1, COALESCE(i.qtd,1))) q FROM lote_item i JOIN lote l ON l.id=i.lote_id
+      WHERE ${REG} AND ${VARIAS('l')} GROUP BY l.id, UPPER(i.codigo))`;
+  /* A venda mais nova de cada SKU: entre duas leituras pode sair uma etiqueta e
+     entrar uma venda, e o pedido fica igual (③ REVISÃO, 23/12/2026). */
+  const ultimaVenda = contar(db, `SELECT p.c c, MAX(p.id) n FROM ${PECAS} p GROUP BY p.c`);
   /* A ligação só olha a linha da planilha que a 401 conta: os MESMOS filtros
      do porDia (a futura, e sem a venda que já tem etiqueta). Uma linha que a
      401 deixou de fora apagaria, no dia dela, a venda de OUTRO cliente (③
      REVISÃO, rodada 4). */
   const ligada = {};   // c -> { dia -> n }
   const Q = DEMANDA.sql(db);
-  db.prepare(`SELECT UPPER(l.codigo) c,
+  db.prepare(`SELECT l.c c,
       CASE WHEN vf.data_envio < date('now','localtime') THEN date('now','localtime') ELSE vf.data_envio END d,
-      COUNT(*) n
-    FROM lote l JOIN (SELECT venda_id, codigo, data_envio FROM venda_futura
+      SUM(MIN(l.q, vf.un)) n
+    FROM ${PECAS} l JOIN (SELECT venda_id, codigo, data_envio, ${Q.PECA} un FROM venda_futura
                       WHERE ${Q.FUTURA}${Q.ETQ ? ' AND NOT '+Q.ETQ : ''}) vf
-      ON vf.venda_id IN (l.venda, l.packId) AND UPPER(vf.codigo)=UPPER(l.codigo)
-    WHERE ${REG}
-    GROUP BY UPPER(l.codigo), d`).all().forEach(r => { (ligada[r.c] = ligada[r.c] || {})[r.d] = r.n; });
+      ON vf.venda_id IN (l.venda, l.packId) AND UPPER(vf.codigo)=l.c
+    GROUP BY l.c, d`).all().forEach(r => { (ligada[r.c] = ligada[r.c] || {})[r.d] = r.n; });
+
+  /* O IRMÃO DA CAIXA DE SKUs DIFERENTES (23/12/2026): a planilha traz cada item
+     com a venda DELE, e só um é a venda da caixa. A planilha que tem a venda da
+     caixa tem os irmãos no mesmo dia de envio — é nesse dia que o irmão sai, e
+     só até o que há de demanda dele ali. Sem a venda da caixa na planilha, nada
+     se liga; com um item cancelado pelo ML, também não (não se sabe qual). */
+  let temCanc = false;
+  try{ temCanc = db.prepare("SELECT 1 FROM pragma_table_info('lote') WHERE name='cancelada_varias'").get(); }catch(e){}
+  const FUT = `(SELECT venda_id, UPPER(codigo) c, data_envio FROM venda_futura WHERE ${Q.FUTURA}${Q.ETQ ? ' AND NOT '+Q.ETQ : ''})`;
+  db.prepare(`SELECT p.c c, p.q q,
+      (SELECT MIN(CASE WHEN v.data_envio < date('now','localtime') THEN date('now','localtime') ELSE v.data_envio END)
+         FROM ${FUT} v WHERE v.venda_id IN (p.venda, p.packId)) d
+    FROM ${PECAS} p ${temCanc ? 'JOIN lote x ON x.id=p.id AND COALESCE(x.cancelada_varias,0)=0' : ''}
+    WHERE (SELECT COUNT(*) FROM lote_item i WHERE i.lote_id=p.id) > 1
+      AND NOT EXISTS (SELECT 1 FROM ${FUT} v WHERE v.venda_id IN (p.venda, p.packId) AND v.c=p.c)`).all()
+    .forEach(r => { if(r.d){ const m = ligada[r.c] = ligada[r.c] || {}; m[r.d] = (m[r.d] || 0) + r.q; } });
 
   const skus = {};
   db.prepare(`SELECT UPPER(s.codigo) c, s.codigo, s.descricao, s.cor, s.cor_codigo, s.largura_cm, s.altura_cm,
@@ -144,9 +166,8 @@ function montar(db){
     if(!s) continue;
     const o = hojeMap[c];
     /* A peça já revisada e esperando a embalagem sai primeiro de Hoje. */
-    const hojeBruto = o ? Math.max(0, o.a_produzir) : 0;
-    const naEmb = Math.min(hojeBruto, naFila[c] || 0);
-    const hojeFalta = hojeBruto - naEmb;
+    const naEmb = o ? o.na_embalagem : 0;
+    const hojeFalta = o ? o.a_produzir : 0;
     const hojeFeitas = o ? (o.revisadas || 0) : 0;
     /* A falta dos próximos dias, venda a venda: a demanda da planilha sem as
        vendas que o PDF de hoje já trouxe (essas estão em Hoje), e o PDF de hoje
@@ -181,7 +202,7 @@ function montar(db){
     }
     const tirar = (q) => { for(const x of [incHoje].concat(porDiaSku)){ const t = Math.min(q, x.n); x.n -= t; q -= t; } return q; };
     /* A peça revisada e ainda não embalada sai do dia mais cedo. */
-    let resto = tirar((naFila[c] || 0) - naEmb);
+    let resto = tirar((o ? o.na_fila : naFila[c] || 0) - naEmb);
     const proxTotal = porDiaSku.reduce((a, x) => a + x.n, 0);
     alvo -= Math.min(resto, alvo);
     /* O SKU com o Hoje todo coberto pela embalagem fica na conta (③ REVISÃO):
@@ -192,7 +213,9 @@ function montar(db){
     itens.push({
       codigo: s.codigo, descricao: s.descricao || '', cor: s.cor_codigo || s.cor || '',
       largura_cm: s.largura_cm, altura_cm: s.altura_cm,
-      hoje: hojeFalta, hoje_revisadas: hojeFeitas, hoje_na_embalagem: naEmb,
+      hoje: hojeFalta, hoje_sem_peca: hojeFalta + naEmb, hoje_revisadas: hojeFeitas, hoje_na_embalagem: naEmb,
+      /* o saldo negativo soma à falta, e a tarja da 201 não o conta: o cartão diz */
+      hoje_negativo: (o && o.pendentes && !s.sob_medida) ? Math.max(0, -o.livre) : 0, sob_medida: !!s.sob_medida,
       dias: porDiaSku.map(x => ({ dia:x.dia, rotulo: x.dia === amanha ? 'amanhã' : rotulo(x.dia), n:x.n })),
       primeiro_dia: primeiro ? primeiro.n : 0,
       resto_semana: porDiaSku.slice(1).reduce((a, x) => a + x.n, 0),
@@ -223,26 +246,15 @@ function montar(db){
     so_proximos: proxL, so_alvo: alvoL,
     totais: { hoje: soma(hojeL, 'hoje'), hoje_revisadas: soma(itens, 'hoje_revisadas'), hoje_na_embalagem: soma(itens, 'hoje_na_embalagem'),
               proximos: soma(depois, 'proximos'), alvo: soma(alvoTodos, 'alvo') },
-    /* As revisadas de hoje para a ordem do dia, de todo SKU com ordem (a tela
-       usa para separar a venda nova do "Desfazer"). */
-    /* A peça na embalagem conta junto: a que sai da fila por defeito sobe o
-       Hoje e desce aqui, e não é venda nova (24/11/2026). */
-    revisadas_hoje: Object.keys(hojeMap).reduce((m, c) => {
-      const it = itens.find(x => String(x.codigo).toUpperCase() === c);
-      m[hojeMap[c].codigo] = (hojeMap[c].revisadas || 0) + (it ? it.hoje_na_embalagem || 0 : 0); return m; }, {}),
+    /* As peças que cada SKU da prioridade pede (com ou sem peça livre): a venda
+       nova é a falta que subiu JUNTO com o pedido. O "Desfazer", a peça que volta
+       por defeito e o saldo corrigido sobem a falta e não o pedido. */
+    pendentes_hoje: pendentes, ultima_venda: ultimaVenda,
+    /* Só para o tablet com a página antiga em cache. */
+    revisadas_hoje: Object.keys(hojeMap).reduce((m, c) => { m[hojeMap[c].codigo] = hojeMap[c].na_embalagem; return m; }, {}),
     hoje_terminado: temOrdem && soma(hojeL, 'hoje') === 0,
     sem_venda_hoje: !temOrdem
   };
-}
-
-/* As peças revisadas esperando a embalagem que ainda não saíram de Hoje pelo
-   ordem_dia: toda a fila 'aguardando', menos a de modo 'hoje' revisada hoje
-   (essa o ordem_dia já conta como revisada). Uma régua só para a lista e para
-   o modo (③ REVISÃO). */
-function naFilaMap(db){
-  return contar(db, `SELECT UPPER(codigo) c, COUNT(*) n FROM fila
-    WHERE situacao='aguardando' AND NOT (COALESCE(modo,'')='hoje' AND data=date('now','localtime'))
-      AND COALESCE(teste,0)=0 GROUP BY UPPER(codigo)`);
 }
 
 /* O modo que a revisão grava, decidido no servidor no bipe que fecha
@@ -255,9 +267,9 @@ function modoPara(db, codigo){
      teste) não derruba o bipe: a peça vai como estoque, e o log diz. */
   try{
     const o = ORDEM_DIA.linhas(db).find(x => String(x.codigo).toUpperCase() === c);
-    /* A mesma conta do Hoje da lista: o dia já coberto pelas peças esperando a
+    /* O a_produzir do Hoje da lista: o dia já coberto pelas peças esperando a
        embalagem não pede mais peça do dia (decisão do dono, 24/11/2026). */
-    return o && (o.a_produzir - (naFilaMap(db)[c] || 0)) > 0 ? 'hoje' : 'estoque';
+    return o && o.a_produzir > 0 ? 'hoje' : 'estoque';
   }catch(e){ console.error('[revisao] não consegui decidir o modo de '+c+':', e.message); return 'estoque'; }
 }
 

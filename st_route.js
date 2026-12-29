@@ -25,7 +25,7 @@ module.exports=function(app,db){
        embalada como estoque não abate ordem (§4), mas atende o cliente igual. */
     const r=require('./ordem_dia').resumo(db);
     res.json({corte, agora:h.hm, passouCorte:h.hm>=corte, dia:h.d,
-      lancado: (r.urgentes+r.reposicao)>0, urgentes:r.urgentes, reposicao:r.reposicao,
+      lancado: (r.urgentes+r.reposicao+r.urgentesFalta)>0, urgentes:r.urgentes, reposicao:r.reposicao,
       urgentesFalta: r.urgentesFalta, atendidas: r.atendidas});
   });
   app.get('/api/expedicao/status',(req,res)=>{

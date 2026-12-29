@@ -136,7 +136,18 @@ function fecharPassivo(db, opcoes){
  * medida nao move saldo. `baixado_em` recebe o CARIMBO de saida da caixa, nunca
  * a hora da rodada; a linha do livro fica com a hora real e o motivo. A que ja
  * tinha baixado (antes de 22/10) so e fechada. O saldo negativo fica negativo
- * (R-EST-08), e a simulacao diz quais SKUs. */
+ * (R-EST-08), e a simulacao diz quais SKUs.
+ *
+ * --ja-ajustado SKU1,SKU2 (28/12/2026): O AJUSTE QUE JA DESCONTOU A CAIXA. Com a
+ * caixa impressa la fora sem bipe, alguem acertou o saldo pela prateleira (ajuste
+ * da 301): a peca ja saiu do numero, e baixa-la aqui a tiraria duas vezes. O SKU
+ * NOMEADO que teve ajuste para baixo DEPOIS da impressao nao baixa de novo, e a
+ * caixa so e fechada; o nomeado que nao esta no cadastro tambem so fecha (nao ha
+ * saldo). Os SKUs se nomeiam porque o sistema nao sabe se quem ajustou contou a
+ * caixa impressa: quem roda e que sabe, SKU a SKU.
+ * ⚠️ A CONTAGEM DO INVENTARIO NAO DISPENSA A BAIXA: ela compara com o LIVRE
+ * (R-EST-17), e o saldo que deixa JA SOMA as caixas impressas. Por isso so vale o
+ * ajuste feito depois da ultima contagem. */
 /* ⚠️ A caixa de varias com um item cancelado pelo ML continua `embalado`, com
    `cancelada_varias=1`, esperando uma pessoa no card "Canceladas depois da
    etiqueta" (§3): ela NUNCA entra aqui (L6) — fecha-la tiraria a caixa do card
@@ -155,11 +166,39 @@ function carimbo(c){
 
 const MOTIVO_BAIXA = 'passivo: caixa saiu sem conferencia (fechar_saida_passivo.js --nao-bipadas)';
 
+/* A hora da ULTIMA contagem de cada SKU no Inventario. O `conferencias()` do
+   dono da a hora da 1ª (a idade da conferencia); aqui um ajuste feito entre a 1ª
+   e a 3ª contagem ja esta no saldo que ela confirmou. */
+function ultimaContagem(db){
+  const m = {};
+  try{ db.prepare(`SELECT UPPER(codigo) codigo, MAX(COALESCE(em3, em2, em1)) em FROM inventario_item
+    WHERE status IN ('confirmado','aprovado','aplicado') AND COALESCE(teste,0)=0 GROUP BY UPPER(codigo)`)
+    .all().forEach(r => { if(r.em) m[r.codigo] = r.em; }); }
+  catch(e){ if(!/no such table/.test(e.message)) throw e; }
+  return m;
+}
+
+/* Os ajustes que acertaram o saldo do SKU pela prateleira com a caixa ja
+   impressa: os de depois da impressao e da ultima contagem do Inventario. O que
+   se anula (ou sobe) nao descontou nada. A "persiana perdida" fica de fora: e o
+   -1 de UMA peca sumida, e nao um acerto do saldo (trava_dominio.js). */
+function ajusteDepois(db, codigo, embalado_em, contagens){
+  if(!embalado_em) return null;
+  const cont = contagens[codigo];
+  const desde = cont && cont > embalado_em ? cont : embalado_em;
+  const l = db.prepare(`SELECT criado_em, delta, saldo_depois, motivo, usuario_nome FROM movimento_estoque
+    WHERE codigo=? AND tipo='ajuste' AND criado_em > ? AND COALESCE(teste,0)=0
+      AND COALESCE(motivo,'') NOT LIKE 'Persiana perdida%' ORDER BY id`).all(codigo, desde);
+  const soma = l.reduce((a, m) => a + m.delta, 0);
+  return soma < 0 ? { soma, linhas:l } : null;
+}
+
 function fecharNaoBipadas(db, opcoes){
   const BAIXA = require('./baixa_dominio');
   const ESTOQUE = require('./estoque_dominio');
   const o = opcoes || {};
-  const aplicar = !!o.aplicar, ate = o.ate;
+  const aplicar = !!o.aplicar, ate = o.ate, jaAjustado = (o.jaAjustado || []).map(c => String(c).trim().toUpperCase()).filter(Boolean);
+  const contagens = jaAjustado.length ? ultimaContagem(db) : {};
   const hoje = conferirCorte(db, ate, true);
   const tem = db.prepare("SELECT name FROM pragma_table_info('lote')").all().map(c => c.name);
   const faltam = PRECISA.concat(['conferido_em', 'no_carro_em', 'embalado_em']).filter(c => !tem.includes(c));
@@ -178,6 +217,17 @@ function fecharNaoBipadas(db, opcoes){
   const reserva = BAIXA.reservados(db), por = {};
   for(const c of caixas){
     c.pecas = c.ja_baixou ? [] : BAIXA.pecas(db, c).filter(p => !p.sob_medida);
+    c.puladas = [];
+    c.pecas = c.pecas.filter(p => {
+      if(!jaAjustado.includes(p.codigo)) return true;
+      if(ESTOQUE.saldo(db, p.codigo) === null) c.puladas.push({ codigo:p.codigo, qtd:p.qtd, sem_cadastro:true });
+      else{
+        const a = ajusteDepois(db, p.codigo, c.embalado_em, contagens);
+        if(!a) return true;
+        c.puladas.push({ codigo:p.codigo, qtd:p.qtd, ajuste:a });
+      }
+      return false;
+    });
     for(const p of c.pecas) por[p.codigo] = (por[p.codigo] || 0) + p.qtd;
   }
   /* SKU fora do cadastro aparece como tal, e nao com saldo 0: o movimentar o
@@ -205,7 +255,8 @@ function fecharNaoBipadas(db, opcoes){
       VALUES ('passivo', datetime('now','localtime'), 'fechar_saida_passivo.js --nao-bipadas', ?, ?, ?)`)
       .run(caixas.length, JSON.stringify(caixas.map(c => c.id)),
            'passivo: caixas com etiqueta impressa e nunca conferidas, ate ' + ate +
-           '; quem rodou confirmou que todas ja sairam').lastInsertRowid;
+           '; quem rodou confirmou que todas ja sairam' +
+           (jaAjustado.length ? ' (--ja-ajustado ' + jaAjustado.join(',') + ': ja descontados por ajuste, nao baixaram de novo)' : '')).lastInsertRowid;
     /* A guarda repete o criterio: duas rodadas ao mesmo tempo nao fecham a
        mesma caixa duas vezes, e uma caixa bipada no meio nao e atropelada. */
     const up = db.prepare(`UPDATE lote SET estagio='carregado', carregado_em=@t, saida_id=@s,
@@ -218,8 +269,9 @@ function fecharNaoBipadas(db, opcoes){
       /* A baixa so na que nunca baixou; o `baixar` confere de novo. A conta e
          do que moveu DE FATO, e nao da previsao da simulacao. */
       const antes = db.prepare('SELECT baixado_em FROM lote WHERE id=?').get(c.id).baixado_em;
-      const moveu = BAIXA.baixar(db, { id: c.id }, null, { em: c.saida, motivo: MOTIVO_BAIXA });
-      if(!antes){ baixadas++; pecas_baixadas += moveu.reduce((a, m) => a - m.delta, 0); }
+      const moveu = BAIXA.baixar(db, { id: c.id }, null, { em: c.saida, motivo: MOTIVO_BAIXA,
+        pular: c.puladas.map(p => p.codigo) });
+      if(!antes && (moveu.length || !c.puladas.length)){ baixadas++; pecas_baixadas += moveu.reduce((a, m) => a - m.delta, 0); }
     }
     /* A saida guarda so o que fechou: a caixa conferida no meio nao saiu aqui.
        Se nenhuma fechou, a saida nao fica de pe vazia. */
@@ -235,9 +287,17 @@ async function rodarNaoBipadas(){
   const APLICAR = process.argv.includes('--aplicar');
   const i = process.argv.indexOf('--ate');
   const ate = i >= 0 ? process.argv[i + 1] : null;
+  const iJa = process.argv.indexOf('--ja-ajustado');
+  const nomes = iJa >= 0 ? process.argv[iJa + 1] : '';
+  if(iJa >= 0 && (!nomes || nomes.startsWith('--')))
+    throw new Error('diga quais SKUs o ajuste ja descontou: --ja-ajustado SKU1,SKU2');
+  /* "A1, A2" sem aspas deixaria o A2 de fora calado, e ele baixaria em dobro. */
+  if(iJa >= 0 && process.argv[iJa + 2] && !process.argv[iJa + 2].startsWith('--'))
+    throw new Error('nao entendi "' + process.argv[iJa + 2] + '" depois do --ja-ajustado: ponha a lista entre aspas, "SKU1,SKU2"');
+  const jaAjustado = nomes ? nomes.split(',').map(c => c.trim().toUpperCase()).filter(Boolean) : [];
   const CAMINHOS = require('./caminhos');
   const db = new Database(CAMINHOS.BANCO);
-  const { caixas, quadro } = fecharNaoBipadas(db, {aplicar:false, ate});
+  const { caixas, quadro } = fecharNaoBipadas(db, {aplicar:false, ate, jaAjustado});
   const col = caixas.filter(c => c.coleta).length;
   console.log('Caixas com etiqueta impressa e nunca bipadas, ate ' + ate + ': ' + caixas.length +
     '  (coleta ' + col + ' · agencia ' + (caixas.length - col) + ')');
@@ -250,10 +310,40 @@ async function rodarNaoBipadas(){
         String(c.nf || '—').padEnd(7) + ' ' + String(c.codigo || '').padEnd(18) + ' ' +
         String(c.buyer || '').padEnd(28) + ' sai em ' + c.saida +
         (c.ja_baixou ? '  (ja tinha baixado: so fecha)' :
+         c.puladas.length ? c.puladas.map(p => '  (' + p.codigo + ' NAO baixa: ' + (p.sem_cadastro ? 'fora do cadastro' :
+           'o ajuste ja descontou') + ')').join('') :
          c.pecas.length ? '' : '  (sob medida: nao mexe em saldo)'));
   }
   const ja = caixas.filter(c => c.ja_baixou).length;
-  console.log('\n  ' + (caixas.length - ja) + ' caixa(s) recebem a baixa agora · ' + ja + ' ja tinham baixado (so fecham)');
+  const pul = caixas.filter(c => c.puladas.length && !c.pecas.length).length;
+  console.log('\n  ' + (caixas.length - ja - pul) + ' caixa(s) recebem a baixa agora · ' + ja + ' ja tinham baixado (so fecham)' +
+    (jaAjustado.length ? ' · ' + pul + ' so fecham (ajuste ja descontou, ou SKU fora do cadastro)' : ''));
+  const semBaixa = {};
+  caixas.forEach(c => c.puladas.forEach(p => { semBaixa[p.codigo] = (semBaixa[p.codigo] || 0) + p.qtd; }));
+  if(Object.keys(semBaixa).length){
+    console.log('\n  NAO BAIXAM DE NOVO (o saldo fica como esta, e a peca deixa de estar reservada)');
+    const BAIXA = require('./baixa_dominio'), reserva = BAIXA.reservados(db);
+    for(const k of Object.keys(semBaixa).sort()){
+      const sd = require('./estoque_dominio').saldo(db, k);
+      if(sd === null){ console.log('    ' + k + ': ' + semBaixa[k] + ' peca(s) · fora do cadastro, sem saldo'); continue; }
+      const lv = BAIXA.disponivel(db, k, reserva);
+      console.log('    ' + k + ': ' + semBaixa[k] + ' peca(s) · saldo continua ' + sd + ' · livre ' + lv + ' -> ' + (lv + semBaixa[k]));
+      const vistos = new Map();
+      caixas.forEach(c => c.puladas.forEach(p => { if(p.codigo === k) p.ajuste.linhas.forEach(m => vistos.set(m.criado_em + m.delta, m)); }));
+      vistos.forEach(m => console.log('        ajuste ' + m.criado_em.slice(0, 16) + '  ' + (m.delta > 0 ? '+' : '') + m.delta +
+        ' -> ' + m.saldo_depois + '  ' + (m.motivo || '') + ' (' + (m.usuario_nome || '—') + ')'));
+    }
+  }
+  const sobrou = jaAjustado.filter(k => quadro.some(q => q.codigo === k));
+  if(sobrou.length) console.log('\n  ⚠ nomeado(s) no --ja-ajustado, mas com caixa que BAIXA assim mesmo (sem ajuste para baixo depois da' +
+    ' impressao e da ultima contagem): ' + sobrou.join(', '));
+  const semUso = jaAjustado.filter(k => !semBaixa[k] && !sobrou.includes(k));
+  if(semUso.length) console.log('\n  ⚠ nomeado(s) no --ja-ajustado e sem caixa nesta lista: ' + semUso.join(', '));
+  let reimp = [];
+  try{ reimp = db.prepare("SELECT lote_id FROM caixa_reimpressa WHERE status='pendente'").all().map(x => x.lote_id); }catch(e){}
+  const comPend = caixas.filter(c => c.puladas.length && reimp.includes(c.id)).map(c => '#' + c.id);
+  if(comPend.length) console.log('\n  ⚠ ' + comPend.join(', ') + ' tem a pendencia "caixa reimpressa" aberta: se o ajuste ja descontou as' +
+    ' duas pecas, nao decida "persiana perdida" nela (tiraria a peca de novo)');
   if(quadro.length){
     console.log('\n  BAIXA POR SKU (o livre nao muda: a peca ja nao estava na prateleira)');
     console.log('    ' + 'SKU'.padEnd(22) + 'pecas'.padStart(6) + 'saldo antes'.padStart(13) +
@@ -290,14 +380,17 @@ async function rodarNaoBipadas(){
   if(!caixas.length){ console.log('\nNada a fechar.'); db.close(); return; }
   if(!APLICAR){
     console.log('\nSIMULACAO — nada foi gravado. Confira a lista antes de gravar.');
-    console.log('Para gravar: node fechar_saida_passivo.js --nao-bipadas --ate ' + ate + ' --aplicar');
+    console.log('Para gravar: node fechar_saida_passivo.js --nao-bipadas --ate ' + ate + (jaAjustado.length ? ' --ja-ajustado "' + jaAjustado.join(',') + '"' : '') + ' --aplicar');
     db.close(); return;
   }
+  if(sobrou.length || semUso.length)
+    throw new Error('o --ja-ajustado nomeia SKU que nao da para pular (' + sobrou.concat(semUso).join(', ') +
+      '): tire-o da lista ou confira o codigo; nada foi gravado');
   fs.mkdirSync(CAMINHOS.BACKUPS, {recursive:true});
   const arq = path.join(CAMINHOS.BACKUPS, 'antes-nao-bipadas-' + new Date().toISOString().replace(/[:.]/g,'-') + '.db');
   await db.backup(arq);
   console.log('\nbackup -> ' + arq);
-  const r = fecharNaoBipadas(db,{aplicar:true, ate});
+  const r = fecharNaoBipadas(db,{aplicar:true, ate, jaAjustado});
   console.log('saida #' + r.saida_id + ' (passivo): ' + r.fechadas + ' caixa(s) fechada(s), ' +
     r.baixadas + ' com baixa · ' + r.pecas_baixadas + ' peca(s) baixada(s)');
   db.close();

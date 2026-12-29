@@ -78,14 +78,17 @@ function pecas(db, v){
    das caixas que sairam sem conferencia: `em` e o carimbo de saida da caixa,
    que vai em `baixado_em` (o grafico conta a baixa por esse dia, e a hora da
    rodada faria um pico falso); `motivo` vai na linha do livro, que fica com
-   a hora real. Sem `opcoes`, a conferencia e o "foi no caminhao" de sempre. */
+   a hora real. `pular` (28/12/2026) e a lista de SKUs cuja peca um ajuste ou
+   contagem de depois da impressao ja descontou (ou que nao tem cadastro): a
+   caixa fica marcada, e o saldo deles nao anda de novo.
+   Sem `opcoes`, a conferencia e o "foi no caminhao" de sempre. */
 function baixar(db, v, usuario, opcoes){
   const o = opcoes || {};
   const atual = db.prepare('SELECT * FROM lote WHERE id=?').get(v.id);
   if(!atual || atual.baixado_em) return [];
   const moveu = [];
   for(const l of pecas(db, atual)){
-    if(l.sob_medida) continue;
+    if(l.sob_medida || (o.pular || []).includes(l.codigo)) continue;
     ESTOQUE.movimentar(db, { codigo:l.codigo, delta:-l.qtd, tipo:'conferencia',
       referencia:'lote:' + atual.id, motivo:o.motivo || undefined, usuario:usuario || null });
     moveu.push({ codigo:l.codigo, delta:-l.qtd });

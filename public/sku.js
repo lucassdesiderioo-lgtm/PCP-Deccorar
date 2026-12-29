@@ -63,7 +63,18 @@
     if(p.modelo) partes.push(p.modelo);
     return partes.join(" · ");
   }
-  var api={medidaDe:medidaDe,pecaDeSku:pecaDeSku,pecaTexto:pecaTexto};
+  /* O ESTOQUE LIVRE COMO SE LE NA TELA (301 e 401, 28/12/2026): o que dá para
+   * usar numa etiqueta nova. Livre abaixo de zero não existe na prateleira — só
+   * acontece com o saldo negativo ou baixado com caixa já impressa —: a tela mostra
+   * 0 e diz quanto o saldo está fora. SÓ DESENHA: as contas (o `precisa`, a
+   * trava da impressão) continuam com o número de verdade. */
+  function livreTela(livre){
+    if(livre===null||livre===undefined) return {n:"—",aviso:""};
+    if(livre<0) return {n:0,aviso:"conferir saldo (−"+Math.abs(livre)+")",
+      dica:"O saldo e as caixas com etiqueta não batem: pode haver caixa que já saiu sem o bipe da Conferência, saldo ajustado sem contar as caixas, ou peça que saiu sem registro. Confira a prateleira, as caixas com etiqueta e o extrato antes de pedir ajuste."};
+    return {n:livre,aviso:""};
+  }
+  var api={medidaDe:medidaDe,pecaDeSku:pecaDeSku,pecaTexto:pecaTexto,livreTela:livreTela};
   if(typeof module!=="undefined"&&module.exports) module.exports=api;
   else for(var k in api) raiz[k]=api[k];
 })(typeof self!=="undefined"?self:this);

@@ -2,7 +2,7 @@
 tela: 102
 titulo: Embalagem
 situacao: rascunho
-atualizada_em: 2026-12-18
+atualizada_em: 2026-12-28
 cartoes: R-EMB-01, R-EMB-02, R-EMB-03, R-EMB-04, R-EMB-05, R-EMB-06, R-EMB-07, R-EMB-08, R-EMB-09, R-EMB-10, R-EST-02, R-EST-05, R-KIT-03, R-TEM-01, R-EMB-11, R-EMB-12, R-EMB-13
 parametros: kit_codigo = Código do kit de instalação, emb_minimo_seg = Tempo mínimo da embalagem (segundos)
 ---
@@ -42,3 +42,4 @@ parametros: kit_codigo = Código do kit de instalação, emb_minimo_seg = Tempo 
 - 18/12/2026 — Os grupos por coleta estão no ar. Se a tela ainda mostrar a lista antiga, recarregue o tablet.
 - 18/12/2026 — O campo do bipe aparece no alto da tela ("bipe aqui"), como na Revisão e na Etiqueta de Venda. Ele ficava escondido, e no iPad a embalagem não começava pelo bipe do leitor; no computador, sim. O leitor que termina o código com Tab também funciona.
 - 26/11/2026 — A regra da prioridade da embalagem passou a se chamar "o que destrava a venda do dia": hoje e a próxima saída.
+- 28/12/2026 — A tela ficou com dois lados, como a da Revisão: à esquerda o bipe e a peça que você está embalando, à direita a lista, que agora começa no alto. Cada produto é um cartão com a medida em letra grande. O lado do bipe fica parado enquanto a lista rola, e o total de embaladas do dia foi para o alto da tela. Com o tablet em pé, a lista fica embaixo do bipe: use o tablet deitado.

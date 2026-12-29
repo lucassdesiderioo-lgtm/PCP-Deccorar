@@ -168,8 +168,11 @@ function cardTxt(x, modo){
   var md=medidaDe(x.codigo), f, falta, d;
   /* A peça já revisada e esperando a embalagem conta como feita para hoje
      (decisão do dono, 24/11/2026): o número grande é só o que falta revisar. */
-  if(modo==='hoje'){ var emb=x.hoje_na_embalagem||0; f=(x.hoje_revisadas||0)+emb; falta=x.hoje;
-    d=f+' de '+(f+falta)+' para hoje já '+(f===1?'revisada':'revisadas')+(emb?' ('+emb+' na embalagem)':'')+(diasTxt(x)?' · depois: '+diasTxt(x):''); }
+  /* E a conta vai escrita (23/12/2026): o "sem peça" é o número da Etiqueta de
+     Venda, e o que o separa do número grande é só a embalagem. */
+  if(modo==='hoje'){ f=x.hoje_na_embalagem||0; falta=x.hoje;
+    var neg=x.hoje_negativo||0;
+    d=(f+falta-neg)+(x.sob_medida?' sob medida para hoje':' sem peça na Etiqueta de Venda')+(neg?' · '+neg+' do saldo negativo':'')+(f?' · '+f+' na embalagem':'')+(diasTxt(x)?' · depois: '+diasTxt(x):''); }
   else { f=x.revisadas_estoque||0; falta=x.proximos; d=f+(f===1?' revisada hoje':' revisadas hoje')+(diasTxt(x)?' · '+diasTxt(x):''); }
   var pct=(f+falta)?Math.round(f/(f+falta)*100):0;
   var act=emRev&&emRev.codigo===x.codigo;
@@ -190,12 +193,12 @@ function renderTiles(){
   var t=L.totais, h='', ate=L.ate?' · até '+escH(L.ate):'';
   var alvo=L.alvo_lista.length?'<div class="depois"><h3>Completar o alvo<b>faltam '+t.alvo+'</b></h3>'+miniTxt(L.alvo_lista,'alvo')+'</div>':'';
   if(!L.hoje_terminado && !L.sem_venda_hoje && L.hoje_lista.length){
-    h+='<div class="foco fh"><div class="fcab"><span class="ft">Hoje</span><span class="fs">vendas de hoje sem peça · '+(t.hoje_revisadas+(t.hoje_na_embalagem||0))+((t.hoje_revisadas+(t.hoje_na_embalagem||0))===1?' já revisada':' já revisadas')+'</span>'
+    h+='<div class="foco fh"><div class="fcab"><span class="ft">Hoje</span><span class="fs">'+(t.hoje+(t.hoje_na_embalagem||0))+' sem peça'+(t.hoje_na_embalagem?' · '+t.hoje_na_embalagem+' na embalagem':'')+'</span>'
       +'<span class="fn">faltam <b>'+t.hoje+'</b></span></div><div class="gd">'+L.hoje_lista.map(function(x){ return cardTxt(x,'hoje'); }).join('')+'</div></div>';
     if(L.proximos_lista.length) h+='<div class="depois"><h3>Depois de hoje'+ate+'<b>faltam '+t.proximos+'</b></h3>'+miniTxt(L.proximos_lista,'proximos')+'</div>';
   } else {
     h+=L.hoje_terminado
-      ? '<div class="fechado">✓ Hoje está terminado <span>'+(t.hoje_revisadas+(t.hoje_na_embalagem||0))+((t.hoje_revisadas+(t.hoje_na_embalagem||0))===1?' peça revisada':' peças revisadas')+' para as vendas de hoje</span></div>'
+      ? '<div class="fechado">✓ Hoje está terminado <span>nenhuma venda de hoje espera revisão'+(t.hoje_na_embalagem?' · '+t.hoje_na_embalagem+' na embalagem':'')+'</span></div>'
       : '<div class="fechado neutro">Nenhuma venda de hoje sem peça <span>quando o PDF de hoje subir, as vendas sem peça aparecem aqui</span></div>';
     if(L.proximos_lista.length)
       h+='<div class="foco fp"><div class="fcab"><span class="ft">Próximos dias</span><span class="fs">o dia mais cedo primeiro'+ate+'</span>'
@@ -221,20 +224,19 @@ function destino(cod){
 /* A venda nova de hoje sem peça (o PDF da tarde): faixa vermelha e um som, uma
    vez, sem travar nada. A primeira leitura só guarda o que já havia. */
 function novaVenda(){
-  /* Venda nova é a falta de hoje que SUBIU sem a revisão ter descido: o
-     "Desfazer" e a peça devolvida pela embalagem sobem a falta e descem a
-     revisada na mesma conta, e não são venda nova (③ REVISÃO, 23/11/2026). O
-     SKU que saiu de Hoje conta como falta zero; a revisada vem de todo SKU com
-     ordem (`revisadas_hoje`). Vira o dia, recomeça. */
+  /* Venda nova é a falta de hoje que SUBIU junto com o pedido da Etiqueta de
+     Venda (`pendentes_hoje`), ou com uma venda mais nova (`ultima_venda`): o "Desfazer", a peça devolvida pela embalagem e o
+     saldo corrigido sobem a falta sem subir o pedido, e não são venda nova. O
+     SKU que saiu de Hoje conta como falta zero. Vira o dia, recomeça. */
   var L=LISTA; if(!L) return;
-  var falta={}, rev=L.revisadas_hoje||{};
+  var falta={}, ped=L.pendentes_hoje||{}, ult=L.ultima_venda||{};
   L.hoje_lista.forEach(function(x){ falta[x.codigo]=x.hoje; });
   if(VISTO && VISTO.dia!==L.hoje) VISTO=null;
   if(VISTO){
     var cods={}; Object.keys(falta).concat(Object.keys(VISTO.falta)).forEach(function(c){ cods[c]=1; });
     var novos=Object.keys(cods).filter(function(c){
-      var subiu=(falta[c]||0)-(VISTO.falta[c]||0), desceu=(VISTO.rev[c]||0)-(rev[c]||0);
-      return subiu>Math.max(0,desceu); });
+      var subiu=(falta[c]||0)-(VISTO.falta[c]||0), k=c.toUpperCase();
+      return subiu>0 && ((ped[k]||0)>(VISTO.ped[k]||0) || (ult[k]||0)>(VISTO.ult[k]||0)); });
     if(novos.length){
       var md=medidaDe(novos[0]), nome=md?md.medida+' '+(md.cor||''):novos[0];
       var f=$('#faixaNova');
@@ -244,7 +246,7 @@ function novaVenda(){
       document.getElementById('fxOk').onclick=function(){ f.hidden=true; scan.focus({preventScroll:true}); };
     }
   }
-  VISTO={dia:L.hoje, falta:falta, rev:rev};
+  VISTO={dia:L.hoje, falta:falta, ped:ped, ult:ult};
 }
 /* Quantas peças a PESSOA revisou hoje e a média dela (o /api/revisao/lista
    manda "minhas", pelo login). */
