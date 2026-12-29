@@ -26,3 +26,4 @@ parametros: janela_media = Janela da média de vendas (dias), ordem_por_falta = 
 - 26/11/2026 — A regra da falta de estoque passou a chamar a coluna da TV de "Falta do dia"; nada mudou nesta tela.
 - 28/12/2026 — As abas Vendas por dia e O que produzir mostram Estoque na empresa, Em caixa com etiqueta e Estoque livre em colunas separadas. A conta do que produzir não mudou.
 - 29/12/2026 — A aba Etiquetas da produção ganhou "Correções da bancada", para o Supervisor: confirmar a retirada das peças que a conferência não achou e cancelar a montagem ou o corte que alguém largou aberto, sempre com motivo.
+- 29/12/2026 — A retirada confirmada tira só o que faltou quando a conferência terminou; a peça que andou e voltou à lista fica.

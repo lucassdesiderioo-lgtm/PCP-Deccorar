@@ -43,3 +43,4 @@ parametros: rev_minimo_seg = Tempo mínimo da revisão (segundos)
 - 28/12/2026 — O conserto do número de Hoje (23/12/2026) está no ar.
 - 29/12/2026 — O Hoje vem na ordem das coletas, a mesma da Etiqueta de Venda e da Embalagem. O cartão e o topo dizem quantas persianas montadas já esperam no carrinho da revisão.
 - 29/12/2026 — Entrou o botão "Conferir a bancada": bipe todas as persianas do carrinho; o que não for achado, o Supervisor tira da lista.
+- 29/12/2026 — Com persiana montada daquele SKU no carrinho, bipar o SKU ou tocar no cartão pede a etiqueta numerada. Se a peça é antiga, sem número, toque em "É peça antiga, sem número".

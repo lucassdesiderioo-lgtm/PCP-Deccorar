@@ -43,13 +43,13 @@ function garantirSchema(db){
       foto TEXT NOT NULL, achadas TEXT NOT NULL DEFAULT '[]', contadas TEXT NOT NULL DEFAULT '{}', fora TEXT NOT NULL DEFAULT '[]',
       iniciada_em TEXT DEFAULT (datetime('now','localtime')), iniciada_por TEXT, iniciada_por_id INTEGER,
       terminada_em TEXT, terminada_por TEXT, terminada_por_id INTEGER,
-      decidida_em TEXT, decidida_por TEXT, decidida_por_id INTEGER, motivo TEXT, retiradas TEXT)`);
+      decidida_em TEXT, decidida_por TEXT, decidida_por_id INTEGER, motivo TEXT, retiradas TEXT, faltou TEXT)`);
 }
 const local = l => { if(!LOCAIS[l]) throw new Recusa('Bancada desconhecida.', 404); return l; };
 
 /* O que a lista tem agora. */
 function lista(db, l){
-  if(l === 'revisao') return db.prepare("SELECT id persiana_id, sku codigo, numero, montada_por, fim em FROM persiana WHERE situacao='montada' ORDER BY id").all()
+  if(l === 'revisao') return db.prepare("SELECT id persiana_id, sku codigo, numero, montada_por, fim em, COALESCE(revisoes,0) v FROM persiana WHERE situacao='montada' ORDER BY id").all()
     .map(p => Object.assign(p, { serie:true, fila_id:null, rotulo:p.codigo + ' Nº ' + p.numero }));
   const col = MONT.ehSerieSql(db, 'f');
   return db.prepare(`SELECT f.id fila_id, UPPER(f.codigo) codigo, f.revisado_em em, f.modo, ${col} s,
@@ -59,7 +59,10 @@ function lista(db, l){
     .map(x => ({ serie:!!x.s, fila_id:x.fila_id, persiana_id:x.persiana_id, codigo:x.codigo, numero:x.numero, em:x.em, modo:x.modo,
       rotulo:x.s ? x.codigo + ' Nº ' + x.numero : x.codigo }));
 }
-const chave = x => x.serie ? 'p' + x.persiana_id : 'f' + x.fila_id;
+/* ⚠️ A NUMERADA QUE ANDOU E VOLTOU NAO E A DA FOTO (③ REVISAO): na mesa, outra
+   linha da fila; no carrinho, outra contagem de revisoes. So pelo id da persiana,
+   o confirmar retirava a que tinha sido achada, e a linha nova dela somava +2. */
+const chave = x => x.serie ? 'p' + x.persiana_id + (x.fila_id != null ? 'f' + x.fila_id : 'v' + (x.v || 0)) : 'f' + x.fila_id;
 
 function abrir(r){ if(!r) return null; for(const k of ['foto','achadas','contadas','fora']) r[k] = JSON.parse(r[k]); return r; }
 const pegar = (db, id) => abrir(db.prepare('SELECT * FROM bancada_conferencia WHERE id=?').get(+id));
@@ -69,6 +72,16 @@ const aberta = (db, l) => abrir(db.prepare("SELECT * FROM bancada_conferencia WH
    antiga nao se sabe qual e qual: sai a mais velha (a recente e a que esta na
    mesa), a regra do ajuste da fila de 04/11/2026. */
 function faltando(db, c){
+  /* ⚠️ DEPOIS DO "TERMINEI" VALE O QUE FALTOU NAQUELA HORA (③ REVISAO): a
+     bancada embala as que contou antes de o Supervisor confirmar, e a conta ao
+     vivo dizia "nada falta" com as fantasmas ainda na fila. Da peca antiga se
+     guarda QUANTAS por SKU: as embaladas saem pela linha mais velha. */
+  const cong = c.faltou ? JSON.parse(c.faltou) : null;
+  if(cong){
+    const agora = new Set(lista(db, c.local).map(chave)), out = c.foto.filter(x => x.serie && cong.series.indexOf(chave(x)) >= 0 && agora.has(chave(x)));
+    for(const k of Object.keys(cong.antigas)) out.push(...c.foto.filter(x => !x.serie && x.codigo === k && agora.has(chave(x))).slice(0, cong.antigas[k]));
+    return out;
+  }
   const agora = new Set(lista(db, c.local).map(chave)), ach = new Set(c.achadas), antigas = {}, out = [];
   for(const x of c.foto){
     if(!agora.has(chave(x))) continue;
@@ -118,7 +131,7 @@ const gravar = (db, c) => db.prepare('UPDATE bancada_conferencia SET achadas=?, 
 /* A peca bipada que nao esta na foto: diz para onde levar. */
 function ondeLevar(db, l, t){
   const p = db.prepare('SELECT situacao FROM persiana WHERE etiqueta_id=?').get(t.id), s = p && p.situacao;
-  if(!p || s === 'montando') return 'ainda não terminou a montagem: leve para a Montagem.';
+  if(!p || s === 'montando') return 'a montagem dela não foi terminada; leve para a Montagem.';
   if(s === 'embalada') return 'já foi embalada: leve para o estoque.';
   if(s === 'revisada' && l === 'revisao') return 'já foi revisada: leve para a Embalagem.';
   if(s === 'revisada') return 'chegou depois do começo da conferência, ou já saiu da fila: confira na lista.';
@@ -168,8 +181,10 @@ function terminar(db, l, quem){
   const c = aberta(db, l), p = pessoa(quem);
   if(!c) throw new Recusa('Nenhuma conferência aberta aqui.', 409);
   const f = faltando(db, c);
-  db.prepare(`UPDATE bancada_conferencia SET situacao=?, terminada_em=datetime('now','localtime'), terminada_por=?, terminada_por_id=? WHERE id=?`)
-    .run(f.length ? 'aguardando' : 'fechada', p.nome, p.id, c.id);
+  const cong = { series:f.filter(x => x.serie).map(chave), antigas:{} };
+  f.filter(x => !x.serie).forEach(x => { cong.antigas[x.codigo] = (cong.antigas[x.codigo] || 0) + 1; });
+  db.prepare(`UPDATE bancada_conferencia SET faltou=?, situacao=?, terminada_em=datetime('now','localtime'), terminada_por=?, terminada_por_id=? WHERE id=?`)
+    .run(JSON.stringify(cong), f.length ? 'aguardando' : 'fechada', p.nome, p.id, c.id);
   return { faltando:f.length, situacao:situacao(db, l) };
 }
 function cancelar(db, l){

@@ -163,6 +163,14 @@ module.exports=function(app,db){
       const t=ETQP.traduzir(db,cod);
       return res.status(409).json({erro:t.desconhecida?'Etiqueta não reconhecida: '+cod+'.':'Esta etiqueta é de '+(t.tipo==='TC'?'tecido':'tubo')+': bipe a etiqueta de SKU da persiana.',motivo:'persiana'});
     }
+    /* A PERSIANA NUMERADA NAO SE REVISA PELO SKU (③ REVISAO, 29/12/2026): a
+       etiqueta dela ficava no carrinho, e a mesma peca, revisada depois pela
+       etiqueta, somava duas vezes. Com montada do SKU no carrinho, revisar pelo
+       SKU so com a pessoa dizendo que a peca e antiga, sem numero. */
+    if(!pers && !(req.body||{}).sem_numero){
+      let nc=0; try{ nc=MONTP.noCarrinho(db)[cod]||0; }catch(e){ if(!/no such table/.test(e.message)) throw e; }
+      if(nc) return res.status(409).json({erro:'Há '+nc+(nc===1?' '+cod+' montada':' '+cod+' montadas')+' com etiqueta numerada: bipe a etiqueta da persiana. NADA foi gravado.',motivo:'tem_numerada'});
+    }
     if(!db.prepare('SELECT 1 FROM skus WHERE codigo=?').get(cod)) return res.status(404).json({erro:'SKU não cadastrado: '+cod});
     /* TELA ÚNICA (REVISAO-TELA-UNICA, 23/11/2026): quem decide para que a peça
        serve é o servidor, no bipe que fecha — 'hoje' se ela cobre uma venda

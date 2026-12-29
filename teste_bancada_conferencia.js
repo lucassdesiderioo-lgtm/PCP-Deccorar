@@ -51,13 +51,13 @@ const sit = c => db.prepare('SELECT situacao s FROM persiana WHERE codigo=?').ge
 
 const ETQ = require('./etiqueta_producao'), CORTE = require('./corte_bancada'), MONT = require('./montagem_persiana'), L = require('./producao_lista'), RL = require('./revisao_lista'), C = require('./bancada_conferencia');
 ETQ.imprimirMaco(db, 'TC', 30, ANA); ETQ.imprimirMaco(db, 'TB', 30, ANA);
-const ps = ETQ.imprimirPersianas(db, [{ sku:'BEGE', quantidade:15 }], 'dia', ANA).etiquetas.map(e => e.codigo);
+const ps = ETQ.imprimirPersianas(db, [{ sku:'BEGE', quantidade:20 }], 'dia', ANA).etiquetas.map(e => e.codigo);
 const cod = (t, i) => t + String(i).padStart(6, '0');
-CORTE.iniciar(db, { tipo:'tecido', item:'BEGE', quantidade:15, etiqueta:cod('TC', 1) }, ANA); for(let i = 2; i <= 15; i++) CORTE.bipar(db, cod('TC', i), ANA);
-CORTE.iniciar(db, { tipo:'tubo', item:'c2:147', quantidade:15, etiqueta:cod('TB', 1) }, ANA); for(let i = 2; i <= 15; i++) CORTE.bipar(db, cod('TB', i), ANA);
+CORTE.iniciar(db, { tipo:'tecido', item:'BEGE', quantidade:20, etiqueta:cod('TC', 1) }, ANA); for(let i = 2; i <= 20; i++) CORTE.bipar(db, cod('TC', i), ANA);
+CORTE.iniciar(db, { tipo:'tubo', item:'c2:147', quantidade:20, etiqueta:cod('TB', 1) }, ANA); for(let i = 2; i <= 20; i++) CORTE.bipar(db, cod('TB', i), ANA);
 const montar = i => { MONT.iniciar(db, { sku:'BEGE', quantidade:1 }, JOAO); for(const x of [ps[i], cod('TC', i + 1), cod('TB', i + 1), ps[i]]) MONT.bipar(db, x, JOAO); };
 const revisar = i => ch('POST', '/api/revisao', { codigo:ps[i], segundos:60 }, RUI);
-const embalar = (corpo, u) => ch('POST', '/api/montagem', Object.assign({ segundos:90, kit_ok:1 }, corpo), u || ANA);
+const embalar = (corpo, u) => ch('POST', '/api/montagem', Object.assign({ segundos:90, kit_ok:1, pagina:2 }, corpo), u || ANA);
 
 console.log('\n── 1. a Embalagem só aceita a persiana revisada ──');
 montar(0); montar(1); eq('a Nº 1 revisa', revisar(0).status, 200);
@@ -149,10 +149,37 @@ const ab = ch('GET', '/api/producao/corrigir', {}, SUP).body.abertos;
 eq('a montagem largada aparece para o Supervisor', [ab.length, ab[0].tipo, ab[0].por], [1, 'montagem', 'João']);
 eq('cancelar sem motivo é recusado', ch('POST', '/api/producao/corrigir/cancelar-aberto', { tipo:'montagem', id:ab[0].id }, SUP).status, 400);
 eq('cancela com motivo', ch('POST', '/api/producao/corrigir/cancelar-aberto', { tipo:'montagem', id:ab[0].id, motivo:'foi embora' }, SUP).status, 200);
-eq('...o tecido volta à prateleira e a etiqueta fica livre', [CORTE.naPrateleira(db, 'tecido').BEGE, ETQ.traduzir(db, ps[6]).situacao], [9, 'livre']);
-CORTE.iniciar(db, { tipo:'tecido', item:'BEGE', quantidade:3, etiqueta:cod('TC', 20) }, JOAO);
+eq('...o tecido volta à prateleira e a etiqueta fica livre', [CORTE.naPrateleira(db, 'tecido').BEGE, ETQ.traduzir(db, ps[6]).situacao], [14, 'livre']);
+CORTE.iniciar(db, { tipo:'tecido', item:'BEGE', quantidade:3, etiqueta:cod('TC', 25) }, JOAO);
 eq('o corte largado também se cancela', ch('POST', '/api/producao/corrigir/cancelar-aberto', { tipo:'corte', id:C.lotesAbertos(db)[0].id, motivo:'x' }, SUP).status, 200);
-eq('...e a etiqueta volta ao maço', ETQ.traduzir(db, cod('TC', 20)).situacao, 'livre');
+eq('...e a etiqueta volta ao maço', ETQ.traduzir(db, cod('TC', 25)).situacao, 'livre');
+
+console.log('\n── 2-B. o que a ③ REVISÃO achou ──');
+db.exec("DELETE FROM fila; UPDATE persiana SET situacao='embalada'");
+const emb0 = () => ch('POST', '/api/bancada/embalagem/iniciar', {}, ANA), fimE = () => ch('POST', '/api/bancada/embalagem/terminar', {}, ANA).body.faltando;
+const confirma = () => ch('POST', '/api/producao/corrigir/confirmar', { id:C.pendentes(db)[0].id, motivo:'x' }, SUP).body;
+montar(10); revisar(10); emb0(); fimE();
+ch('POST', '/api/montagem/defeito', { codigo:ps[10], motivo:'Mancha' }, ANA); revisar(10);   // achada, voltou e foi revisada de novo
+eq('a que já andou e voltou à fila não é retirada', [confirma().retiradas.length, sit(ps[10])], [0, 'revisada']);
+let sb = saldo('BEGE'); embalar({ codigo:ps[10] }); embalar({ codigo:'BEGE' });
+eq('...e uma peça soma +1, uma vez só', saldo('BEGE') - sb, 1);
+montar(11); ch('POST', '/api/bancada/revisao/iniciar', {}, RUI); ch('POST', '/api/bancada/revisao/terminar', {}, RUI);
+revisar(11); ch('POST', '/api/montagem/defeito', { codigo:ps[11], motivo:'Mancha' }, ANA);
+eq('no carrinho também: revisada e devolvida, não sai', [confirma().retiradas.length, sit(ps[11])], [0, 'montada']);
+/* a bancada embala antes de o Supervisor confirmar */
+for(let i = 0; i < 5; i++) db.prepare("INSERT INTO fila (codigo,modo) VALUES ('CINZA','estoque')").run();
+emb0(); ch('POST', '/api/bancada/embalagem/contar', { codigo:'CINZA', quantidade:3 }, ANA); eq('5 na lista, 3 contadas: faltam 2', fimE(), 2);
+for(let i = 0; i < 3; i++) embalar({ codigo:'CINZA' });
+eq('embaladas as 3 de verdade, as 2 fantasmas saem mesmo assim', [confirma().retiradas.length, db.prepare("SELECT COUNT(*) n FROM fila WHERE codigo='CINZA' AND situacao='aguardando'").get().n], [2, 0]);
+/* a numerada montada nao se revisa pelo SKU */
+r = ch('POST', '/api/revisao', { codigo:'BEGE', segundos:60 }, RUI);
+eq('com montada no carrinho, revisar pelo SKU é recusado (409)', [r.status, r.body.motivo], [409, 'tem_numerada']);
+eq('...e a peça antiga, dita sem número, revisa', ch('POST', '/api/revisao', { codigo:'BEGE', segundos:60, sem_numero:true }, RUI).status, 200);
+/* o tablet com a pagina antiga, com peca antiga na fila */
+sb = saldo('BEGE'); r = embalar({ codigo:'BEGE', pagina:undefined });
+eq('página antiga (sem o marcador) com numerada do SKU em andamento: recusada', [r.status, r.body.motivo, saldo('BEGE')], [409, 'recarregar', sb]);
+eq('...a página nova embala a peça antiga', embalar({ codigo:'BEGE' }).status, 200);
+revisar(11); embalar({ codigo:ps[11] });
 
 console.log('\n── 3 e 4. as montadas à vista, e a ordem das coletas ──');
 db.exec("DELETE FROM fila; UPDATE skus SET estoque=0;");

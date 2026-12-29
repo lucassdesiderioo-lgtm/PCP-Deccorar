@@ -820,7 +820,7 @@ function epCorrigir(){
   let h='<div class="eb" style="border-color:#b26a00"><h2>Correções da bancada</h2>';
   c.conferencias.forEach(function(x){
     h+='<div class="el"><div class="en"><b>'+epEsc(x.nome)+': '+x.faltando.length+(x.faltando.length===1?' peça não achada':' peças não achadas')+'</b><div class="sub">conferida por '+epEsc(x.terminada_por||'—')+' em '+epEsc(String(x.terminada_em||'').slice(8,10)+'/'+String(x.terminada_em||'').slice(5,7)+' às '+epHora(x.terminada_em))+' · '+x.achadas+' de '+x.na_lista+' achadas</div>'+
-      '<div style="margin-top:4px">'+(x.faltando.length?x.faltando.map(function(f){ return '<span class="chip">'+epEsc(f.rotulo)+(f.serie?'':' (sem número)')+'</span>'; }).join(' '):'As que faltavam já andaram: nada sai da lista.')+'</div>'+
+      '<div style="margin-top:4px">'+(x.faltando.length?x.faltando.map(function(f){ return '<span class="chip" style="display:inline-block;white-space:nowrap;margin:2px 0">'+epEsc(f.rotulo)+(f.serie?'':' (sem número)')+'</span>'; }).join(' '):'As que faltavam já andaram: nada sai da lista.')+'</div>'+
       '<div class="sub">Confirmar tira da lista; o estoque não muda, e a venda que ainda precisar volta para a produção.</div></div>'+
       '<input type="text" id="cfMot'+x.id+'" placeholder="motivo" aria-label="motivo da retirada" maxlength="300"> <button class="perigo" data-ep="cfSim" data-id="'+x.id+'">Confirmar a retirada</button> <button class="ghost" data-ep="cfNao" data-id="'+x.id+'">Descartar</button></div>'; });
   if(c.abertos.length) h+='<div class="sub" style="margin-top:8px"><b>Abertos agora na bancada</b> — cancele só o que ficou largado: as etiquetas e as peças voltam para onde estavam.</div>'+c.abertos.map(function(x){

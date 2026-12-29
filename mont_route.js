@@ -364,6 +364,11 @@ module.exports=function(app,db){
       try{ alvo=MONTP.paraEmbalar(db,req.body.serie,cod); }
       catch(e){ if(e instanceof MONTP.Recusa) return recusar('sem_revisao',e.motivo||'etiqueta',e.message,e.status); throw e; }
     } else if(exigeRevisao(cod) && RESERVA.soSerie(db,cod,emTeste)) return recusar('use_serie','use_serie',RESERVA.USE_SERIE(cod)+' NADA foi gravado.');
+    /* A pagina antiga le a etiqueta e manda so o SKU (sem `pagina`): com numerada
+       do SKU no caminho, ela embalaria a que ninguem revisou no lugar da peca
+       antiga (③ REVISAO). */
+    else if(!req.body.pagina && exigeRevisao(cod) && MONTP.numeradaNoCaminho(db,cod))
+      return recusar('recarregar','recarregar','Esta tela está desatualizada: recarregue a página do tablet e embale '+cod+' de novo. NADA foi gravado.');
     const filaAlvo=alvo?alvo.fila.id:null;
     if(exigeRevisao(cod) && !db.prepare("SELECT 1 FROM fila WHERE UPPER(codigo)=? AND situacao='aguardando' AND COALESCE(teste,0)=? LIMIT 1").get(cod,emTeste)){
       try{ db.prepare(`INSERT INTO montagem_evento (tipo,codigo,segundos,usuario_id,usuario_nome)

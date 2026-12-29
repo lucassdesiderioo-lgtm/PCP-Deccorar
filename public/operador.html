@@ -37,6 +37,7 @@
   .cont{display:flex;gap:18px;font-size:13px;color:var(--muted)}
   .cont b{display:block;font-size:22px;color:var(--txt);font-variant-numeric:tabular-nums}
   .btTopo{font:700 15px system-ui,sans-serif;padding:12px 16px;border-radius:12px;min-height:48px;cursor:pointer;background:#fff}
+  #btConferir{border:2px solid var(--ink,#1a1d23);padding:4px 14px;line-height:1.25}
   #btDev{border:2px solid #e7cb8c;background:#fbf1db;color:var(--amber)}
   #btSemana{border:2px solid var(--txt);color:var(--txt)}
   .corpo{display:grid;grid-template-columns:minmax(0,420px) minmax(0,1fr);align-items:start}
@@ -221,7 +222,7 @@ function renderTiles(){
         +'<span class="fn">faltam <b>'+t.proximos+'</b></span></div><div class="gd">'+L.proximos_lista.map(function(x){ return cardTxt(x,'prox'); }).join('')+'</div></div>';
   }
   /* O que esta no carrinho, com ou sem falta: e o que ha de verdade para revisar. */
-  var car=L.carrinho&&L.carrinho.total?'<div class="aviso" style="background:#e7f5eb;border-color:#a9d8b4;color:#1e6b32;font-weight:700">'+L.carrinho.total+(L.carrinho.total===1?' persiana montada':' persianas montadas')+' no carrinho da revisão: '+L.carrinho.skus.map(function(c){ var md=medidaDe(c.codigo); return escH(md?md.medida+' '+(md.cor||'').toLowerCase():c.codigo)+' '+c.n; }).join(' · ')+'</div>':'';
+  var car=L.carrinho&&L.carrinho.total?'<div class="aviso" style="background:#e7f5eb;border-color:#a9d8b4;color:#1e6b32;font-weight:700">'+L.carrinho.total+(L.carrinho.total===1?' persiana montada':' persianas montadas')+' no carrinho da revisão: '+L.carrinho.skus.slice(0,8).map(function(c){ var md=medidaDe(c.codigo); return escH(md?md.medida+' '+(md.cor||'').toLowerCase():c.codigo)+' '+c.n; }).join(' · ')+(L.carrinho.skus.length>8?' · e mais '+(L.carrinho.skus.length-8)+' SKUs':'')+'</div>':'';
   h=erro+car+h+alvo;
   if(!L.hoje_lista.length && !L.proximos_lista.length && !L.alvo_lista.length)
     h+='<div class="muted">Nada a produzir agora: as vendas estão cobertas e o alvo está cheio. (Confira o Planejamento se acabou de importar a planilha.)</div>';
@@ -298,7 +299,16 @@ function quemFez(q){
   var c=function(t,x){ return '<div style="background:#fff;border-radius:10px;padding:8px 10px;text-align:left"><div style="font-size:11px;font-weight:700;color:#5a6472;text-transform:uppercase;letter-spacing:.5px">'+t+'</div><div style="font-size:18px;font-weight:800">'+escH(x&&x.nome||'—')+'</div>'+(x&&x.em?'<div style="font-size:12px;color:#5a6472">'+escH(String(x.em).slice(8,10)+'/'+String(x.em).slice(5,7)+' · '+String(x.em).slice(11,16))+(x.etiqueta?' · '+escH(x.etiqueta):'')+'</div>':'')+'</div>'; };
   return '<div id="quemFez" style="margin-top:12px;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px">'+c('Tecido cortado por',q.tecido)+c('Tubo cortado por',q.tubo)+c('Montado por',q.montagem)+'</div>';
 }
-function toggle(codigo){
+/* Ha persiana numerada deste SKU no carrinho? Entao o bipe do SKU (ou o toque no
+   cartao) pergunta: a numerada se revisa pela etiqueta DELA (29/12/2026). */
+function noCarrinho(cod){ var c=((LISTA&&LISTA.carrinho&&LISTA.carrinho.skus)||[]).filter(function(x){ return x.codigo===cod; })[0]; return c?c.n:0; }
+function pedirEtiqueta(cod,n){
+  banner('','Bipe a etiqueta da persiana','Há <b>'+n+'</b> '+(n===1?'montada':'montadas')+' de <b>'+escH(cod)+'</b> com etiqueta numerada no carrinho. Bipe a etiqueta da que você vai revisar.',false,
+    '<div style="margin-top:14px"><button type="button" id="semNum" style="min-height:48px;padding:0 20px;border-radius:9px;border:1px solid #c9d1db;background:#fff;color:#3b4552;font-size:15px;font-weight:700;cursor:pointer">É peça antiga, sem número</button></div>');
+  document.getElementById('semNum').onclick=function(){ toggle(cod,true); scan.focus({preventScroll:true}); };
+  beep(false);
+}
+function toggle(codigo, semNumero){
   codigo=(codigo||'').trim().toUpperCase(); if(!codigo) return;
   if(SERIE_RE.test(codigo)){
     if(!emRev) return abrirSerie(codigo);
@@ -314,8 +324,9 @@ function toggle(codigo){
     if(!info){ banner('err','SKU não cadastrado',codigo+' — cadastre no Admin antes'); beep(false); return; }
     /* `a_produzir`, nao `falta`: ordem cuja venda ja saiu do estoque nao pede
        peca — a proxima revisao desse SKU e estoque, e o aviso tem que dizer. */
+    var nCar=noCarrinho(codigo); if(nCar && !semNumero) return pedirEtiqueta(codigo,nCar);
     var dst=destino(codigo);
-    emRev={codigo:codigo,cor:info.cor||'',inicio:Date.now(),fora:!!(dst&&dst.cls==='fora'),destino:dst}; renderTiles();
+    emRev={codigo:codigo,semNumero:!!semNumero,cor:info.cor||'',inicio:Date.now(),fora:!!(dst&&dst.cls==='fora'),destino:dst}; renderTiles();
     abrirRev(emRev);
     beep(true);
   } else { finish(); }
@@ -372,7 +383,7 @@ function rapidoDemais(seg, minimo){
 async function finish(){
   const cur=emRev;
   const seg=Math.round((Date.now()-cur.inicio)/1000);
-  const corpo=JSON.stringify({codigo:cur.serie||cur.codigo,segundos:seg,modo:null,inicio:new Date(cur.inicio).toISOString(),fim:new Date().toISOString()});
+  const corpo=JSON.stringify({codigo:cur.serie||cur.codigo,sem_numero:!!cur.semNumero,segundos:seg,modo:null,inicio:new Date(cur.inicio).toISOString(),fim:new Date().toISOString()});
   if(seg<REV_MIN){
     /* A revisao NAO fecha: so avisa, e o servidor grava o bipe rapido. */
     rapidoDemais(seg, REV_MIN);
@@ -386,6 +397,15 @@ async function finish(){
       /* O minimo do servidor e maior que o desta tela: a revisao volta a correr. */
       if(typeof r.minimo==='number') REV_MIN=r.minimo;
       emRev=cur; renderTiles(); abrirRev(cur); rapidoDemais(seg, r.minimo); return;
+    }
+    if(r.motivo==='tem_numerada'){
+      /* A montada chegou ao carrinho com esta revisao aberta: nada se perde, a
+         revisao volta a correr e a pessoa responde. */
+      emRev=cur; renderTiles(); abrirRev(cur); rapidoDemais(seg, 0);
+      var av=document.getElementById('rapAviso');
+      av.innerHTML='Chegou persiana montada deste SKU com etiqueta numerada. A que você revisou é peça antiga, sem número?<br><button type="button" id="semNumFim" style="margin-top:10px;min-height:48px;padding:0 20px;border-radius:9px;border:1px solid #c9d1db;background:#fff;color:#3b4552;font-size:15px;font-weight:700">Sim, sem número — terminar</button><br>Se ela tem etiqueta numerada, cancele a revisão e bipe a etiqueta.';
+      document.getElementById('semNumFim').onclick=function(){ if(emRev!==cur) return; cur.semNumero=true; finish(); };
+      return;
     }
     if(r.erro){ banner('err','Erro',r.erro); beep(false); return; }
     banner('ok','Revisada ✓ ('+fmt(seg)+')', escH(cur.serie?cur.rotulo:cur.codigo)+' · liberada para a EMBALAGEM'+(r.modo?'<br><span class="para '+(r.modo==='hoje'?'hoje':'prox')+'">● '+(r.modo==='hoje'?'Foi para: venda de hoje':'Foi para: estoque')+'</span>':''), false, (window.tempoBancada?tempoBancada(r.tempo):''));

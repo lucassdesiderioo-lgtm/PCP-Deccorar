@@ -105,11 +105,31 @@ require('./urgencia').aplicar(db, hoje);
   const t1 = await txt(p, '#tiles');
   ok('mostra as montadas no carrinho', /2 persianas montadas no carrinho/.test(t1) && /2 montadas, prontas para revisar/.test(t1), t1);
   ok('Hoje na ordem das coletas', t1.indexOf('10:15') > 0 && t1.indexOf('10:15') < t1.indexOf('15:00') && t1.indexOf(Z) < t1.indexOf(B), t1);
-  await p.click('#btConferir'); await p.waitForTimeout(400); await p.click('[data-cf=iniciar]'); await p.waitForTimeout(400);
+  await p.setViewportSize({ width:1024, height:768 }); ok('o cabeçalho da 101 cabe numa linha', await p.evaluate(() => document.querySelector('header').offsetHeight) < 90, await p.evaluate(() => document.querySelector('header').offsetHeight));
+  await p.click('#btConferir'); await p.waitForTimeout(400);
+  await p.keyboard.type(ps[2]); await p.keyboard.press('Enter'); await p.waitForTimeout(300);
+  ok('bipe antes do "Começar" avisa, em vez de sumir', /toque em Começar/i.test(await txt(p, '#cfMsg')));
+  ok('a barra de sessão não tapa o Fechar', await p.evaluate(() => { const b = document.querySelector('[data-cf=fechar]').getBoundingClientRect(); return !!document.elementFromPoint(b.x + 10, b.y + 3).closest('[data-cf=fechar]'); }));
+  await p.click('[data-cf=iniciar]'); await p.waitForTimeout(400);
+  /* rede lenta: três bipes colados, e o quarto pela metade quando a resposta chega */
+  await p.route('**/api/bancada/revisao/bipar', async r => { await new Promise(x => setTimeout(x, 400)); await r.continue(); });
+  for(const c of [ps[2], ps[3]]){ await p.keyboard.type(c); await p.keyboard.press('Enter'); }
+  await p.waitForTimeout(150); await p.keyboard.type(ps[2].slice(0, 5)); await p.waitForTimeout(330);
+  eq('a resposta não apaga o que o leitor está escrevendo', await p.inputValue('#cfScan'), ps[2].slice(0, 5));
+  await p.fill('#cfScan', ''); await p.waitForTimeout(1200);
+  ok('com a rede lenta, os dois bipes valem', /Achadas 2 de 2/.test(await txt(p, '#conferir')), await txt(p, '#conferir'));
+  await p.unroute('**/api/bancada/revisao/bipar');
+  await p.screenshot({ path:process.env.FOTO || '/dev/null', type:'png' }).catch(() => {});
+  await p.click('[data-cf=cancelar]'); await p.click('[data-cf=cancelar]'); await p.waitForTimeout(400); await p.click('[data-cf=iniciar]'); await p.waitForTimeout(400);
   await p.keyboard.type(ps[2]); await p.keyboard.press('Enter'); await p.waitForTimeout(500);
   ok('o bipe conta na conferência e não abre a revisão', /Achadas 1 de 2/.test(await txt(p, '#conferir')) && !/Cancelar revisão/.test(await txt(p, '#banner')));
   await p.click('[data-cf=cancelar]'); ok('cancelar pede confirmação', /Toque de novo/.test(await txt(p, '#conferir')));
   await p.click('[data-cf=terminar]'); await p.waitForTimeout(500); await p.click('[data-cf=fechar]');
+  await bip(p, B); ok('com montada no carrinho, o SKU pede a etiqueta', /Bipe a etiqueta da persiana/i.test(await txt(p, '#banner')), await txt(p, '#banner'));
+  await p.click('#semNum'); await p.waitForTimeout(200); ok('...e "peça antiga, sem número" abre a revisão', /Cancelar revisão/.test(await txt(p, '#banner')));
+  const vR = (await db.prepare("SELECT COUNT(*) n FROM revisao").get()).n; await p.evaluate(() => { emRev.semNumero=false; emRev.inicio-=60000; }); await bip(p, B); ok('a montada que chega no meio não perde a revisão: a tela pergunta', /sem número/i.test(await txt(p, '#rapAviso')) && /Cancelar revisão/.test(await txt(p, '#banner')));
+  await p.click('#semNumFim'); await p.waitForTimeout(500); ok('...e o "Sim" termina a revisão', /Revisada/.test(await txt(p, '#banner')) && db.prepare("SELECT COUNT(*) n FROM revisao").get().n===vR+1, await txt(p, '#banner'));
+  await bip(p, B); await p.click('#semNum'); await p.waitForTimeout(200); await p.click('#cancBt'); await p.waitForTimeout(400);
   await bip(p, ps[2]); ok('fechada a janela, o bipe volta a revisar', /Cancelar revisão/.test(await txt(p, '#banner')));
   eq('a 101 não rola de lado', await larga(p), 0); await p.close();
 
