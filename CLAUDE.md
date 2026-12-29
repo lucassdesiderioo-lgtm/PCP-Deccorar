@@ -909,8 +909,8 @@ encerra, consome a `fila`, soma **+1** e abate a ordem do dia.
 > mede isso. Abaixo de 900 px (tablet em pé) a lista vai para baixo do bipe, como
 > na 101. **Depois do deploy, recarregue os tablets da Embalagem.** ✅ **No
 > ar** (PR #420): o dono fez o deploy e disse, em 29/12/2026, *"deu tudo certo no
-> deploy"*. ⚠️ Ainda não relatado um a um: uma embalagem completa no iPad da
-> bancada com o leitor (os botões sem rolar, as barras do tempo no fim).
+> deploy"*. ✅ **Provado na bancada**: o dono testou no iPad com o leitor e
+> mandou marcar como provado (29/12/2026).
 
 > ⚠️ **A REVISÃO RECUSA O BIPE RÁPIDO, CANCELA E DESFAZ (04/11/2026)** — fase 1
 > da spec `QUEM-FEZ-E-REVISAO`, cartões R-REV-07 a R-REV-09. O bipe duplo
