@@ -246,8 +246,8 @@ function montar(db){
   const grupos = (PG ? PG.grupos : []).concat([NEUTRO]).filter(g => usados.has(g.chave));
   const posG = x => { const i = x.grupos.length ? grupos.findIndex(g => g.chave === x.grupos[0].chave) : -1; return i < 0 ? 99 : i; };
   /* As persianas montadas esperando no carrinho da revisao (107): so informa. */
-  let carrinho = {};
-  try{ carrinho = require('./montagem_persiana').noCarrinho(db); }catch(e){ if(!/no such table/.test(e.message)) throw e; }
+  let carrinho = {}, por_revisar = {};
+  try{ carrinho = require('./montagem_persiana').noCarrinho(db); por_revisar = require('./montagem_persiana').porRevisarTodos(db); }catch(e){ if(!/no such table/.test(e.message)) throw e; }
   itens.forEach(x => { x.montadas = carrinho[x.codigo.toUpperCase()] || 0; });
   /* Ordem: em Hoje, o grupo (a coleta mais cedo) e nele quem mais falta; nos próximos dias, a data da primeira
      falta (o dia mais cedo primeiro), e no mesmo dia mais peças primeiro; no
@@ -269,7 +269,7 @@ function montar(db){
     hoje, dias: dias.map(d => ({ dia:d, rotulo: d === amanha ? 'amanhã' : rotulo(d) })),
     ate: dias.length ? rotulo(dias[dias.length-1]) : null,
     hoje_lista: hojeL, proximos_lista: depois, alvo_lista: alvoTodos,
-    grupos, carrinho:{ total:Object.values(carrinho).reduce((a, n) => a + n, 0),
+    grupos, por_revisar, carrinho:{ total:Object.values(carrinho).reduce((a, n) => a + n, 0),
       skus:Object.keys(carrinho).map(c => ({ codigo:skus[c] ? skus[c].codigo : c, n:carrinho[c] })) },
     so_proximos: proxL, so_alvo: alvoL,
     totais: { hoje: soma(hojeL, 'hoje'), hoje_revisadas: soma(itens, 'hoje_revisadas'), hoje_na_embalagem: soma(itens, 'hoje_na_embalagem'),

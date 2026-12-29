@@ -472,7 +472,7 @@ pronto na prateleira.
 ### 14.7 A transição — a peça de antes
 
 A peça sem etiqueta em série (o estoque de hoje, a devolução, o saco com a etiqueta
-comum) **continua revisada e embalada pelo SKU, como hoje**, até acabar. **A peça
+comum) **continua revisada e embalada pelo SKU, como hoje** (ver §15), até acabar. **A peça
 devolvida que volta à embalagem segue como peça antiga** até a fase 7.
 
 ### 14.10 A virada — como entra o que já está em andamento (proposta de 25/11/2026)

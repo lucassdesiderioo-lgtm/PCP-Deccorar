@@ -301,9 +301,9 @@ function quemFez(q){
 }
 /* Ha persiana numerada deste SKU no carrinho? Entao o bipe do SKU (ou o toque no
    cartao) pergunta: a numerada se revisa pela etiqueta DELA (29/12/2026). */
-function noCarrinho(cod){ var c=((LISTA&&LISTA.carrinho&&LISTA.carrinho.skus)||[]).filter(function(x){ return x.codigo===cod; })[0]; return c?c.n:0; }
+function noCarrinho(cod){ return (LISTA&&LISTA.por_revisar&&LISTA.por_revisar[String(cod).toUpperCase()])||0; }
 function pedirEtiqueta(cod,n){
-  banner('','Bipe a etiqueta da persiana','Há <b>'+n+'</b> '+(n===1?'montada':'montadas')+' de <b>'+escH(cod)+'</b> com etiqueta numerada no carrinho. Bipe a etiqueta da que você vai revisar.',false,
+  banner('','Bipe a etiqueta da persiana','Há <b>'+n+'</b> '+(n===1?'persiana':'persianas')+' <b>'+escH(cod)+'</b> com etiqueta numerada por revisar. Bipe a etiqueta da que você vai revisar.',false,
     '<div style="margin-top:14px"><button type="button" id="semNum" style="min-height:48px;padding:0 20px;border-radius:9px;border:1px solid #c9d1db;background:#fff;color:#3b4552;font-size:15px;font-weight:700;cursor:pointer">É peça antiga, sem número</button></div>');
   document.getElementById('semNum').onclick=function(){ toggle(cod,true); scan.focus({preventScroll:true}); };
   beep(false);

@@ -851,7 +851,7 @@ encerra, consome a `fila`, soma **+1** e abate a ordem do dia.
 | R-REV-08 | "Cancelar revisão" zera a revisão em andamento — não é "Peça com problema" |
 | R-REV-09 | "Desfazer última": só a própria, só do dia, só antes de embalar, uma vez |
 | R-EMB-01 | Sem o bipe do kit a embalagem não fecha — a trava é do servidor (#26) |
-| R-EMB-02 | A persiana só embala se veio da Revisão (linha na fila); kit, acessório e sob medida não (21/11/2026) |
+| R-EMB-02 | A persiana só embala se veio da Revisão (linha na fila); kit, acessório e sob medida não (21/11/2026); a numerada só pela etiqueta dela, e só se ela mesma foi revisada (29/12/2026) |
 | R-EMB-03 | Só a embalagem de fila "hoje" abate a ordem do dia |
 | R-EMB-04 | SKU sem cadastro não embala; as quatro escritas são uma transação |
 | R-EMB-05 | A conferência da peça é no bipe 1 da embalagem (`pecaTexto`) |
@@ -862,7 +862,7 @@ encerra, consome a `fila`, soma **+1** e abate a ordem do dia.
 | R-EMB-10 | "Cancelar embalagem" zera a embalagem em andamento; nada grava e a peça continua na fila (21/11/2026) |
 | R-EMB-11 | A persiana com defeito volta da Embalagem para a Revisão: quem embala marca com motivo, nada soma; o revisor manda ao setor ou revisa de novo (21/11/2026) |
 | R-EMB-12 | A 102 embala primeiro o que destrava a venda do dia — hoje e, desde 26/11/2026, a próxima saída (R-PRI-02): quatro blocos (do dia · pedido de hoje · reposição · devolução); o bipe fora da prioridade avisa e o próximo bipe decide (23/11/2026); desde 18/12/2026 o vermelho vem em grupos na ordem das coletas da 201 |
-| R-EMB-13 | A peça fica reservada para quem está embalando, do 1º bipe ao fim; é da pessoa, e solta em 5 min sem bipe; o bipe final consome `hoje` → `estoque` → `devolucao` (23/11/2026) |
+| R-EMB-13 | A peça fica reservada para quem está embalando, do 1º bipe ao fim; é da pessoa, e solta em 5 min sem bipe; o bipe final consome `hoje` → `estoque` → `devolucao` (23/11/2026), e a numerada, a linha dela (29/12/2026) |
 | R-BAN-01 | Conferir a bancada (101 e 102): bipa-se o que existe, e o Supervisor tira da lista o que não foi achado; não mexe em saldo (29/12/2026) |
 | R-BAN-02 | A montagem ou o corte largado aberto, o Supervisor cancela na 401, com motivo (29/12/2026) |
 | R-BAN-03 | O Hoje da 101, 107, 108 e 110 na ordem das coletas da 201, e a 101 diz as montadas no carrinho (29/12/2026) |
@@ -1079,8 +1079,8 @@ encerra, consome a `fila`, soma **+1** e abate a ordem do dia.
 > - ⚠️ **a peça que volta é a linha RESERVADA por quem embala** (R-EMB-13,
 >   23/11/2026); sem reserva, a **mais antiga** da fila do SKU (decisão do dono,
 >   22/11/2026): com duas iguais na fila, a revisão apagada pode ser a de outra
->   pessoa. Fica assim até cada persiana ter identificação própria — não
->   "conserte" escolhendo outra.
+>   pessoa. **Desde 29/12/2026, com a etiqueta numerada, volta exatamente a bipada**
+>   (§25); a regra de cima vale só para a peça sem número — não a "conserte".
 > `defeito_dominio.js` é o dono único da volta (tabela `embalagem_defeito`, no modo
 > teste). Construído, falta subir.
 
@@ -1782,9 +1782,9 @@ ou fornecedor criado na bancada (606).
 (`pendencias_pcp.test.js`) ao mexer no `pendencias_pcp.js`, na porta, nas linhas
 `sm_*`, no `abre_tela.js` ou nas rotas de lá vigiadas.**
 
-**Rode `node teste_pendencias_caminho.js` (87) ao mexer no `pendencias_vigia.js`, no
+**Rode `node teste_pendencias_caminho.js` (88) ao mexer no `pendencias_vigia.js`, no
 `tela`/`frase` das linhas da central, na caixinha do `pendencias_aviso.js` ou na
-ordem do `server.js`** — e `node teste_pendencias.js`. **E `node teste_pendencias_menu.js` (52)** ao mexer no `minhas`, na rota `/minhas`, na bolinha do `menu_telas.js` ou na chamada dela nos dois `nav.js`.
+ordem do `server.js`** — e `node teste_pendencias.js`. **E `node teste_pendencias_menu.js` (53)** ao mexer no `minhas`, na rota `/minhas`, na bolinha do `menu_telas.js` ou na chamada dela nos dois `nav.js`.
 
 Ferramentas que só leem: `node rastrear.js --lote` (os sete degraus do PDF até a
 tela), `node rastrear.js --auditar [dias]`, `node conferir_nf.js --pdf` e `node
@@ -4605,7 +4605,7 @@ logado"*. Linhas em `docs/DECISOES.md`.
 > recusado na bancada, um desfazer de verdade e a primeira sessão nova gravada
 > em `sessao`. Prova que não foi feita se escreve como não feita.
 
-**Rode `node teste_quem.js` (347) ao criar QUALQUER rota de escrita, mexer no
+**Rode `node teste_quem.js` (362) ao criar QUALQUER rota de escrita, mexer no
 `quem.js` ou num `require` de módulo de rotas.** Ele sobe os módulos na ordem do
 `server.js` e chama cada escrita sem login; rota nova que não passa pelo `quem.js`
 reprova no mesmo minuto em que é escrita.
@@ -5308,7 +5308,7 @@ Ordenadas por risco. Não são bugs desconhecidos — são decisões adiadas.
 | 7 | ~~SKU `BK110X240BEGE` fora do padrão~~ **RESOLVIDO em 23/08/2026** — não há mais padrão de SKU; etiqueta e seletor leem as colunas (§7) | — |
 | 8 | ~~`/devolucao` não está no menu do rodapé (`nav.js`)~~ **RESOLVIDO em 02/10/2026** — botão "Devoluções" no rodapé, ao lado de Inventário | — |
 | 9 | ~~Revisão e embalagem não gravam **quem** fez (só `rejeicao` grava)~~ **RESOLVIDO em 26/10/2026** (fase 4 da `ACESSOS-UNIFICADOS`, R-ACE-06) — `revisao` e `montagem` ganharam `usuario_id` e `usuario_nome` (o nome como retrato), gravados pelo bipe; o ALTER guardado está na rota que grava (`revisao_route.js`) e no dono da tabela (`mont_route.js`). ~~**Fica aberto:** nenhuma tela ainda mostra produtividade por pessoa~~ — **fechado em 08/11/2026**: a 905 Minha produção e a aba Por pessoa da 904 (§21) · `teste_revisao.js` e `teste_montagem.js` | — |
-| 10 | Sem testes automatizados na maior parte — hoje há `teste_parse.js` (28 casos), `teste_carga.js` (63), `teste_divergencia.js` (70) `teste_estoque.js` (90), `teste_contagem.js` (36), `teste_inventario.js` (98), `teste_regras_estoque.js` (97, com o servidor de verdade), `teste_ajuste.js` (53), `teste_backup.js` (10), `teste_livro.js` (65), `teste_cruzamento.js` (18), `teste_etiqueta.js` (86), `teste_ficha.js` (40), `teste_ordem_dia.js` (22), `teste_acesso.js` (378), `teste_acessos_f2.js` (89), `teste_setor_salvar.js` (26), `teste_cobertura.js` (10), `teste_kit.js` (133), `teste_qr.js` (45), `teste_skus.js` (63), `teste_montagem.js` (158), `teste_carregados.js` (28), `teste_arrumar_sobmedida.js` (63), `teste_compras_sobmedida.js` (29), `teste_componentes.js` (43), `teste_saida.js` (103), `teste_area.js` (30), `teste_segunda_pessoa.js` (26), `teste_quem_carregamento.js` (56), `teste_quem_devolucao_contagem.js` (89), `teste_quem.js` (347), `teste_saida_coleta.js` (57), `teste_saida_agencia.js` (45), `teste_media.js` (25), `teste_cancelada.js` (38), `teste_caminhos.js` (7), `teste_destino.js` (15), `teste_linguagem.js` (13) `teste_correcao.js` (112), `teste_correcao2.js` (98), `teste_correcao3.js` (23), `teste_acuracidade.js` (37), `teste_pecas_carga.js` (37), `teste_tablets.js` (83), `teste_sobra.js` (102), `teste_modo_teste_caixa.js` (18), `teste_coleta_vps.js` (76), `teste_atalho.js` (8), `teste_carregamento_tela.js` (11), `teste_etiqueta_sku.js` (54), `teste_revisao.js` (122), `teste_upload.js` (84), `teste_impressos.js` (42), `teste_quantidade.js` (42), `teste_casos_reais.js` (85), `teste_sem_etiqueta.js` (36), `teste_devolucao.js` (48), `teste_login.js` (309), `teste_conferencia_antiga.js` (64), `teste_baixa_conferencia.js` (69), `teste_pendencias.js` (67), `teste_conta_aberta.js` (42) e `teste_religar_sem_etiqueta.js` (9) e `teste_devolucao_casos.js` (1104) e `teste_devolucao_casos_tela.js` (247, precisa de navegador), `teste_conferencia_expedicao.js` (91) e `teste_conferencia_tela.js` (38, precisa de navegador), `teste_conferir_contagem_persianas.js` (22), `teste_aplicar_contagem_persianas.js` (41), `teste_ajustar_fila_embalagem.js` (26), `teste_etiqueta_envios.js` (46), `teste_mapa.js` (46), `teste_nivel.js` (115), `teste_admin_telas.js` (66), `teste_menu.js` (42), `teste_horario_coleta.js` (168), `teste_tarja_estoque.js` (23), `teste_diagnosticar_tarja_estoque.js` (13), `teste_revisao_compras.js` (46), `teste_migrar_simula.js` (4), `teste_acesso_compras.js` (78), `teste_tarja_modo_teste.js` (26), `teste_audit.js` (6), `teste_vendas_futuras.js` (134), `teste_relatorios.js` (68), `teste_corte_separacao.js` (32), `teste_lugar.js` (25), `teste_menu_unico.js` (27), `teste_valor.js` (109), `teste_501_so_compra.js` (93), `teste_custo_historico.js` (15), `teste_parametros.js` (113), `teste_gravar_nf_da_nota.js` (28), `teste_pendencias_caminho.js` (87), `teste_fichas_material.js` (64), `teste_pendencias_menu.js` (52), `teste_pendencias_sobmedida.js` (67), `teste_roteiro.js` (25), `teste_diagnosticar_diferenca_telas.js` (27), `teste_tempo_operador.js` (28), `teste_tempos_minimos.js` (35), `teste_parametros_onde.js` (63), `teste_defeito_volta.js` (65), `teste_embalagem_prioridade.js` (90), `teste_embalagem_coletas.js` (29), `teste_embalagem_bipe_tela.js` (166, precisa de navegador), `teste_revisao_problema_tela.js` (29, precisa de navegador), `teste_revisao_tela_unica.js` (75), `teste_revisao_tela_unica_tela.js` (38, precisa de navegador); `teste_etiqueta_producao.js` (63), `teste_producao_motor.js` (112), `teste_producao_revisao.js` (47), `teste_bancada_conferencia.js` (80), `teste_bancada_tela.js` (35, precisa de navegador), `teste_carrinhos.js` (44), `teste_entrega.js` (28), `teste_mesa_ir_tela.js` (8, precisa de navegador), `teste_trava_dia.js` (66), `teste_prioridade_dia.js` (47), `teste_material_ficha.js` (6), `teste_coleta_sequencia.js` (198), `teste_venda_ml_sobmedida.js` (22), `teste_diagnosticar_sessoes.js` (18), `teste_rastro.js` (38), `teste_backfill_despacho.js` (7); o resto não tem | Médio a longo prazo |
+| 10 | Sem testes automatizados na maior parte — hoje há `teste_parse.js` (28 casos), `teste_carga.js` (63), `teste_divergencia.js` (70) `teste_estoque.js` (90), `teste_contagem.js` (36), `teste_inventario.js` (98), `teste_regras_estoque.js` (97, com o servidor de verdade), `teste_ajuste.js` (53), `teste_backup.js` (10), `teste_livro.js` (65), `teste_cruzamento.js` (18), `teste_etiqueta.js` (86), `teste_ficha.js` (40), `teste_ordem_dia.js` (22), `teste_acesso.js` (378), `teste_acessos_f2.js` (89), `teste_setor_salvar.js` (26), `teste_cobertura.js` (10), `teste_kit.js` (133), `teste_qr.js` (45), `teste_skus.js` (63), `teste_montagem.js` (158), `teste_carregados.js` (28), `teste_arrumar_sobmedida.js` (63), `teste_compras_sobmedida.js` (29), `teste_componentes.js` (43), `teste_saida.js` (103), `teste_area.js` (30), `teste_segunda_pessoa.js` (26), `teste_quem_carregamento.js` (56), `teste_quem_devolucao_contagem.js` (89), `teste_quem.js` (362), `teste_saida_coleta.js` (57), `teste_saida_agencia.js` (45), `teste_media.js` (25), `teste_cancelada.js` (38), `teste_caminhos.js` (7), `teste_destino.js` (15), `teste_linguagem.js` (13) `teste_correcao.js` (112), `teste_correcao2.js` (98), `teste_correcao3.js` (23), `teste_acuracidade.js` (37), `teste_pecas_carga.js` (37), `teste_tablets.js` (83), `teste_sobra.js` (102), `teste_modo_teste_caixa.js` (18), `teste_coleta_vps.js` (76), `teste_atalho.js` (8), `teste_carregamento_tela.js` (11), `teste_etiqueta_sku.js` (54), `teste_revisao.js` (122), `teste_upload.js` (84), `teste_impressos.js` (42), `teste_quantidade.js` (42), `teste_casos_reais.js` (85), `teste_sem_etiqueta.js` (36), `teste_devolucao.js` (48), `teste_login.js` (309), `teste_conferencia_antiga.js` (64), `teste_baixa_conferencia.js` (69), `teste_pendencias.js` (67), `teste_conta_aberta.js` (42) e `teste_religar_sem_etiqueta.js` (9) e `teste_devolucao_casos.js` (1104) e `teste_devolucao_casos_tela.js` (247, precisa de navegador), `teste_conferencia_expedicao.js` (91) e `teste_conferencia_tela.js` (38, precisa de navegador), `teste_conferir_contagem_persianas.js` (22), `teste_aplicar_contagem_persianas.js` (41), `teste_ajustar_fila_embalagem.js` (26), `teste_etiqueta_envios.js` (46), `teste_mapa.js` (46), `teste_nivel.js` (115), `teste_admin_telas.js` (66), `teste_menu.js` (42), `teste_horario_coleta.js` (168), `teste_tarja_estoque.js` (23), `teste_diagnosticar_tarja_estoque.js` (13), `teste_revisao_compras.js` (46), `teste_migrar_simula.js` (4), `teste_acesso_compras.js` (78), `teste_tarja_modo_teste.js` (26), `teste_audit.js` (6), `teste_vendas_futuras.js` (134), `teste_relatorios.js` (68), `teste_corte_separacao.js` (32), `teste_lugar.js` (25), `teste_menu_unico.js` (27), `teste_valor.js` (109), `teste_501_so_compra.js` (93), `teste_custo_historico.js` (15), `teste_parametros.js` (113), `teste_gravar_nf_da_nota.js` (28), `teste_pendencias_caminho.js` (88), `teste_fichas_material.js` (64), `teste_pendencias_menu.js` (53), `teste_pendencias_sobmedida.js` (67), `teste_roteiro.js` (25), `teste_diagnosticar_diferenca_telas.js` (27), `teste_tempo_operador.js` (28), `teste_tempos_minimos.js` (35), `teste_parametros_onde.js` (63), `teste_defeito_volta.js` (65), `teste_embalagem_prioridade.js` (90), `teste_embalagem_coletas.js` (29), `teste_embalagem_bipe_tela.js` (166, precisa de navegador), `teste_revisao_problema_tela.js` (29, precisa de navegador), `teste_revisao_tela_unica.js` (75), `teste_revisao_tela_unica_tela.js` (38, precisa de navegador); `teste_etiqueta_producao.js` (63), `teste_producao_motor.js` (112), `teste_producao_revisao.js` (47), `teste_bancada_conferencia.js` (82), `teste_bancada_tela.js` (35, precisa de navegador), `teste_carrinhos.js` (44), `teste_entrega.js` (28), `teste_mesa_ir_tela.js` (8, precisa de navegador), `teste_trava_dia.js` (66), `teste_prioridade_dia.js` (47), `teste_material_ficha.js` (6), `teste_coleta_sequencia.js` (198), `teste_venda_ml_sobmedida.js` (22), `teste_diagnosticar_sessoes.js` (18), `teste_rastro.js` (38), `teste_backfill_despacho.js` (7); o resto não tem | Médio a longo prazo |
 | 11 | ~~**A investigar: o que é o `Quantidade` da folha**~~ **RESPONDIDA em 15/09/2026** — é o pacote de vários produtos do ML: uma etiqueta com mais de uma persiana. Ver §5, armadilha #23 | — |
 | 12 | **NO RADAR: trazer para o PCP o que o sob medida já tem** — decisão de 03/09/2026, sem prazo. Quatro coisas, em ordem de valor: (a) tabela `parametro` com rótulo, unidade e a explicação do que o número muda, no lugar do `config` chave/valor cru; (b) migrações numeradas com tabela `migracao`, que mata a dívida do §17 de vez; ~~(c) registro de rotas em que rota sem permissão declarada nasce negada~~ **FEITO em 17/09/2026** com a dívida 16 (§10, armadilha #29): o padrão é negar e a cobertura varre o Express; (d) envelope único `{ok,dados}` / `{ok,motivo,mensagem}`, hoje cada rota responde de um jeito | Nenhum enquanto não for feito — é melhoria, não correção. Mas cada mês que passa é mais rota nova no padrão antigo |
 | 13 | ~~**Carregamento aceita volume que não foi embalado**~~ **RESOLVIDO em 17/09/2026** — o bipe exige `estagio='embalado'` (a régua do `carga.js`), recusa dizendo por onde imprimir e registra na auditoria; o `GET /api/print/:id` deixou de imprimir volume `pendente`, que era a boca do buraco. Ver §5, armadilha #27. **Fica aberto**: os volumes que já saíram assim continuam com o saldo alto. `node conferir_carregados.js` conta esse passivo (só lê); a correção é contagem + Admin → Estoque, nunca os scripts do §5 | — |
@@ -7048,7 +7048,8 @@ O que parece bug e não é:
   etiqueta que **não passou pela montagem** e a já revisada, mostra **quem cortou o
   tecido, o tubo e quem montou**, e liga a revisão à persiana (`persiana.revisao_id`).
   O "Desfazer" e a peça devolvida pela embalagem **devolvem a persiana ao carrinho**.
-  **A peça antiga (sem série) continua pelo SKU, como sempre.**
+  **A peça antiga (sem série) continua pelo SKU**; com numerada do SKU por revisar, a
+  tela pede a confirmação de que é peça antiga (29/12/2026, §15 abaixo).
 - ⚠️ **O TRADUTOR FICA ANTES DAS ROTAS NO `server.js`** e só troca o código nas rotas
   da lista (`CORPO` do `codigo_serie.js`: Embalagem, Etiqueta de Venda, Conferência
   peça a peça e venda cancelada, Inventário). **A Revisão não passa por ele**: ela
@@ -7058,7 +7059,9 @@ O que parece bug e não é:
     a fila escolhe a revisão mais antiga do SKU (R-EMB-11), e a persiana dela volta
     ao carrinho **marcada** (`persiana.voltou_defeito`). Se o revisor bipa OUTRA,
     já revisada, do mesmo SKU, as duas **trocam de lugar** — sem o "já foi
-    revisada" e sem a revisão de antes perder a peça;
+    revisada" e sem a revisão de antes perder a peça. **Desde 29/12/2026 volta
+    exatamente a persiana bipada (§15); a marca e a troca de lugar só valem para a
+    volta registrada sem etiqueta**;
   - **a peça com problema na revisão** (a persiana em série) sai do carrinho e
     volta a ser revisável depois de consertada; **a volta da Embalagem decidida
     "tem defeito" faz o mesmo** com a persiana marcada. A tela 101 não decide
@@ -7120,7 +7123,7 @@ Três linhas em `docs/DECISOES.md`, cartões R-EMB-02 (mudou) e R-BAN-01 a 03 em
   usá-lo). A soma dos grupos é sempre o `hoje` do item: o saldo negativo e o sob
   medida vão para o grupo de cima.
 
-**Rode `node teste_bancada_conferencia.js` (80) e `node teste_bancada_tela.js` (35, num
+**Rode `node teste_bancada_conferencia.js` (82) e `node teste_bancada_tela.js` (35, num
 Chromium; sem navegador diz PULADO) ao mexer na embalagem pela etiqueta, na
 conferência ou nos grupos.** ⚠️ Construído, falta subir. Ainda não provado com dado
 real: a primeira persiana numerada embalada, a primeira conferência confirmada e um

@@ -28,3 +28,4 @@ parametros:
 - 23/11/2026 — A peça achada na Embalagem é a que estava reservada para quem embalava; sem reserva, a mais antiga daquele SKU.
 - 23/11/2026 — Na Revisão, o código bipado por engano na observação da peça com problema não vai mais junto para esta lista, nem com o leitor mais lento.
 - 29/12/2026 — Na peça que voltou da Embalagem por defeito, a persiana com etiqueta numerada é exatamente a que foi bipada lá, e não mais a mais antiga daquele SKU.
+- 29/12/2026 — Sem etiqueta numerada, a peça que volta por defeito é a mais antiga sem número daquele SKU.

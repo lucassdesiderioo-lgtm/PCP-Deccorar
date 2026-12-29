@@ -185,6 +185,7 @@ revisar(11); embalar({ codigo:ps[11] });
 /* rodada 2: a retirada (ou com problema) também não se revisa pelo SKU */
 for(const s of ['retirada', 'problema']){
   db.prepare('UPDATE persiana SET situacao=? WHERE codigo=?').run(s, ps[11]);
+  eq('a lista da 101 já conta a numerada '+s+', para perguntar no início', ch('GET', '/api/revisao/lista', {}, RUI).body.por_revisar.BEGE, 1);
   eq('com uma numerada '+s+', o SKU também pergunta', ch('POST', '/api/revisao', { codigo:'BEGE', segundos:60 }, RUI).body.motivo, 'tem_numerada');
 }
 ok('...e a frase diz para recarregar a página, se a peça não tem número', /recarregue a página/.test(ch('POST', '/api/revisao', { codigo:'BEGE', segundos:60 }, RUI).body.erro));

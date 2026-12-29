@@ -37,8 +37,9 @@ Na montagem em lote, a pessoa trabalha nas peças ao mesmo tempo; o tempo por pe
 
 **Quem imprime as etiquetas de SKU em série?** O Supervisor, na aba Etiquetas da produção do Planejamento.
 
-**Alguém deixou uma montagem aberto e foi embora.** O Supervisor cancela no Planejamento, na aba Etiquetas da produção.
+**Alguém deixou uma montagem aberta e foi embora.** O Supervisor cancela no Planejamento, na aba Etiquetas da produção.
 
 ## Mudanças
 - 25/11/2026 — tela nova: a montagem da persiana com a etiqueta de SKU em série, o tecido e o tubo
 - 29/12/2026 — o Hoje vem na ordem das coletas, e o Supervisor pode cancelar o que alguém deixou aberto
+- 29/12/2026 — correção de texto na pergunta sobre a montagem deixada aberta
