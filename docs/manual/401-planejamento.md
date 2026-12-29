@@ -28,3 +28,4 @@ parametros: janela_media = Janela da média de vendas (dias), ordem_por_falta = 
 - 29/12/2026 — A aba Etiquetas da produção ganhou "Correções da bancada", para o Supervisor: confirmar a retirada das peças que a conferência não achou e cancelar a montagem ou o corte que alguém largou aberto, sempre com motivo.
 - 29/12/2026 — A retirada confirmada tira só o que faltou quando a conferência terminou; a peça que andou e voltou à lista fica.
 - 29/12/2026 — A tela da conferência diz para onde levar a peça achada que não está na lista.
+- 29/12/2026 — O bloco "Correções da bancada" está no ar.

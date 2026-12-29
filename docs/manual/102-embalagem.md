@@ -48,3 +48,4 @@ parametros: kit_codigo = Código do kit de instalação, emb_minimo_seg = Tempo 
 - 29/12/2026 — Na conferência da bancada, o "Terminei de bipar" guarda o que faltou, mesmo que as outras peças sejam embaladas antes de o Supervisor confirmar.
 - 29/12/2026 — Se o tablet disser que a tela está desatualizada, recarregue a página: é a versão antiga, que não sabe qual persiana está na mão.
 - 29/12/2026 — A peça com etiqueta numerada é reservada exatamente ela; a ordem de escolha vale só para a peça sem número.
+- 29/12/2026 — Conferir a bancada e a etiqueta numerada estão no ar. Se a tela ainda for a antiga, recarregue o tablet.

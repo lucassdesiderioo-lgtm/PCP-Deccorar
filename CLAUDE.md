@@ -7045,7 +7045,7 @@ não é:
 fórmula ou no roteiro da 404** — e `node teste_ficha.js` e `node
 teste_corte_separacao.js`.
 
-⚠️ A fase 1 está **construída, falta subir** (12/11/2026).
+✅ A fase 1 está no ar (o código subiu com os deploys do `main`; o de 29/12/2026 foi confirmado pelo dono).
 
 ### As fases 2 e 3 — as etiquetas, o corte, a montagem e a revisão em série (v7, 25/11/2026)
 
@@ -7175,7 +7175,9 @@ Três linhas em `docs/DECISOES.md`, cartões R-EMB-02 (mudou) e R-BAN-01 a 03 em
 
 **Rode `node teste_bancada_conferencia.js` (82) e `node teste_bancada_tela.js` (35, num
 Chromium; sem navegador diz PULADO) ao mexer na embalagem pela etiqueta, na
-conferência ou nos grupos.** ⚠️ Construído, falta subir. Ainda não provado com dado
+conferência ou nos grupos.** ✅ **No ar desde 29/12/2026** (PR #423): o dono fez o deploy e disse *"deu tudo certo no deploy"*. A consulta rodada
+no servidor antes dele não achou persiana numerada embalada pela regra antiga. A pergunta
+"É peça antiga, sem número" foi confirmada pelo dono no mesmo dia. ⚠️ Ainda não provado com dado
 real: a primeira persiana numerada embalada, a primeira conferência confirmada e um
 dia de duas coletas com as quatro bancadas na mesma ordem.
 
@@ -7184,7 +7186,8 @@ dia de duas coletas com as quatro bancadas na mesma ordem.
 telas 107, 108, 110, na aba da 401 ou nas rotas que o tradutor cobre.** E abra as
 telas: a lista e os bipes são texto montado.
 
-⚠️ **Construído, falta subir.** Depois do deploy, **recarregue os tablets** da
+✅ **No ar** (o código das fases 2 e 3 já estava no servidor em 29/12/2026, antes do
+deploy do PR #423). Depois de cada deploy, **recarregue os tablets** da
 Revisão, da Embalagem e da Etiqueta de Venda. A virada (§14.10 da spec) pede antes
 a ficha técnica de todo SKU produzido e as chaves dadas na tela de Acessos (todas
 nascem só para o Admin Geral). ⚠️ **Ainda não provado com dado real:** o primeiro

@@ -1,9 +1,9 @@
 {
  "cartoes": {
   "R-ADI-01": "e0916c3eab6381e2",
-  "R-BAN-01": "b14574ed96f357af",
-  "R-BAN-02": "d116f45f1e2b59e3",
-  "R-BAN-03": "8068733209eb881a",
+  "R-BAN-01": "b544cea648d36498",
+  "R-BAN-02": "0da087435dba3f8c",
+  "R-BAN-03": "3ae36e001d44b9cc",
   "R-CAR-01": "3ad7691bdb47bcb7",
   "R-CAR-02": "1d8ba83710440029",
   "R-CAR-03": "a4742132bfa09f83",
@@ -406,7 +406,8 @@
     "29/12/2026 — Entrou o botão \"Conferir a bancada\": bipe todas as persianas do carrinho; o que não for achado, o Supervisor tira da lista.",
     "29/12/2026 — Com persiana montada daquele SKU no carrinho, bipar o SKU ou tocar no cartão pede a etiqueta numerada. Se a peça é antiga, sem número, toque em \"É peça antiga, sem número\".",
     "29/12/2026 — A tela também pede a etiqueta numerada quando há persiana daquele SKU com problema ou retirada na conferência, ainda por revisar.",
-    "29/12/2026 — A pergunta \"é peça antiga, sem número?\" vem no começo da revisão, e não no fim."
+    "29/12/2026 — A pergunta \"é peça antiga, sem número?\" vem no começo da revisão, e não no fim.",
+    "29/12/2026 — Conferir a bancada e a etiqueta numerada estão no ar. Se a tela ainda for a antiga, recarregue o tablet."
    ],
    "situacao": "rascunho"
   },
@@ -443,7 +444,8 @@
     "29/12/2026 — Entrou o botão \"Conferir a bancada\": bipe o que está na mesa (a peça sem número se conta nos botões); o que não for achado, o Supervisor tira da lista. O estoque não muda.",
     "29/12/2026 — Na conferência da bancada, o \"Terminei de bipar\" guarda o que faltou, mesmo que as outras peças sejam embaladas antes de o Supervisor confirmar.",
     "29/12/2026 — Se o tablet disser que a tela está desatualizada, recarregue a página: é a versão antiga, que não sabe qual persiana está na mão.",
-    "29/12/2026 — A peça com etiqueta numerada é reservada exatamente ela; a ordem de escolha vale só para a peça sem número."
+    "29/12/2026 — A peça com etiqueta numerada é reservada exatamente ela; a ordem de escolha vale só para a peça sem número.",
+    "29/12/2026 — Conferir a bancada e a etiqueta numerada estão no ar. Se a tela ainda for a antiga, recarregue o tablet."
    ],
    "situacao": "rascunho"
   },
@@ -520,7 +522,8 @@
    "linhas": [
     "25/11/2026 — tela nova: a montagem da persiana com a etiqueta de SKU em série, o tecido e o tubo",
     "29/12/2026 — o Hoje vem na ordem das coletas, e o Supervisor pode cancelar o que alguém deixou aberto",
-    "29/12/2026 — correção de texto na pergunta sobre a montagem deixada aberta"
+    "29/12/2026 — correção de texto na pergunta sobre a montagem deixada aberta",
+    "29/12/2026 — A lista na ordem das coletas está no ar. Se a tela ainda for a antiga, recarregue o tablet."
    ],
    "situacao": "pronta"
   },
@@ -531,7 +534,8 @@
    "corpo": "6d4e475f2c698c32",
    "linhas": [
     "25/11/2026 — tela nova: o corte de tecido pela lista do planejamento, com o maço de etiquetas em branco",
-    "29/12/2026 — o Hoje vem na ordem das coletas, e o Supervisor pode cancelar o que alguém deixou aberto"
+    "29/12/2026 — o Hoje vem na ordem das coletas, e o Supervisor pode cancelar o que alguém deixou aberto",
+    "29/12/2026 — A lista na ordem das coletas está no ar. Se a tela ainda for a antiga, recarregue o tablet."
    ],
    "situacao": "pronta"
   },
@@ -542,7 +546,8 @@
    "corpo": "53dbb455cb545e01",
    "linhas": [
     "25/11/2026 — tela nova: o corte de tubo e base pela lista do planejamento, com o maço de etiquetas em branco",
-    "29/12/2026 — o Hoje vem na ordem das coletas, e o Supervisor pode cancelar o que alguém deixou aberto"
+    "29/12/2026 — o Hoje vem na ordem das coletas, e o Supervisor pode cancelar o que alguém deixou aberto",
+    "29/12/2026 — A lista na ordem das coletas está no ar. Se a tela ainda for a antiga, recarregue o tablet."
    ],
    "situacao": "pronta"
   },
@@ -607,7 +612,8 @@
     "21/11/2026 — ficha criada em rascunho",
     "25/11/2026 — Os botões \"Fechar vencidos em bloco…\" e \"Fechar conferências antigas em bloco…\" e o clique num volume da lista voltaram a abrir o quadro (ou o volume) já na tela de Correções. Desde a separação do Admin em telas, a tela de Correções abria vazia.",
     "21/12/2026 — Novo card \"Etiqueta do ML com campo que não se lê\": aparece quando o Mercado Livre muda a etiqueta e o sistema deixa um campo vazio. Quem é nível Admin fecha com \"Avisei o suporte do sistema\" ou \"Corrigido\", sempre com o motivo.",
-    "29/12/2026 — Entrou a linha \"Produção — conferência da bancada\": as conferências da Revisão e da Embalagem que esperam o Supervisor decidir, no Planejamento."
+    "29/12/2026 — Entrou a linha \"Produção — conferência da bancada\": as conferências da Revisão e da Embalagem que esperam o Supervisor decidir, no Planejamento.",
+    "29/12/2026 — A linha da conferência da bancada está no ar."
    ],
    "situacao": "rascunho"
   },
@@ -733,7 +739,8 @@
     "28/12/2026 — As abas Vendas por dia e O que produzir mostram Estoque na empresa, Em caixa com etiqueta e Estoque livre em colunas separadas. A conta do que produzir não mudou.",
     "29/12/2026 — A aba Etiquetas da produção ganhou \"Correções da bancada\", para o Supervisor: confirmar a retirada das peças que a conferência não achou e cancelar a montagem ou o corte que alguém largou aberto, sempre com motivo.",
     "29/12/2026 — A retirada confirmada tira só o que faltou quando a conferência terminou; a peça que andou e voltou à lista fica.",
-    "29/12/2026 — A tela da conferência diz para onde levar a peça achada que não está na lista."
+    "29/12/2026 — A tela da conferência diz para onde levar a peça achada que não está na lista.",
+    "29/12/2026 — O bloco \"Correções da bancada\" está no ar."
    ],
    "situacao": "rascunho"
   },

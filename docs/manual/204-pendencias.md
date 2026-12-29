@@ -24,3 +24,4 @@ parametros:
 - 25/11/2026 — Os botões "Fechar vencidos em bloco…" e "Fechar conferências antigas em bloco…" e o clique num volume da lista voltaram a abrir o quadro (ou o volume) já na tela de Correções. Desde a separação do Admin em telas, a tela de Correções abria vazia.
 - 21/12/2026 — Novo card "Etiqueta do ML com campo que não se lê": aparece quando o Mercado Livre muda a etiqueta e o sistema deixa um campo vazio. Quem é nível Admin fecha com "Avisei o suporte do sistema" ou "Corrigido", sempre com o motivo.
 - 29/12/2026 — Entrou a linha "Produção — conferência da bancada": as conferências da Revisão e da Embalagem que esperam o Supervisor decidir, no Planejamento.
+- 29/12/2026 — A linha da conferência da bancada está no ar.

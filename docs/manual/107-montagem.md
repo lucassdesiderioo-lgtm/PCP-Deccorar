@@ -43,3 +43,4 @@ Na montagem em lote, a pessoa trabalha nas peças ao mesmo tempo; o tempo por pe
 - 25/11/2026 — tela nova: a montagem da persiana com a etiqueta de SKU em série, o tecido e o tubo
 - 29/12/2026 — o Hoje vem na ordem das coletas, e o Supervisor pode cancelar o que alguém deixou aberto
 - 29/12/2026 — correção de texto na pergunta sobre a montagem deixada aberta
+- 29/12/2026 — A lista na ordem das coletas está no ar. Se a tela ainda for a antiga, recarregue o tablet.
