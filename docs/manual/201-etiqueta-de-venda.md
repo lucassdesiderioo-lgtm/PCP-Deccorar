@@ -2,7 +2,7 @@
 tela: 201
 titulo: Etiqueta de Venda
 situacao: rascunho
-atualizada_em: 2026-12-21
+atualizada_em: 2026-12-29
 cartoes: R-EST-03, R-EST-04, R-VOL-05, R-VOL-06, R-VOL-07, R-COL-01, R-COL-02, R-QUEM-01, R-CAR-02, R-PDF-08, R-TRV-01, R-TRV-02, R-TRV-03, R-TRV-04, R-SEQ-02, R-SEQ-03, R-SEQ-04, R-SEQ-05, R-SMJ-05
 parametros: 
 ---
@@ -42,3 +42,4 @@ parametros:
 - 21/12/2026 — A venda marcada numa coleta de hoje fica no bloco dessa coleta, mesmo com o prazo vencido. A agência continua como antes: só é atrasada pelo prazo. A linha embaixo do bipe não conta a venda bloqueada como "pra imprimir agora"; ela aparece à parte, com o caminho para Pendências.
 - 21/12/2026 — O aviso de venda atrasada ao bipar aparece só na coleta: a venda de agência continua sem ele.
 - 21/12/2026 — O quadro das atrasadas e das coletas está no ar nesta tela.
+- 29/12/2026 — A Embalagem passou a mostrar as atrasadas como esta tela: a venda de uma coleta que já passou, mesmo sem data, vem no grupo das atrasadas lá também.

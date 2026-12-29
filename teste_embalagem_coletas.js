@@ -193,5 +193,44 @@ console.log('\n── 6. o texto da tela: o topo e os títulos (testador de tela
   ok('a próxima saída tem título com nome', /Próxima saída/.test(sem(T.tituloGrupo(px, {}))), T.tituloGrupo(px, {}));
 }
 
+console.log('\n── 7. a atrasada é a mesma da 201 (fila_dia.ATRASADA, R-SEQ-05, 29/12/2026) ──');
+{
+  const anterior = P.saidaAnterior(db), antesDela = P.addDias(anterior, -1);
+  const hOntem = db.prepare("INSERT INTO saida_horario (data,tipo,ordem,inicio,fim) VALUES (?,'coleta',1,'10:00','11:00')").run(ontem).lastInsertRowid;
+  for(const c of ['ROXO','LARANJA','VINHO','CREME','GRAFITE','AREIA'])
+    db.prepare('INSERT INTO skus (codigo,cor,estoque,modelo_id,largura_cm,altura_cm) VALUES (?,?,0,1,140,140)').run(c, c);
+  const v = (sku, o) => { k++;
+    db.prepare(`INSERT INTO lote (codigo,buyer,nf,packId,codes,estagio,data,despachar_em,modalidade,horario_id)
+        VALUES (?,?,?,?,?,'pendente',?,?,?,?)`).run(sku, 'Cli' + k, String(9000 + k), 'P' + k, JSON.stringify(['P' + k]),
+        o.data || hoje, o.desp || null, o.mod || 'coleta', o.hor || null); };
+  v('ROXO',    { hor:hOntem });                  // coleta de ontem, sem data → atrasada
+  v('LARANJA', { data:antesDela });              // sem coleta, sem data, subiu antes da última coleta → atrasada
+  v('VINHO',   {});                              // sem coleta, sem data, subiu hoje → coleta sem horário
+  v('CREME',   { hor:c1, desp:ontem });          // marcada na coleta de hoje, prazo vencido → é da coleta
+  v('GRAFITE', { mod:'agencia', data:antesDela });// agência sem data antiga → agência (só pela data)
+  v('AREIA',   { mod:'agencia', desp:ontem });   // agência de prazo vencido → atrasada
+  const PG = P.pedidoPorGrupo(db);
+  const onde = c => [...(PG.porSku.get(c) || new Map()).keys()];
+  eq('coleta de dia anterior sem data vai para a atrasada, como na 201', onde('ROXO'), ['atrasada']);
+  eq('sem coleta e sem data, subida antes da última coleta: atrasada', onde('LARANJA'), ['atrasada']);
+  eq('sem coleta e sem data, subida hoje: coleta sem horário', onde('VINHO'), ['coleta_sem']);
+  eq('marcada numa coleta de hoje, de prazo vencido, é dessa coleta', onde('CREME'), ['coleta:' + c1]);
+  eq('a agência sem data continua na agência (só a data a atrasa)', onde('GRAFITE'), ['agencia']);
+  eq('a agência de prazo vencido é atrasada', onde('AREIA'), ['atrasada']);
+  const ped = P.pedido(db);
+  for(const c of ['ROXO','LARANJA','VINHO','CREME','GRAFITE','AREIA'])
+    eq('a conta não muda: ' + c + ' soma o pedido de hoje', [...PG.porSku.get(c).values()].reduce((a, b) => a + b, 0), ped.get(c).hoje);
+  /* a 201 diz o mesmo: o grupo de cada venda bate com o ATRASADA da fila */
+  const F = require('./fila_dia');
+  const atr = db.prepare(`SELECT codigo FROM lote WHERE codigo IN ('ROXO','LARANJA','VINHO','CREME','GRAFITE','AREIA')
+      AND ${F.ATRASADA('', anterior)} ORDER BY codigo`).all().map(r => r.codigo);
+  eq('as atrasadas da 102 são as atrasadas da 201', atr, ['AREIA','LARANJA','ROXO']);
+  /* o título do grupo não pode dizer "prazo do ML" para a venda sem data (③ REVISÃO) */
+  for(const f of ['public/montagem.html', 'public/grupo_titulo.js'])
+    ok('o título da atrasada em ' + f + ' diz que a saída passou, e não o prazo do ML',
+      !/Atrasada — o prazo do ML/.test(fs.readFileSync(path.join(__dirname, f), 'utf8')) &&
+      /Atrasada — a saída já passou/.test(fs.readFileSync(path.join(__dirname, f), 'utf8')));
+}
+
 console.log('\n' + (falhas ? 'FALHARAM ' + falhas + ' de ' + casos : 'todos os ' + casos + ' casos passaram'));
 process.exit(falhas ? 1 : 0);

@@ -44,3 +44,5 @@ Só o tubo leva etiqueta. A base é cortada junto e vai sem etiqueta.
 - 25/11/2026 — tela nova: o corte de tubo e base pela lista do planejamento, com o maço de etiquetas em branco
 - 29/12/2026 — o Hoje vem na ordem das coletas, e o Supervisor pode cancelar o que alguém deixou aberto
 - 29/12/2026 — A lista na ordem das coletas está no ar. Se a tela ainda for a antiga, recarregue o tablet.
+- 29/12/2026 — A venda de uma coleta que já passou, mesmo sem data de despacho, conta entre as atrasadas da Etiqueta de Venda, e o corte dela vem primeiro na lista.
+- 29/12/2026 — O título do grupo das atrasadas diz "a saída já passou", porque ali também entra a venda sem data de despacho.

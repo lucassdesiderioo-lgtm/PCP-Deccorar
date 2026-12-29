@@ -47,3 +47,5 @@ parametros: rev_minimo_seg = Tempo mínimo da revisão (segundos)
 - 29/12/2026 — A tela também pede a etiqueta numerada quando há persiana daquele SKU com problema ou retirada na conferência, ainda por revisar.
 - 29/12/2026 — A pergunta "é peça antiga, sem número?" vem no começo da revisão, e não no fim.
 - 29/12/2026 — Conferir a bancada e a etiqueta numerada estão no ar. Se a tela ainda for a antiga, recarregue o tablet.
+- 29/12/2026 — A venda de uma coleta que já passou, mesmo sem data de despacho, conta entre as atrasadas da Etiqueta de Venda, e a peça dela vem primeiro na lista de hoje.
+- 29/12/2026 — O título do grupo das atrasadas diz "a saída já passou", porque ali também entra a venda sem data de despacho.
