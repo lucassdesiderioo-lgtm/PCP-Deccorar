@@ -62,7 +62,7 @@
          o proximo bipe abriria outro corte do mesmo item. */
       zerar();
       MSG = fechou(era, d) ? { t:'A conexão caiu, mas ' + (MONT ? 'a montagem fechou.' : 'o corte fechou.') }
-        : { t:(MONT ? 'Esta montagem' : 'Este corte') + ' não está mais ' + (MONT ? 'aberta' : 'aberto') + '. Confira com o Supervisor antes de recomeçar.' };
+        : { t:(MONT ? 'Esta montagem' : 'Este corte') + ' não está mais ' + (MONT ? 'aberta: fechou ou foi cancelada' : 'aberto: fechou ou foi cancelado') + '. Confira com o Supervisor antes de recomeçar.' };
     }else if(D){
       if(sinal(ab, D.v) === D.antes){ faltou(D.v); MSG = { t:'A conexão caiu e o último bipe não entrou.' }; }
       else MSG = { t:'A conexão caiu, mas o último bipe foi gravado.' };
@@ -289,6 +289,9 @@
       var era = DADOS && DADOS.aberto, D = DUVIDA;
       if(!(await carregar())){ faltou(v); parar(DUVIDA ? '' : 'Sem conexão: este bipe não entrou.'); return; }
       if(era && !DADOS.aberto){ parar(MSG.t); return; }
+      /* A que estava em duvida entrou: ela nao se manda de novo (no corte de 1
+         peca seria o FIM, e fecharia sem cortar). */
+      if(D && D.v === v && FALTOU.indexOf(v) < 0){ parar(nomeEtq(v) + ' já tinha entrado. Siga daqui.'); return; }
       if(D && D.v !== v && FALTOU.indexOf(D.v) >= 0){ faltou(v); parar(MSG && MSG.t); return; }
       MSG = null;
     }
@@ -311,12 +314,13 @@
   }
   async function recusado(r){
     parar(r.conexao ? 'Sem conexão. Confira na tela se foi gravado antes de repetir.' : r.erro);
-    var n = MSG; await carregar(); if(!MSG) MSG = n;
+    await carregar();
+    if(FILA.some(function(x){ return x.v; })) parar(MSG && MSG.t);   // o que chegou durante a releitura tambem nao segue
   }
   function zerar(){ SEL = null; DIG = ''; ENTRADA = false; PERDA = false; FALTOU = []; DUVIDA = null; }
   function feito(r){
     beep(true);
-    if(r.fechado){ var f = { fechado:r.fechado, tempo:r.tempo, titulo: (SEL ? SEL.titulo + ' ' + SEL.cor : (r.fechado.descricao || r.fechado.sku || '')) }; zerar(); FIM = f; }
+    if(r.fechado){ LIDO = null; var f = { fechado:r.fechado, tempo:r.tempo, titulo: (SEL ? SEL.titulo + ' ' + SEL.cor : (r.fechado.descricao || r.fechado.sku || '')) }; zerar(); FIM = f; }
     /* A resposta ja traz o lote: a tela muda na hora, e a lista vem depois sem
        segurar o proximo bipe (no corte de 1 peca, o do fim). */
     if(DADOS) DADOS.aberto = r.fechado ? null : (r.aberto || DADOS.aberto);
@@ -327,13 +331,13 @@
     var b = e.target.closest('button,[data-item],input[type=checkbox]');
     if(!b){ manter(); return; }
     if(b.id === 'entrada'){
-      if(ocupado()){ b.checked = ENTRADA; return; } ENTRADA = b.checked; SEL = null; desenhar(); return; }
+      if(ocupado() || DUVIDA){ b.checked = ENTRADA; return; } ENTRADA = b.checked; SEL = null; desenhar(); return; }
     var item = b.getAttribute('data-item'), dig = b.getAttribute('data-dig'), acao = b.getAttribute('data-acao');
     /* a confirmação do cancelar só vale com o aviso à vista: qualquer outro toque a desarma */
     if(acao !== 'cancelar') CONF_CANC = false;
     /* Com bipe no servidor, escolher outro item ou outra quantidade mudaria o que
        ele esta gravando: espera. Os botoes de gravar entram na fila, na ordem. */
-    if(ocupado() && (item || dig || acao === 'voltar')){ espera(); manter(); return; }
+    if((ocupado() || DUVIDA) && (item || dig || acao === 'voltar')){ espera(); manter(); return; }
     if(item){
       if(DADOS && DADOS.aberto){ MSG = { t:'Termine ou cancele ' + (MONT ? 'esta montagem' : 'este corte') + ' antes.' }; beep(false); desenhar(); return; }
       var x = achar(item); if(!x) return;

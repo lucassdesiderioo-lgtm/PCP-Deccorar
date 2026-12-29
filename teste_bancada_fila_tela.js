@@ -177,6 +177,16 @@ require('./urgencia').aplicar(db, hoje);
     await novo(2); REDE.post = 0; await bipa(p, cod(T, 16)); await esp(400); await p.click('[data-acao=cancelar]'); await esp(200);
     REDE.cai = 1; REDE.depois = true; await p.click('[data-acao=cancelar]'); await esp(500); await bipa(p, cod(T, 16)); await esp(500); REDE.depois = false;
     eq('cancelado sem resposta: o próximo bipe não abre outro corte', [abertoC(), /INÍCIO/.test(await txt(p, '.esq'))], [null, false]);
+    /* 2a rodada da revisao */
+    await novo(1); REDE.post = 0; REDE.cai = 1; REDE.caiGet = 1; REDE.depois = true; await bipa(p, cod(T, 17)); await esp(800); await bipa(p, cod(T, 17)); await esp(600); REDE.depois = false; e = await txt(p, '.esq');
+    ok('corte de 1 peça: rebipar a etiqueta em dúvida não fecha o corte', !!abertoC() && /já (tinha entrado|foi gravad)/.test(e), e);
+    await novo(3); REDE.cai = 1; REDE.caiGet = 1; REDE.depois = true; await bipa(p, cod(T, 18)); await esp(400); await p.click('[data-acao=voltar]'); await p.click('[data-item="' + Z + '"]'); await esp(200); REDE.depois = false;
+    ok('com a etiqueta em dúvida, não se troca de item', /INÍCIO/.test(await txt(p, '.esq')) && /BEGE/.test(await txt(p, '.banner')), await txt(p, '.esq')); await esp(3500);
+    await novo(5); await bipa(p, cod(T, 17)); await esp(400); REDE.get = 1200; await bipa(p, cod(T, 1)); await esp(500); await bipa(p, cod(T, 18)); await esp(1500); REDE.get = 0; e = await txt(p, '.esq');
+    ok('o bipe durante a releitura não apaga a recusa', /já foi usada/.test(e) && /não entrou: tecido 18/.test(e), e);
+    await novo(1); await bipa(p, cod(T, 19)); await esp(800); REDE.caiGet = 2; await bipa(p, cod(T, 19)); await esp(300); await escolher(p, item, 2); await bipa(p, cod(T, 20)); await esp(300);
+    await p.click('[data-acao=cancelar]'); await esp(100); REDE.cai = 1; REDE.depois = true; await p.click('[data-acao=cancelar]'); await esp(500); REDE.depois = false; e = await txt(p, '.esq');
+    ok('cancelado depois de leituras perdidas não é dado por fechado', !abertoC() && !/o corte fechou/.test(e), e);
     /* a lista das que nao entraram nao passa para outro item */
     await novo(3); REDE.post = 300; await bipa(p, cod(T, 1)); await bipa(p, cod(T, 16)); await esp(1200);
     ok('a que esperava atrás da recusa aparece', /não entrou: tecido 16/.test(await txt(p, '.esq')));

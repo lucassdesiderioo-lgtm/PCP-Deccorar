@@ -518,13 +518,14 @@
    "acoes": [
     "producao.montar"
    ],
-   "corpo": "e0d140892443bb1b",
+   "corpo": "5f074add3507fdc3",
    "linhas": [
     "25/11/2026 — tela nova: a montagem da persiana com a etiqueta de SKU em série, o tecido e o tubo",
     "29/12/2026 — o Hoje vem na ordem das coletas, e o Supervisor pode cancelar o que alguém deixou aberto",
     "29/12/2026 — correção de texto na pergunta sobre a montagem deixada aberta",
     "29/12/2026 — A lista na ordem das coletas está no ar. Se a tela ainda for a antiga, recarregue o tablet.",
-    "29/12/2026 — Com a internet lenta, o bipe não se perde mais: ele espera a vez, e a tela diz quais etiquetas não entraram."
+    "29/12/2026 — Com a internet lenta, o bipe não se perde mais: ele espera a vez, e a tela diz quais etiquetas não entraram.",
+    "29/12/2026 — O que fazer quando a tela diz que está sem conexão ou que o trabalho não está mais aberto."
    ],
    "situacao": "pronta"
   },
@@ -532,12 +533,13 @@
    "acoes": [
     "producao.cortar_tecido"
    ],
-   "corpo": "b18edd2aeeddeb53",
+   "corpo": "09e4cd54aa129529",
    "linhas": [
     "25/11/2026 — tela nova: o corte de tecido pela lista do planejamento, com o maço de etiquetas em branco",
     "29/12/2026 — o Hoje vem na ordem das coletas, e o Supervisor pode cancelar o que alguém deixou aberto",
     "29/12/2026 — A lista na ordem das coletas está no ar. Se a tela ainda for a antiga, recarregue o tablet.",
-    "29/12/2026 — Com a internet lenta, o bipe não se perde mais: ele espera a vez, e a tela diz quais etiquetas não entraram."
+    "29/12/2026 — Com a internet lenta, o bipe não se perde mais: ele espera a vez, e a tela diz quais etiquetas não entraram.",
+    "29/12/2026 — O que fazer quando a tela diz que está sem conexão ou que o trabalho não está mais aberto."
    ],
    "situacao": "pronta"
   },
@@ -545,12 +547,13 @@
    "acoes": [
     "producao.cortar_tubo"
    ],
-   "corpo": "6efe2e94a9461673",
+   "corpo": "04de95c0484d7c97",
    "linhas": [
     "25/11/2026 — tela nova: o corte de tubo e base pela lista do planejamento, com o maço de etiquetas em branco",
     "29/12/2026 — o Hoje vem na ordem das coletas, e o Supervisor pode cancelar o que alguém deixou aberto",
     "29/12/2026 — A lista na ordem das coletas está no ar. Se a tela ainda for a antiga, recarregue o tablet.",
-    "29/12/2026 — Com a internet lenta, o bipe não se perde mais: ele espera a vez, e a tela diz quais etiquetas não entraram."
+    "29/12/2026 — Com a internet lenta, o bipe não se perde mais: ele espera a vez, e a tela diz quais etiquetas não entraram.",
+    "29/12/2026 — O que fazer quando a tela diz que está sem conexão ou que o trabalho não está mais aberto."
    ],
    "situacao": "pronta"
   },

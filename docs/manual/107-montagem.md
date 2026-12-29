@@ -41,9 +41,14 @@ Na montagem em lote, a pessoa trabalha nas peças ao mesmo tempo; o tempo por pe
 
 **A tela diz "Recebido, aguarde…".** A internet está lenta. O bipe já entrou na espera: não bipe a mesma etiqueta de novo. Se a tela listar etiquetas que não entraram, bipe só essas.
 
+**A tela diz "Sem conexão. Ainda não sei se … entrou".** Espere, sem bipar outra: a tela confere sozinha e diz se entrou.
+
+**A tela diz que a montagem não está mais aberta.** Ela pode ter fechado ou sido cancelada. Fale com o Supervisor antes de recomeçar.
+
 ## Mudanças
 - 25/11/2026 — tela nova: a montagem da persiana com a etiqueta de SKU em série, o tecido e o tubo
 - 29/12/2026 — o Hoje vem na ordem das coletas, e o Supervisor pode cancelar o que alguém deixou aberto
 - 29/12/2026 — correção de texto na pergunta sobre a montagem deixada aberta
 - 29/12/2026 — A lista na ordem das coletas está no ar. Se a tela ainda for a antiga, recarregue o tablet.
 - 29/12/2026 — Com a internet lenta, o bipe não se perde mais: ele espera a vez, e a tela diz quais etiquetas não entraram.
+- 29/12/2026 — O que fazer quando a tela diz que está sem conexão ou que o trabalho não está mais aberto.
