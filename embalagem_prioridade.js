@@ -216,7 +216,7 @@ function montar(db, opcoes){
   for(const [c, n] of excesso){
     const g = porSku.get(c), s = sku(c);
     reposicao.push({ codigo:c, medida:medida(s), cor:s ? s.cor || '' : '', aqui:n, minha:false, sendo:[],
-      devolucoes:Math.min(n, g.modos.devolucao),          // o bipe consome a devolução por último: ela é a que sobra
+      devolucoes:Math.min(n, g.modos.devolucao),          // entre as peças SEM número, o bipe consome a devolução por último; com numerada misturada o número é aproximado
       desde:g.desde, ids:g.ids, falta:precisa ? (precisa.get(c) || 0) : null });
   }
   reposicao.sort((a, b) => ((b.falta || 0) - (a.falta || 0)) || String(a.desde || '9').localeCompare(String(b.desde || '9')));
