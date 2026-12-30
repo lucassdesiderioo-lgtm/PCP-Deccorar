@@ -30,3 +30,4 @@ parametros: janela_media = Janela da média de vendas (dias), ordem_por_falta = 
 - 29/12/2026 — A tela da conferência diz para onde levar a peça achada que não está na lista.
 - 29/12/2026 — O bloco "Correções da bancada" está no ar.
 - 30/12/2026 — Em "Correções da bancada" aparece a contagem da mesa da Embalagem, SKU a SKU, só o que não bateu: aprovar (com motivo) ou mandar recontar. Quem contou não aprova.
+- 30/12/2026 — Na aprovação da contagem da mesa, a tela avisa em vermelho quando a peça a mais pode ser uma persiana que ainda não passou pela Revisão.

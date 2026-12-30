@@ -852,7 +852,7 @@ function epPdf(r){
 async function epPost(url, corpo, ok){
   let r;
   try{ const x=await fetch(url,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(corpo)}); r=await x.json(); }
-  catch(e){ EP_MSG={ err:true, t:'Não deu para falar com o servidor. Confira o histórico antes de imprimir de novo: a impressão pode ter sido gravada.' }; epDesenhar(); return; }
+  catch(e){ EP_MSG={ err:true, t: url.indexOf('/corrigir/')>=0 ? 'Não deu para falar com o servidor. Recarregue a página e confira antes de repetir: pode ter sido gravado.' : 'Não deu para falar com o servidor. Confira o histórico antes de imprimir de novo: a impressão pode ter sido gravada.' }; epDesenhar(); return; }
   if(r.erro){ EP_MSG={ err:true, t:r.erro }; }
   else { EP_MSG={ t:ok(r) }; if(r.tipo==='pdf') epPdf(r); }
   EP=null; etiquetasAba();
@@ -868,6 +868,7 @@ document.getElementById('epCorpo').addEventListener('click',function(e){
   if(k==='ctSim'||k==='ctRec'){
     const x=((EP.corrigir||{}).contagens||[]).filter(function(y){ return y.id===+id; })[0]||{ itens:[] }, sku=b.getAttribute('data-sku');
     const cs=sku?[sku]:x.itens.map(function(i){ return i.codigo; });
+    if(b.disabled) return; [].forEach.call(document.querySelectorAll('#epCorpo [data-ep=ctSim],#epCorpo [data-ep=ctRec]'),function(y){ y.disabled=true; });   // o duplo clique aprovava e dizia "já foi decidido"
     if(k==='ctRec') return epPost('/api/producao/corrigir/contagem-recontar',{ id:+id, codigos:cs }, function(r){ return 'Mandado recontar: '+r.recontar.join(', ')+'. Aparece na 102 Embalagem, em "Contar a bancada".'; });
     return epPost('/api/producao/corrigir/contagem-aprovar',{ id:+id, codigos:cs, motivo:v('ctMot'+id) }, function(r){ return (r.aprovados.length?'Aprovado: '+r.aprovados.join(', ')+'. Saíram '+r.sairam+' e entraram '+r.entraram+' na lista da Embalagem.':'Nada foi aprovado.')+(r.ficaram.length?' Ficou esperando, porque há peça sendo embalada agora: '+r.ficaram.join(', ')+'. Aprove de novo daqui a pouco.':''); });
   }

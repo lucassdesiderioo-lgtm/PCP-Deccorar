@@ -8,6 +8,9 @@
  * ⚠️ A CONTAGEM E CEGA: o servidor nao manda o numero do sistema.
  * ⚠️ A LISTA NAO SE REDESENHA A CADA NUMERO (§12): a gravacao mexe so na linha
  *    dela, e o que se digita na outra nao se perde.
+ * ⚠️ O FUNDO E QUASE OPACO: os cartoes da 102, atras, dizem quantas ha na lista.
+ * ⚠️ O FOCO SEMPRE VOLTA AO BIPE (§12): com ele no botao +, o Enter do leitor
+ *    apertava o + e o bipe sumia.
  * ⚠️ BIPE NO CAMPO DA QUANTIDADE NAO VIRA NUMERO: com letra ou com mais de 3
  *    digitos, ele e tratado como bipe e a quantidade de antes volta.
  */
@@ -16,7 +19,7 @@
   var esc = function(t){ return String(t == null ? '' : t).replace(/[&<>"]/g, function(c){ return { '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;' }[c]; }); };
   var B = 'min-height:48px;padding:0 18px;border-radius:10px;font-size:16px;font-weight:700;cursor:pointer;', V = B + 'border:0;background:#1e6b32;color:#fff', G = B + 'border:1px solid #c9d1db;background:#fff;color:#1b2430';
   var box = document.createElement('div'); box.id = 'contar'; box.hidden = true;
-  box.style.cssText = 'position:fixed;inset:0;z-index:10000;background:rgba(20,28,38,.45);overflow:auto;padding:16px';
+  box.style.cssText = 'position:fixed;inset:0;z-index:10000;background:rgba(20,28,38,.96);overflow:auto;padding:16px';
   box.innerHTML = '<div role="dialog" aria-label="Contar a bancada" style="background:#fff;border-radius:16px;max-width:820px;margin:0 auto;padding:0 18px 18px;color:#1b2430"><div style="position:sticky;top:-16px;z-index:1;background:#fff;border-radius:16px;padding:18px 0 8px"><div style="display:flex;gap:10px;align-items:center;justify-content:space-between"><h2 style="margin:0;font-size:22px">Contar a mesa da Embalagem</h2><button type="button" data-ct="fechar" style="' + G + '">Fechar</button></div><input id="ctScan" autocomplete="off" autocorrect="off" autocapitalize="characters" spellcheck="false" inputmode="text" placeholder="bipe ou procure o SKU" aria-label="Bipe ou procure o SKU" style="width:100%;box-sizing:border-box;margin-top:12px;padding:13px;font-size:17px;text-align:center;border:2px solid #b26a00;border-radius:12px"><div id="ctMsg" role="status"></div></div><div id="ctCorpo"></div></div>';
   document.body.appendChild(box);
   var scan = box.querySelector('#ctScan'), corpo = box.querySelector('#ctCorpo'), bt = document.getElementById('btConferir');
@@ -91,6 +94,7 @@
     var k = x.codigo; x.contado = n; PEND[k] = (PEND[k] || 0) + 1;
     return pedir('contar', { codigo:k, quantidade:n }).then(function(r){
       PEND[k]--; if(r.erro) FALHOU[k] = 1; else delete FALHOU[k];
+      if(r.erro && /Nenhuma contagem aberta/.test(r.erro)){ FALHOU = {}; S.aberta = null; rotulo(); desenhar(); diz('Esta contagem foi terminada ou cancelada em outro aparelho.'); foco(); return false; }
       if(r.erro){ diz(x.codigo + ': ' + r.erro); var q = corpo.querySelector('[data-q="' + CSS.escape(x.codigo) + '"]'); if(q) q.style.borderColor = '#c62828'; return false; }
       acertar(c); return true; });
   }
@@ -107,14 +111,21 @@
       if(!conhece(u)){ diz('Não entendi "' + v + '" em ' + x.codigo + ': a quantidade NÃO mudou. Digite de novo.'); return null; }
       return v; }
     if(v === ''){ q.value = x.contado == null ? '' : x.contado; return null; }
-    if(!/^\d+$/.test(v)){ q.style.borderColor = '#c62828'; diz('A quantidade de ' + x.codigo + ' tem que ser um número inteiro.'); return null; }
-    if(+v !== x.contado){ MSG = null; msg(); gravar(c, +v); }
+    if(!/^\d+$/.test(v)){ q.style.borderColor = '#c62828'; FALHOU[x.codigo] = 1; diz('A quantidade de ' + x.codigo + ' tem que ser um número inteiro.'); return null; }
+    if(+v !== x.contado || FALHOU[x.codigo]){ MSG = null; msg(); gravar(c, +v); }
     return null;
   }
   function processa(v, soExato){
     v = v.trim().toUpperCase(); clearTimeout(tmr); if(!v) return;
     var serie = window.codigoSerie && window.codigoSerie.eh(v), x = achar(v);
-    if(!serie && !x){ if(!soExato && S && S.aberta) filtrar(); return; }
+    /* A busca que ficou no campo colou no bipe seguinte: "cinzaBK150150BEGE". */
+    if(!serie && !x && S && S.aberta){
+      var ps = v.match(/PS\d{8}$/), fim = S.aberta.itens.filter(function(i){ return so(v).slice(-so(i.codigo).length) === so(i.codigo); }).sort(function(a, b){ return b.codigo.length - a.codigo.length; })[0];
+      if(ps){ v = ps[0]; serie = true; } else if(fim){ v = fim.codigo.toUpperCase(); x = fim; }
+    }
+    if(!serie && !x){
+      if(!soExato && S && S.aberta){ filtrar(); if(!document.getElementById('ctNada').hidden) diz('Não achei "' + v + '" nesta contagem.'); scan.select(); }
+      return; }
     scan.value = ''; filtrar();
     var t = Date.now(); if(serie && v === ult && t - ultEm < 700) return; ult = v; ultEm = t; desarmar();
     if(!S || !S.aberta) return diz('O bipe não contou: toque em Começar a contar.');
@@ -130,12 +141,12 @@
   function fechar(){ scan.value = ''; clearTimeout(tmr); if(document.activeElement && box.contains(document.activeElement)) document.activeElement.blur(); box.hidden = true; MSG = null; FIM = null; CANC = false; BRANCOS = null; FALHOU = {}; if(C.aoFechar) C.aoFechar(); ler(); }
   box.addEventListener('click', async function(e){
     e.stopPropagation();
-    var b = e.target.closest('[data-ct]'), r, fo = document.activeElement; if(!b) return;
+    var b = e.target.closest('[data-ct]'), r, fo = document.activeElement; if(!b){ if(!e.target.closest('input')) foco(); return; }
     /* No iPad o toque num botao pode nao tirar o foco do campo: o ultimo numero se grava aqui. */
     if(fo && fo.hasAttribute('data-q')){ var bp = sair(fo); if(bp) processa(bp); }
     var k = b.getAttribute('data-ct'), c = (b.getAttribute('data-c') || '').toUpperCase();
     if(k === 'fechar') return fechar();
-    if(k === 'mais' || k === 'menos'){ var x = achar(c); if(!x) return; var cq = corpo.querySelector('[data-q="' + CSS.escape(x.codigo) + '"]'), n = Math.max(0, Math.min(999, (parseInt(cq.value, 10) || 0) + (k === 'mais' ? 1 : -1))); cq.value = n; MSG = null; msg(); gravar(c, n); return; }
+    if(k === 'mais' || k === 'menos'){ var x = achar(c); if(!x) return; var cq = corpo.querySelector('[data-q="' + CSS.escape(x.codigo) + '"]'), n = Math.max(0, Math.min(999, (parseInt(cq.value, 10) || 0) + (k === 'mais' ? 1 : -1))); cq.value = n; MSG = null; msg(); gravar(c, n); foco(); return; }
     if(k === 'voltar'){ BRANCOS = null; desenhar(); return foco(); }
     if(k === 'cancelar' && !CANC){ CANC = true; b.textContent = 'Toque de novo para cancelar'; return diz('O que foi contado se perde. Toque de novo em Cancelar para confirmar.'); }
     CANC = false; if(OCUP) return; OCUP = true;

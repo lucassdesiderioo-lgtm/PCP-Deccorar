@@ -221,5 +221,16 @@ eq('aprovar todos', [r.status, r.body.aprovados, naFila('CINZA') + naFila('BRANC
 ok('revisada depois da contagem: a 401 avisa quem aprova', (() => { limpa(); c('iniciar'); digitar('PRETO', 1); fim();
   db.prepare("INSERT INTO revisao (codigo,segundos,criado_em) VALUES ('PRETO',60,datetime('now','localtime','+1 minute'))").run(); return it('PRETO').revisadas_depois === 1; })());
 
+console.log('\n── 6. o banco como o db.js o cria ──');
+/* ③ REVISÃO: a tabela montada à mão aqui tinha `ativo`, e a de verdade não tem: o "Começar" dava 500 */
+const banco = fs.mkdtempSync(path.join(os.tmpdir(), 'pcp-cont-db-'));
+const saiu = require('child_process').spawnSync(process.execPath, ['-e', `const db=require('./db');const K=require('./contagem_bancada');
+  db.exec("INSERT INTO skus (codigo,largura_cm,altura_cm) VALUES ('BK1',100,100)"); K.garantirSchema(db); db.exec("INSERT INTO fila (codigo) VALUES ('BK1')");
+  const q={id:1,nome:'Ana'}; K.iniciar(db,q); K.contar(db,'BK1',3,q); const r=K.terminar(db,false,q); const p=K.pendentes(db,{id:2,nome:'Rui'})[0];
+  const a=K.aprovar(db,p.id,['BK1'],'x',{id:2,nome:'Rui'}); console.log('FIM '+JSON.stringify([r.aguardando,a.entraram,db.prepare('SELECT COUNT(*) n FROM fila').get().n]));`],
+  { cwd:__dirname, env:Object.assign({}, process.env, { PCP_DIR:banco }), encoding:'utf8' });
+ok('contar, terminar e aprovar no schema de verdade', /FIM \[1,2,3\]/.test(saiu.stdout), (saiu.stdout + saiu.stderr).slice(-400));
+fs.rmSync(banco, { recursive:true, force:true });
+
 console.log('\n' + (falhas ? falhas + ' de ' + n + ' casos FALHARAM' : 'todos os ' + n + ' casos passaram'));
 process.exit(falhas ? 1 : 0);

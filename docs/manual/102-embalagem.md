@@ -53,3 +53,4 @@ parametros: kit_codigo = Código do kit de instalação, emb_minimo_seg = Tempo 
 - 29/12/2026 — O título do grupo das atrasadas diz "a saída já passou", porque ali também entra a venda sem data de despacho.
 - 29/12/2026 — No ar: as atrasadas da lista são as mesmas da Etiqueta de Venda.
 - 30/12/2026 — O botão "Conferir a bancada" virou "Contar a bancada": aparecem todos os SKUs de persiana e você digita quantas há na mesa esperando embalar. O que não bater vai para outra pessoa aprovar; aprovada, a peça a menos sai da lista e a peça a mais entra. O estoque não muda.
+- 30/12/2026 — Na contagem da mesa, a peça que alguém está embalando conta junto. Se um SKU mexeu durante a contagem, só ele se reconta; o resto segue para a aprovação.

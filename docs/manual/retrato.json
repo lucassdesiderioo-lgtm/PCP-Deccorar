@@ -4,7 +4,7 @@
   "R-BAN-01": "d7a7ac64f85d9488",
   "R-BAN-02": "0da087435dba3f8c",
   "R-BAN-03": "4b752c1bbc27d2c1",
-  "R-BAN-04": "50cf1facba3ec1ef",
+  "R-BAN-04": "2537647cec7ee0fb",
   "R-CAR-01": "3ad7691bdb47bcb7",
   "R-CAR-02": "1d8ba83710440029",
   "R-CAR-03": "a4742132bfa09f83",
@@ -453,7 +453,8 @@
     "29/12/2026 — A atrasada do vermelho é a mesma da Etiqueta de Venda: a venda de uma coleta que já passou, mesmo sem data de despacho, aparece no grupo das atrasadas; a venda marcada numa coleta de hoje fica no grupo dessa coleta.",
     "29/12/2026 — O título do grupo das atrasadas diz \"a saída já passou\", porque ali também entra a venda sem data de despacho.",
     "29/12/2026 — No ar: as atrasadas da lista são as mesmas da Etiqueta de Venda.",
-    "30/12/2026 — O botão \"Conferir a bancada\" virou \"Contar a bancada\": aparecem todos os SKUs de persiana e você digita quantas há na mesa esperando embalar. O que não bater vai para outra pessoa aprovar; aprovada, a peça a menos sai da lista e a peça a mais entra. O estoque não muda."
+    "30/12/2026 — O botão \"Conferir a bancada\" virou \"Contar a bancada\": aparecem todos os SKUs de persiana e você digita quantas há na mesa esperando embalar. O que não bater vai para outra pessoa aprovar; aprovada, a peça a menos sai da lista e a peça a mais entra. O estoque não muda.",
+    "30/12/2026 — Na contagem da mesa, a peça que alguém está embalando conta junto. Se um SKU mexeu durante a contagem, só ele se reconta; o resto segue para a aprovação."
    ],
    "situacao": "rascunho"
   },
@@ -757,7 +758,8 @@
     "29/12/2026 — A retirada confirmada tira só o que faltou quando a conferência terminou; a peça que andou e voltou à lista fica.",
     "29/12/2026 — A tela da conferência diz para onde levar a peça achada que não está na lista.",
     "29/12/2026 — O bloco \"Correções da bancada\" está no ar.",
-    "30/12/2026 — Em \"Correções da bancada\" aparece a contagem da mesa da Embalagem, SKU a SKU, só o que não bateu: aprovar (com motivo) ou mandar recontar. Quem contou não aprova."
+    "30/12/2026 — Em \"Correções da bancada\" aparece a contagem da mesa da Embalagem, SKU a SKU, só o que não bateu: aprovar (com motivo) ou mandar recontar. Quem contou não aprova.",
+    "30/12/2026 — Na aprovação da contagem da mesa, a tela avisa em vermelho quando a peça a mais pode ser uma persiana que ainda não passou pela Revisão."
    ],
    "situacao": "rascunho"
   },

@@ -31,7 +31,7 @@ const AGORA = "datetime('now','localtime')";
 const J = JSON.parse, S = JSON.stringify;
 
 function garantirSchema(db){
-  MONT.garantirSchema(db);
+  require('./bancada_conferencia').garantirSchema(db);   // e a montagem_persiana, por ela
   /* `foto` = as linhas da fila de cada SKU no comeco; `pessoas` = quem digitou,
      bipou ou terminou (nenhuma delas aprova). */
   db.exec(`CREATE TABLE IF NOT EXISTS bancada_contagem (
@@ -106,8 +106,11 @@ function iniciar(db, quem){
   garantirSchema(db);
   return db.transaction(() => {
     if(aberta(db)) throw new Recusa('Já há uma contagem aberta: continue nela.', 409);
+    /* ⚠️ `skus` NAO tem a coluna `ativo` no banco que o db.js cria (la, tirar um SKU e
+       DELETE); o banco que a tiver e respeitado (③ REVISAO, 30/12/2026). */
+    const at = db.prepare("SELECT 1 FROM pragma_table_info('skus') WHERE name='ativo'").get() ? 'COALESCE(s.ativo,1)=1 AND ' : '';
     const c = db.prepare(`SELECT s.codigo FROM skus s LEFT JOIN modelo m ON m.id=s.modelo_id
-      WHERE COALESCE(s.ativo,1)=1 AND COALESCE(m.exige_medida,1)=1 AND COALESCE(m.sob_medida,0)=0`).all().map(s => s.codigo);
+      WHERE ${at}COALESCE(m.exige_medida,1)=1 AND COALESCE(m.sob_medida,0)=0`).all().map(s => s.codigo);
     criar(db, false, c.concat(Object.keys(lista(db))), quem);
     return situacao(db);
   })();

@@ -1,8 +1,8 @@
 # CONTAGEM-DA-BANCADA — contar a mesa da Embalagem por SKU, com aprovação
 
 > **STATUS — 30/12/2026: APROVADA PELO DONO** (*"Aprovo, pode seguir"*) · **construída
-> em 30/12/2026, falta subir** · `teste_contagem_bancada.js` (69) e `teste_bancada_tela.js`
-> (53) · cartão R-BAN-04 em `docs/regras/estoque.md`; linha em `docs/DECISOES.md`.
+> em 30/12/2026, falta subir** · `teste_contagem_bancada.js` (85) e `teste_bancada_tela.js`
+> (62) · cartão R-BAN-04 em `docs/regras/estoque.md`; linha em `docs/DECISOES.md`.
 > Tipo: `REGRA` · risco 🔴 (mexe na fila da Embalagem e no schema; **não mexe em
 > saldo**) · uma fase só.
 >
@@ -19,12 +19,21 @@
 > - a contagem tem dono próprio, `contagem_bancada.js`; o `bancada_conferencia.js` fica
 >   com o carrinho da 101 e com a decisão da conferência antiga que esperava no deploy;
 > - **só reconta o SKU que não bateu**: a lista que mudou num SKU que bateu não pede nada;
-> - a peça na mão de quem embala pode ficar fora da contagem: o SKU bate assim mesmo;
+> - a peça que alguém está embalando se conta **junto**; se o SKU não bate e havia peça
+>   na mão ao digitar ou ao terminar, reconta — só ele: o resto segue para a aprovação;
 > - o bipe das numeradas é pedido em todo SKU que já teve etiqueta numerada, e não só no
 >   que tem numerada na lista: a já embalada contada por engano aparece ali;
 > - a 401 avisa quando houve revisão do SKU depois da contagem (a peça a mais pode ter
 >   sido levada à Revisão nesse meio, e entraria duas vezes);
-> - o Supervisor não manda recontar com uma contagem nova já aberta: ela substitui a dele.
+> - o Supervisor não manda recontar com uma contagem nova já aberta: ela substitui a dele;
+> - **③ REVISÃO (três rodadas e as telas abertas):** a contagem dava erro no banco de
+>   verdade (a tabela de SKUs não tem a coluna `ativo`); a numerada esquecida no bipe virava
+>   "sem número" calada (agora a pessoa confirma quantas são); o bipe depois do + somava mais
+>   um; quantidade e bipe colados perdiam os dois; número impossível ou perdido pela rede
+>   trava o "Terminei"; o desfazer da 205 dobrava a peça que a contagem já tinha devolvido;
+> - **fica só como aviso** (regra 10): a numerada nunca revisada declarada "sem número" e
+>   aprovada entra na lista. A 401 avisa em vermelho; travar recusaria a peça sem número
+>   de verdade.
 
 ---
 
