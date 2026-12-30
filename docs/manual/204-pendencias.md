@@ -27,3 +27,4 @@ parametros:
 - 29/12/2026 — A linha da conferência da bancada está no ar.
 - 30/12/2026 — A linha "Produção — conferência da bancada" conta também a contagem da mesa da Embalagem que espera aprovação.
 - 30/12/2026 — A contagem da mesa que espera aprovação não conta para quem contou: outra pessoa aprova.
+- 30/12/2026 — A contagem da mesa da Embalagem esperando aprovação está no ar.

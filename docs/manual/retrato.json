@@ -4,7 +4,7 @@
   "R-BAN-01": "d7a7ac64f85d9488",
   "R-BAN-02": "0da087435dba3f8c",
   "R-BAN-03": "4b752c1bbc27d2c1",
-  "R-BAN-04": "eed5934e969cfb68",
+  "R-BAN-04": "ccaba2bda62843f3",
   "R-CAR-01": "3ad7691bdb47bcb7",
   "R-CAR-02": "1d8ba83710440029",
   "R-CAR-03": "a4742132bfa09f83",
@@ -455,7 +455,8 @@
     "29/12/2026 — No ar: as atrasadas da lista são as mesmas da Etiqueta de Venda.",
     "30/12/2026 — O botão \"Conferir a bancada\" virou \"Contar a bancada\": aparecem todos os SKUs de persiana e você digita quantas há na mesa esperando embalar. O que não bater vai para outra pessoa aprovar; aprovada, a peça a menos sai da lista e a peça a mais entra. O estoque não muda.",
     "30/12/2026 — Na contagem da mesa, a peça que alguém está embalando conta junto. Se um SKU mexeu durante a contagem, só ele se reconta; o resto segue para a aprovação.",
-    "30/12/2026 — A contagem da mesa ainda não foi usada na fábrica: confira a lista desta tela com a mesa depois da primeira aprovação."
+    "30/12/2026 — A contagem da mesa ainda não foi usada na fábrica: confira a lista desta tela com a mesa depois da primeira aprovação.",
+    "30/12/2026 — A contagem da mesa da Embalagem está no ar."
    ],
    "situacao": "rascunho"
   },
@@ -632,7 +633,8 @@
     "29/12/2026 — Entrou a linha \"Produção — conferência da bancada\": as conferências da Revisão e da Embalagem que esperam o Supervisor decidir, no Planejamento.",
     "29/12/2026 — A linha da conferência da bancada está no ar.",
     "30/12/2026 — A linha \"Produção — conferência da bancada\" conta também a contagem da mesa da Embalagem que espera aprovação.",
-    "30/12/2026 — A contagem da mesa que espera aprovação não conta para quem contou: outra pessoa aprova."
+    "30/12/2026 — A contagem da mesa que espera aprovação não conta para quem contou: outra pessoa aprova.",
+    "30/12/2026 — A contagem da mesa da Embalagem esperando aprovação está no ar."
    ],
    "situacao": "rascunho"
   },
@@ -647,7 +649,8 @@
     "25/11/2026 — Os botões \"Fechar vencidos em bloco…\" e \"Fechar conferências antigas em bloco…\" e o clique num volume da lista voltaram a abrir o quadro (ou o volume) já na tela de Correções. Desde a separação do Admin em telas, a tela de Correções abria vazia.",
     "26/11/2026 — O registro da regra \"fechar vencidos só até ontem\" passou a dizer que ela está em uso e foi conferida (desde 28/10/2026). Nada mudou no que a tela faz.",
     "28/12/2026 — O fechamento das caixas que saíram sem conferência ganhou uma opção: quando o saldo da persiana já foi ajustado depois da impressão da etiqueta, a caixa é fechada sem baixar o estoque de novo. A contagem pelo Inventário não entra nisso, porque ela já conta a caixa impressa.",
-    "30/12/2026 — Desfazer um \"Tirar da fila\" é recusado quando uma contagem da mesa da Embalagem já devolveu a peça à lista."
+    "30/12/2026 — Desfazer um \"Tirar da fila\" é recusado quando uma contagem da mesa da Embalagem já devolveu a peça à lista.",
+    "30/12/2026 — A contagem da mesa da Embalagem, que pode devolver à lista a peça tirada aqui, está no ar."
    ],
    "situacao": "rascunho"
   },
@@ -763,7 +766,8 @@
     "29/12/2026 — O bloco \"Correções da bancada\" está no ar.",
     "30/12/2026 — Em \"Correções da bancada\" aparece a contagem da mesa da Embalagem, SKU a SKU, só o que não bateu: aprovar (com motivo) ou mandar recontar. Quem contou não aprova.",
     "30/12/2026 — Na aprovação da contagem da mesa, a tela avisa em vermelho quando a peça a mais pode ser uma persiana que ainda não passou pela Revisão.",
-    "30/12/2026 — A aprovação da contagem da mesa ainda não foi usada na fábrica: confira a lista da Embalagem com a mesa depois da primeira."
+    "30/12/2026 — A aprovação da contagem da mesa ainda não foi usada na fábrica: confira a lista da Embalagem com a mesa depois da primeira.",
+    "30/12/2026 — A aprovação da contagem da mesa da Embalagem está no ar."
    ],
    "situacao": "rascunho"
   },

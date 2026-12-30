@@ -1,7 +1,8 @@
 # CONTAGEM-DA-BANCADA — contar a mesa da Embalagem por SKU, com aprovação
 
 > **STATUS — 30/12/2026: APROVADA PELO DONO** (*"Aprovo, pode seguir"*) · **construída
-> em 30/12/2026, falta subir** · `teste_contagem_bancada.js` (85) e `teste_bancada_tela.js`
+> e no ar desde 30/12/2026** (PR #429; ainda não provada com dado real: a primeira contagem
+> da mesa aprovada) · `teste_contagem_bancada.js` (85) e `teste_bancada_tela.js`
 > (62) · cartão R-BAN-04 em `docs/regras/estoque.md`; linha em `docs/DECISOES.md`.
 > Tipo: `REGRA` · risco 🔴 (mexe na fila da Embalagem e no schema; **não mexe em
 > saldo**) · uma fase só.

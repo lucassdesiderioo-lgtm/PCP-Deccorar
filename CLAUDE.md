@@ -7186,7 +7186,7 @@ Três linhas em `docs/DECISOES.md`, cartões R-EMB-02 (mudou) e R-BAN-01 a 03 em
   para o tablet com a página velha. **Rode `node teste_contagem_bancada.js` (85)** ao mexer
   nisso. ⚠️ **`skus` não tem a coluna `ativo` no banco que o `db.js` cria**: quem a lê
   pergunta antes se ela existe, e teste que monta a tabela à mão com ela não pega o erro.
-  ⚠️ Construído, falta subir e ainda não provado com dado real; os Supervisores só aprovam depois de receber
+  ✅ No ar desde 30/12/2026 (PR #429): o dono fez o deploy e disse *"Deploy deu certo"*. ⚠️ Ainda não provado com dado real: a primeira contagem da mesa aprovada; os Supervisores só aprovam depois de receber
   `producao.corrigir` na 901.
 - **`prioridade_dia.faltaPorGrupo` é o dono único da falta por coleta** (a 102 passou a
   usá-lo). A soma dos grupos é sempre o `hoje` do item: o saldo negativo e o sob
