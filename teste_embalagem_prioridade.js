@@ -302,7 +302,7 @@ console.log('\n── 10. a tela 102 (o texto do código) ──');
   ok('o bipe durante a troca não vale e diz isso', /if\(emb && emb\.trocando\)\{ emb\.foraErro=/.test(tela));
   ok('a troca pergunta ao servidor (fila_id nulo = não está aqui), e não à lista parada', /else if\(r\.fila_id==null\)/.test(tela) && !/function trocar[\s\S]{0,600}naoNaFila/.test(tela));
   ok('cancelar e defeito ficam barrados durante a troca', /async function cancelarEmb\(\)\{\s*const cur=emb; if\(!cur \|\| cur\.enviando \|\| cur\.trocando\)/.test(tela) && /async function enviarDefeito[^{]*\{\s*const cur=emb; if\(!cur \|\| cur\.enviando \|\| cur\.trocando\)/.test(tela));
-  ok('o botão "Vou embalar a do dia" também reserva antes de cancelar', /trocar\(i\|\|null, true\)/.test(tela) && /if\(info && !peloBotao\)\{ abrir\(info, serie\); return; \}/.test(tela));
+  ok('o botão "Vou embalar a do dia" também reserva antes de cancelar', /trocar\(i\|\|null, true\)/.test(tela) && /if\(info && !peloBotao\)\{ abrir\(info, serie, modoNovo\); return; \}/.test(tela));
   ok('o registro da troca grava o SKU para onde se trocou', /codigo_dia:\(info\?info\.codigo:dia\)/.test(tela));
   ok('depois da recusa, o aviso não manda trocar pela mesma peça', /emb\.foraRecusada===d\.codigo\?'':/.test(tela));
   ok('o cartão do dia mostra "para embalar", e não estoque nem produção (24/11/2026)', /n:d\.para_embalar, rot:'para embalar'/.test(tela) && !/com peça'/.test(tela) && !/na produção'/.test(tela));
