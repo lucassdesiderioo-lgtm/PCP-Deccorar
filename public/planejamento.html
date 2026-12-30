@@ -815,9 +815,25 @@ function epDesenhar0(box){
 function epCorrigir(){
   const c=EP.corrigir; if(!c) return '';
   if(c.erro) return '<div class="eb"><div class="emsg err">Não deu para carregar as correções da bancada.</div></div>';
-  if(!c.conferencias.length && !c.abertos.length) return '';
+  const ct=c.contagens||[];
+  if(!c.conferencias.length && !c.abertos.length && !ct.length) return '';
   const ha=function(m){ return m<60?'há '+m+' min':m<1440?'há '+Math.floor(m/60)+' h':'há '+Math.floor(m/1440)+' dia(s)'; };
   let h='<div class="eb" style="border-color:#b26a00"><h2>Correções da bancada</h2>';
+  /* A CONTAGEM DA MESA DA EMBALAGEM (R-BAN-04, 30/12/2026): so o que nao bateu. */
+  ct.forEach(function(x){
+    h+='<div class="el" style="display:block"><b>Contagem da mesa da Embalagem</b><div class="sub">contada por '+epEsc(x.contaram.join(', ')||'—')+' · '+epEsc(String(x.terminada_em||'').slice(8,10)+'/'+String(x.terminada_em||'').slice(5,7)+' às '+epHora(x.terminada_em))+' · só aparece o que não bateu</div>'+
+      '<div class="tbwrap" style="margin-top:8px"><table><thead><tr class="cols"><th class="l">SKU</th><th>Na lista</th><th>Contado</th><th class="l">Ao aprovar</th><th></th></tr></thead><tbody>'+
+      x.itens.map(function(i){
+        const f=[]; if(i.saem) f.push('<b style="color:#ff8a80">'+(i.saem===1?'sai 1':'saem '+i.saem)+'</b>'+(i.series_saem.length?' ('+epEsc(i.series_saem.join(', '))+')':''));
+        if(i.entram) f.push('<b style="color:#6fdc8c">'+(i.entram===1?'entra 1':'entram '+i.entram)+'</b>'+(i.series_entram.length?' ('+epEsc(i.series_entram.join(', '))+')':''));
+        if(i.sem_numero_entram) f.push('<span class="sub">⚠ confira na mesa se '+(i.sem_numero_entram===1?'a peça foi revisada':'as peças foram revisadas')+'</span>');
+        if(i.por_revisar) f.push('<span class="sub" style="color:#ff8a80">há '+i.por_revisar+' numerada(s) deste SKU que ainda não passou pela Revisão: veja se não é ela</span>');
+        if(i.series_saem.length&&i.sem_numero_entram) f.push('<span class="sub" style="color:#ff8a80">sai numerada e entra sem número: na dúvida, mande recontar</span>');
+        if(i.revisadas_depois) f.push('<span class="sub" style="color:#ff8a80">'+i.revisadas_depois+' revisada(s) depois da contagem: se é a mesma peça, mande recontar</span>');
+        if(i.fora.length) f.push('<span class="sub">contadas e fora da lista: '+epEsc(i.fora.join(', '))+'</span>');
+        return '<tr><td class="l"><b>'+epEsc(i.codigo)+'</b></td><td>'+i.lista+'</td><td>'+i.contado+'</td><td class="l">'+f.join('<br>')+'</td><td style="white-space:nowrap">'+(x.pode_aprovar?'<button data-ep="ctSim" data-id="'+x.id+'" data-sku="'+epEsc(i.codigo)+'">Aprovar</button> <button class="ghost" data-ep="ctRec" data-id="'+x.id+'" data-sku="'+epEsc(i.codigo)+'">Recontar</button>':'')+'</td></tr>'; }).join('')+'</tbody></table></div>'+
+      (x.pode_aprovar?'<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:8px"><input type="text" id="ctMot'+x.id+'" placeholder="motivo (obrigatório para aprovar)" aria-label="motivo da aprovação" maxlength="300" style="min-width:260px">'+(x.itens.length>1?'<button data-ep="ctSim" data-id="'+x.id+'">Aprovar todos ('+x.itens.length+')</button>':'')+'</div>':'<div class="sub"><b>Você contou esta mesa: outra pessoa aprova.</b></div>')+
+      '<div class="sub" style="margin-top:6px">O estoque não muda: a peça só entra no estoque quando é embalada.</div></div>'; });
   c.conferencias.forEach(function(x){
     h+='<div class="el"><div class="en"><b>'+epEsc(x.nome)+': '+x.faltando.length+(x.faltando.length===1?' peça não achada':' peças não achadas')+'</b><div class="sub">conferida por '+epEsc(x.terminada_por||'—')+' em '+epEsc(String(x.terminada_em||'').slice(8,10)+'/'+String(x.terminada_em||'').slice(5,7)+' às '+epHora(x.terminada_em))+' · '+x.achadas+' de '+x.na_lista+' achadas</div>'+
       '<div style="margin-top:4px">'+(x.faltando.length?x.faltando.map(function(f){ return '<span class="chip" style="display:inline-block;white-space:nowrap;margin:2px 0">'+epEsc(f.rotulo)+(f.serie?'':' (sem número)')+'</span>'; }).join(' '):'As que faltavam já andaram: nada sai da lista.')+'</div>'+
@@ -836,7 +852,7 @@ function epPdf(r){
 async function epPost(url, corpo, ok){
   let r;
   try{ const x=await fetch(url,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(corpo)}); r=await x.json(); }
-  catch(e){ EP_MSG={ err:true, t:'Não deu para falar com o servidor. Confira o histórico antes de imprimir de novo: a impressão pode ter sido gravada.' }; epDesenhar(); return; }
+  catch(e){ EP_MSG={ err:true, t: url.indexOf('/corrigir/')>=0 ? 'Não deu para falar com o servidor. Recarregue a página e confira antes de repetir: pode ter sido gravado.' : 'Não deu para falar com o servidor. Confira o histórico antes de imprimir de novo: a impressão pode ter sido gravada.' }; epDesenhar(); return; }
   if(r.erro){ EP_MSG={ err:true, t:r.erro }; }
   else { EP_MSG={ t:ok(r) }; if(r.tipo==='pdf') epPdf(r); }
   EP=null; etiquetasAba();
@@ -849,6 +865,13 @@ document.getElementById('epCorpo').addEventListener('click',function(e){
   const id=b.getAttribute('data-id'), tp=b.getAttribute('data-tipo');
   if(k==='cfSim') return epPost('/api/producao/corrigir/confirmar',{ id:+id, motivo:v('cfMot'+id) }, function(r){ return r.retiradas.length+' peça(s) saíram da lista.'+(r.ficaram.length?' Ficaram, porque estão sendo embaladas: '+r.ficaram.join(', ')+'.':''); });
   if(k==='cfNao') return epPost('/api/producao/corrigir/descartar',{ id:+id }, function(){ return 'Conferência descartada: a lista não mudou.'; });
+  if(k==='ctSim'||k==='ctRec'){
+    const x=((EP.corrigir||{}).contagens||[]).filter(function(y){ return y.id===+id; })[0]||{ itens:[] }, sku=b.getAttribute('data-sku');
+    const cs=sku?[sku]:x.itens.map(function(i){ return i.codigo; });
+    if(b.disabled) return; [].forEach.call(document.querySelectorAll('#epCorpo [data-ep=ctSim],#epCorpo [data-ep=ctRec]'),function(y){ y.disabled=true; });   // o duplo clique aprovava e dizia "já foi decidido"
+    if(k==='ctRec') return epPost('/api/producao/corrigir/contagem-recontar',{ id:+id, codigos:cs }, function(r){ return 'Mandado recontar: '+r.recontar.join(', ')+'. Aparece na 102 Embalagem, em "Contar a bancada".'; });
+    return epPost('/api/producao/corrigir/contagem-aprovar',{ id:+id, codigos:cs, motivo:v('ctMot'+id) }, function(r){ return (r.aprovados.length?'Aprovado: '+r.aprovados.join(', ')+'. Saíram '+r.sairam+' e entraram '+r.entraram+' na lista da Embalagem.':'Nada foi aprovado.')+(r.ficaram.length?' Ficou esperando, porque há peça sendo embalada agora: '+r.ficaram.join(', ')+'. Aprove de novo daqui a pouco.':''); });
+  }
   if(k==='abCanc') return epPost('/api/producao/corrigir/cancelar-aberto',{ tipo:tp, id:+id, motivo:v('abMot'+tp+id) }, function(){ return (tp==='montagem'?'Montagem':'Corte')+' cancelad'+(tp==='montagem'?'a.':'o.'); });
   if(k==='maco') return epPost('/api/producao/etiquetas/maco',{ tipo:b.getAttribute('data-tipo'), quantidade:+v('epMaco'+b.getAttribute('data-tipo')) }, n);
   if(k==='fora') return epPost('/api/producao/etiquetas/fora',{ sku:v('epForaSku'), quantidade:+v('epForaQt'), motivo:v('epForaMot'), texto:v('epForaTxt') }, n);

@@ -2,7 +2,7 @@
 tela: 101
 titulo: Revisão
 situacao: rascunho
-atualizada_em: 2026-12-29
+atualizada_em: 2026-12-30
 cartoes: R-EST-01, R-REV-01, R-REV-02, R-REV-03, R-REV-04, R-REV-05, R-REV-06, R-REV-07, R-REV-08, R-REV-09, R-TEM-01, R-EMB-11, R-BAN-01, R-BAN-03
 parametros: rev_minimo_seg = Tempo mínimo da revisão (segundos)
 ---
@@ -49,3 +49,4 @@ parametros: rev_minimo_seg = Tempo mínimo da revisão (segundos)
 - 29/12/2026 — Conferir a bancada e a etiqueta numerada estão no ar. Se a tela ainda for a antiga, recarregue o tablet.
 - 29/12/2026 — A venda de uma coleta que já passou, mesmo sem data de despacho, conta entre as atrasadas da Etiqueta de Venda, e a peça dela vem primeiro na lista de hoje.
 - 29/12/2026 — O título do grupo das atrasadas diz "a saída já passou", porque ali também entra a venda sem data de despacho.
+- 30/12/2026 — "Conferir a bancada" continua igual aqui, por bipe; só a mesa da Embalagem passou a ser contada por quantidade.

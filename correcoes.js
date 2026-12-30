@@ -553,6 +553,16 @@ const ACOES = {
       if(db.prepare('SELECT 1 FROM fila WHERE id=?').get(c.alvo_id))
         throw erro(409, 'o número #' + c.alvo_id + ' da fila já está ocupado por outra linha: devolver por cima ' +
                         'apagaria o que está lá');
+      /* A persiana numerada que a contagem da mesa ja devolveu (R-BAN-04): duas
+         linhas da mesma peca, e a segunda nunca sairia da fila (30/12/2026). */
+      if(a.fila.revisao_id != null && db.prepare('SELECT 1 FROM fila WHERE revisao_id=?').get(a.fila.revisao_id))
+        throw erro(409, 'esta persiana já voltou à lista da Embalagem por uma contagem da mesa — não há o que devolver');
+      /* A sem numero nao diz qual e: basta uma ter ENTRADO por contagem FEITA depois
+         desta correcao para o desfazer dobrar a peca. */
+      let entrou = [];
+      try{ entrou = db.prepare("SELECT i.resultado r FROM bancada_contagem_item i JOIN bancada_contagem k ON k.id=i.contagem_id WHERE i.codigo=? AND i.estado='aprovado' AND COALESCE(i.contado_em,k.terminada_em)>=?").all(String(a.fila.codigo).toUpperCase(), c.criado_em); }catch(e){ if(!/no such table/.test(e.message)) throw e; }
+      if(entrou.some(x => (JSON.parse(x.r || '{}').entraram || []).some(y => !y.r)))
+        throw erro(409, 'uma contagem da mesa já devolveu ' + a.fila.codigo + ' à lista depois desta correção: conte a mesa de novo em vez de desfazer');
       const campos = Object.keys(a.fila);
       db.prepare('INSERT INTO fila (' + campos.join(',') + ') VALUES (' + campos.map(() => '?').join(',') + ')')
         .run(campos.map(k => a.fila[k]));

@@ -125,7 +125,7 @@
        Quem embala decide sozinho, com motivo; a peca volta para a Revisao. -->
   <div id="defPainel" style="display:none;border:1px solid #efb1ad;background:#fbe9e8;border-radius:14px;padding:16px"></div>
   <div class="stats" id="stats"></div>
-  <button type="button" id="btConferir" style="min-height:44px;align-self:center;padding:0 14px;border-radius:10px;border:1px solid #c9d1db;background:#fff;font-size:14px;font-weight:700;cursor:pointer">Conferir a bancada</button>
+  <button type="button" id="btConferir" style="min-height:44px;align-self:center;padding:0 14px;border-radius:10px;border:1px solid #c9d1db;background:#fff;font-size:14px;font-weight:700;cursor:pointer">Contar a bancada</button>
 </div>
 <div class="dir">
   <div id="faixa"></div>
@@ -660,6 +660,6 @@ load(); setInterval(()=>{ if(!emb) load(); },4000);
   if(!window.codigoSerie || !window.codigoSerie.eh(c)) return h0(c);
   const sku=await window.codigoSerie.sku(c), k=String(c).replace(/[^A-Za-z0-9]/g,'').toUpperCase();
   return h0(sku, sku===c?undefined:k); }; })();
-window.CONFERIR={ local:'embalagem', ocupada:function(){ if(emb){ banner('err','Termine a embalagem antes','Termine ou cancele a embalagem de <b>'+esc(emb.codigo)+'</b> antes de conferir a bancada.'+(emb.kitOk?'':' Falta o kit.')+'<div class="timer" id="tm">'+mmss(Date.now()-emb.inicio)+'</div>'+steps()); return true; } return conferindo; }, aoFechar:function(){ load(); keep(); } };
-</script><script src="/bancada_conferir.js"></script><script src="/nav.js"></script>
+window.CONTAR={ ocupada:function(){ if(emb){ banner('err','Termine a embalagem antes','Termine ou cancele a embalagem de <b>'+esc(emb.codigo)+'</b> antes de contar a bancada.'+(emb.kitOk?'':' Falta o kit.')+'<div class="timer" id="tm">'+mmss(Date.now()-emb.inicio)+'</div>'+steps()); return true; } return conferindo; }, aoFechar:function(){ load(); keep(); } };
+</script><script src="/bancada_contar.js"></script><script src="/nav.js"></script>
 </body></html>

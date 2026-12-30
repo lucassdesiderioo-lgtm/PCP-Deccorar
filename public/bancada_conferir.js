@@ -1,5 +1,6 @@
-/* bancada_conferir.js — o botao e a janela "Conferir a bancada" da 101 (o
- * carrinho da revisao) e da 102 (a mesa da Embalagem). Spec
+/* bancada_conferir.js — o botao e a janela "Conferir a bancada" da 101, o
+ * carrinho da revisao (a 102 conta a mesa por SKU desde 30/12/2026:
+ * bancada_contar.js). Spec
  * PRODUCAO-MAPA-E-MOTOR §15, 29/12/2026. A regra e do servidor
  * (bancada_conferencia.js); aqui so se bipa e se desenha.
  *
