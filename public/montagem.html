@@ -251,8 +251,11 @@ function desenhar(){
   let h='', fx='';
   const L=p.dia.linhas;
   /* O "EMBALANDO AGORA" acende só no cartão de cima do SKU: ele pode estar no
-     vermelho, no pedido de hoje e na reposição ao mesmo tempo. */
+     vermelho, no pedido de hoje e na reposição ao mesmo tempo. Entre o pedido de
+     hoje e a reposição, acende o da peça RESERVADA (③ REVISÃO): a etiqueta
+     numerada pode ser a da reposição. */
   const visto={};
+  const daRepo=!!(cur&&emb.modoFila&&emb.modoFila!=='hoje'&&p.reposicao.some(x=>x.codigo===cur&&x.aqui>0));
   if(L.length){
     /* SÓ O TRABALHO DA EMBALAGEM (decisão do dono, 24/11/2026): o número
        grande é quanto embalar agora; nada de estoque nem de produção. */
@@ -269,7 +272,7 @@ function desenhar(){
   function bloco(cls,titulo,lista,motivo){
     if(!lista.length) return '';
     return '<div class="bloco '+cls+'"><div class="bh">'+titulo+'</div><div class="gd">'+lista.map(function(x){
-      const agora=cur===x.codigo&&!visto[x.codigo]; visto[x.codigo]=1;
+      const agora=cur===x.codigo&&!visto[x.codigo]&&!(cls==='b2'&&daRepo); if(agora) visto[x.codigo]=1;
       return cartao({ codigo:x.codigo, medida:x.medida, cor:x.cor, agora:agora,
         selos:(agora?'<span class="selo">EMBALANDO AGORA</span>':''),
         n:x.aqui, rot:'aqui', detalhe:[motivo(x),sendoTxt(x).replace(/^ · /,'')].filter(Boolean).join(' · ') });
@@ -414,7 +417,7 @@ async function iniciar(info, notaAntes, serie){
   finally{ conferindo=false; }
   if(emb) return;
   if(r && r.erro){ avisoFixo=true; banner('err', r.motivo==='reservada'?'Esta peça já está com outra pessoa':({sem_revisao:'Não passou pela Revisão',ja_embalada:'Esta peça já foi embalada',use_serie:'Bipe a etiqueta da persiana'}[r.motivo]||'Não deu para começar'), esc(r.erro)+(notaAntes||'')+perdido()); beep(false); carregarFila(); return; }
-  const nota=(notaAntes||'')+perdido(); abrir(info, serie); if(nota) $('#banner').insertAdjacentHTML('beforeend', nota);
+  const nota=(notaAntes||'')+perdido(); abrir(info, serie, r&&r.modo); if(nota) $('#banner').insertAdjacentHTML('beforeend', nota);
 }
 /* O AVISO DO BIPE FORA DA PRIORIDADE (§4): o proximo bipe decide — o kit
    segue com esta (fica registrado), o SKU do dia troca. Os botoes valem o mesmo. */
@@ -445,7 +448,7 @@ function seguirFora(){ if(!emb || !emb.foraDe || emb.trocando) return; renovar(e
    e, se veio o bipe do SKU do dia, a dele comeca do zero. */
 async function trocar(info, peloBotao, serie){
   const cur=emb; if(!cur || cur.enviando || cur.trocando) return;
-  let dia=cur.foraDe;
+  let dia=cur.foraDe, modoNovo=null;
   /* ⚠️ A PECA DO DIA E RESERVADA ANTES de cancelar a de agora (③ REVISAO): se
      ela nao estiver aqui, ou estiver com outra pessoa, a embalagem de agora
      continua, e o aviso diz por que. */
@@ -467,20 +470,21 @@ async function trocar(info, peloBotao, serie){
     if(!r){ erro='Sem conexão: não deu para confirmar a troca. Siga com esta, ou bipe a do dia de novo.'; reservarPeca(cur.codigo, cur.serie).catch(function(){}); }
     else if(r.erro){ erro=esc(r.erro); if(r.motivo==='reservada' && info.codigo.toUpperCase()===String(cur.foraDe||'').toUpperCase()) cur.foraRecusada=cur.foraDe; }
     else if(r.fila_id==null) erro='Não há nenhuma '+esc(info.codigo)+' esperando embalagem: ela ainda está na produção. Siga com esta ou bipe outra do dia.';
+    modoNovo=r&&r.modo;
     if(erro){ cur.foraErro=erro; mostrarFora(); beep(false); return; }
   }
   clearInterval(tick); tick=null; emb=null; bipePerdido=null; mostrarFora();
   try{ await fetch('/api/montagem/cancelar',{method:'POST',headers:{'Content-Type':'application/json'},
     body:JSON.stringify({codigo:cur.codigo,trocou:1,manter:info&&!cur.semReserva?1:0,codigo_dia:(info?info.codigo:dia)||'',segundos:Math.round((Date.now()-cur.inicio)/1000)})}); }catch(e){}
-  if(info && !peloBotao){ abrir(info, serie); return; }
+  if(info && !peloBotao){ abrir(info, serie, modoNovo); return; }
   if(info) dia=info.codigo;
   avisoFixo=true; banner('go','Pegue a peça do dia','A embalagem de <b>'+esc(cur.codigo)+'</b> foi cancelada e a peça continua esperando. Bipe a <b>'+esc(dia)+'</b> para começar'+(info&&!cur.semReserva?' — ela já está reservada para você.':'.'));
   beep(true); carregarFila();
 }
-function abrir(info, serie){
+function abrir(info, serie, modoFila){
   /* `serie`: a etiqueta numerada desta persiana (R-EMB-02, 29/12/2026). O bipe
      final tem que ser o DELA, e o servidor so embala a peca revisada. */
-  emb={codigo:info.codigo,serie:serie||null,cor:info.cor||'',peca:pecaHtml(info),inicio:Date.now(),kitOk:false,persiana:info.exige_medida!==0}; startTimer();
+  emb={codigo:info.codigo,serie:serie||null,modoFila:modoFila||null,cor:info.cor||'',peca:pecaHtml(info),inicio:Date.now(),kitOk:false,persiana:info.exige_medida!==0}; startTimer();
   NOVA=null;
   const ld=emb.persiana?linhaDia(info.codigo):null;
   emb.dia=!!ld;

@@ -227,6 +227,16 @@ async function faixaESelo(browser){
     ok('selo · ' + nome + ': dois cartões, e só o de cima acende', m.cartoes === 2 && m.agora === 1 && m.selos === 1 && m.bloco.includes(cls), m);
     await t.ctx.close();
   };
+  /* ③ REVISÃO: a etiqueta numerada pode ser a peça da Reposição, com outra no
+     Pedido de hoje — o selo segue a peça RESERVADA (o `modo` do /reservar). */
+  await Promise.all([['estoque','b3'],['devolucao','b3'],['hoje','b2']].map(async v => {
+    const t = await abrir(browser, AP, P(true, [x(SKU,1)], [x(SKU,1)], []));
+    await t.p.route('**/api/montagem/reservar', r => r.fulfill({ json:{ ok:true, fila_id:5, modo:v[0] } }));
+    await bipar(t.p, SKU, 'Enter');
+    const a = await t.p.evaluate(() => [...document.querySelectorAll('.cd.agora')].map(e => e.closest('.bloco').className));
+    ok('selo · reservada na fila "' + v[0] + '": acende no bloco dela, e só lá', a.length === 1 && a[0].includes(v[1]), a);
+    await t.ctx.close();
+  }));
   const D = Object.assign({}, DIA[0], { codigo:SKU }), dv = g => Object.assign({ linhas:[D], m:1, todas:false, faltam_embalar:1 }, g);
   await conta('Pedido de hoje e Reposição', P(true, [x(SKU,1)], [x(SKU,1)], []), 'b2');
   await conta('vermelho com coleta e Reposição', Object.assign(P(false, [], [x(SKU,1)], []), { dia:dv({ grupos:[{ tipo:'coleta', inicio:'08:45', fim:'10:45', faltam_embalar:1, linhas:[D] }] }) }), 'b1');

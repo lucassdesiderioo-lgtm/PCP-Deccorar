@@ -459,7 +459,8 @@
     "30/12/2026 — A contagem da mesa da Embalagem está no ar.",
     "30/12/2026 — O bloco roxo \"Devolução\" saiu. A peça que veio de devolução aparece na Reposição, somada às outras do mesmo produto, e o cartão diz quantas são de devolução. Embala-se do mesmo jeito.",
     "30/12/2026 — A devolução dentro da Reposição está no ar.",
-    "30/12/2026 — A faixa do topo diz qual bloco embalar olhando onde tem peça: antes mandava para o bloco 2 mesmo com ele vazio. E o \"EMBALANDO AGORA\" acende num cartão só, o de cima, quando o produto está em dois blocos."
+    "30/12/2026 — A faixa do topo diz qual bloco embalar olhando onde tem peça: antes mandava para o bloco 2 mesmo com ele vazio. E o \"EMBALANDO AGORA\" acende num cartão só, o de cima, quando o produto está em dois blocos.",
+    "30/12/2026 — Com etiqueta numerada, o \"EMBALANDO AGORA\" acende no bloco da persiana bipada, que pode ser a Reposição e não o cartão de cima."
    ],
    "situacao": "rascunho"
   },
