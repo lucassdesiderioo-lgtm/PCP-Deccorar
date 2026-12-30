@@ -169,8 +169,12 @@ const LINHAS = [
      foi achado no carrinho da revisao ou na mesa da Embalagem. */
   { chave:'bancada_conferencia', tela:401, frase:['conferência da bancada espera a confirmação do Supervisor','conferências da bancada esperam a confirmação do Supervisor'],
     nome:'Produção — conferência da bancada', perm:['producao.corrigir'], onde:{ url:'/planejamento#etiquetas' },
-    ajuda:'peças que estão na lista e ninguém achou na bancada: confirmar a retirada ou descartar',
-    contar(db){ return require('./bancada_conferencia').contarPendentes(db); } },
+    ajuda:'a contagem da mesa da Embalagem e a conferência do carrinho da revisão que não bateram: aprovar ou mandar recontar',
+    contar(db){ return this.soma(db); },
+    /* quem contou a mesa não aprova (R-BAN-04) */
+    minha(db, p){ return this.soma(db, p.quem); },
+    soma(db, quem){ const a = require('./bancada_conferencia').contarPendentes(db), b = require('./contagem_bancada').contarPendentes(db, quem);
+      return { n:a.n + b.n, desde:maisAntiga([a.desde, b.desde].filter(Boolean)) }; } },
   /* COMPRAS-E-RECEBIMENTO fase 1 (R-CMP-05): material sem almoxarifado padrão
      não sabe para onde vai no Recebimento nem em que contagem entra. */
   { chave:'material_sem_almox', tela:1101, frase:['material ficou sem almoxarifado','materiais ficaram sem almoxarifado'], nome:'Material sem almoxarifado', perm:['componente.cadastrar'], onde:{ url:'/admin/materiais' },

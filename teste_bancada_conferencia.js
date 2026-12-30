@@ -46,6 +46,11 @@ db.prepare("INSERT INTO config (chave,valor) VALUES ('emb_minimo_seg','0') ON CO
 const ANA = { id:1, nome:'Ana' }, JOAO = { id:2, nome:'João' }, RUI = { id:3, nome:'Rui' }, SUP = { id:9, nome:'Sônia' };
 function ch(m, p, b, u){ const o = { status:200 }, res = { status(c){ o.status = c; return res; }, json(x){ o.body = x; return res; }, set(){ return res; } };
   const req = { method:m, path:p, url:p, body:b || {}, params:{}, query:{}, headers:{}, usuario:u }; TRAD(req, res, () => {}); rotas[m + ' ' + p](req, res); return o; }
+/* A mesa da Embalagem se conta por SKU desde 30/12/2026 (teste_contagem_bancada.js).
+   A conferencia por bipe de la so existe para DECIDIR a que esperava no dia do
+   deploy: aqui ela e chamada direto no dominio, que e o mesmo do carrinho. */
+{ const D = require('./bancada_conferencia'), M = { iniciar:(b, u) => D.iniciar(db, 'embalagem', u), bipar:b => D.bipar(db, 'embalagem', b.codigo), contar:b => D.contar(db, 'embalagem', b.codigo, b.quantidade), terminar:(b, u) => D.terminar(db, 'embalagem', u) };
+  for(const k of Object.keys(M)) rotas['POST /api/bancada/embalagem/' + k] = (req, res) => { if(!req.usuario) return res.status(401).json({}); try{ res.json(M[k](req.body, req.usuario)); }catch(e){ if(!(e instanceof D.Recusa)) throw e; res.status(e.status).json({ erro:e.message }); } }; }
 const saldo = c => db.prepare('SELECT estoque e FROM skus WHERE codigo=?').get(c).e;
 const sit = c => db.prepare('SELECT situacao s FROM persiana WHERE codigo=?').get(c).s;
 

@@ -42,7 +42,7 @@ db.exec(`
     modo TEXT DEFAULT 'hoje', situacao TEXT DEFAULT 'aguardando',
     revisado_em TEXT DEFAULT (datetime('now','localtime')), embalado_em TEXT,
     data TEXT DEFAULT (date('now','localtime')), teste INTEGER DEFAULT 0,
-    revisao_id INTEGER);
+    revisao_id INTEGER, contagem_id INTEGER);
   /* O que aconteceu na bancada de revisao e NAO virou revisao (spec
      QUEM-FEZ-E-REVISAO, fase 1, 04/11/2026): o bipe de fim recusado por ser
      rapido demais, a revisao cancelada e a desfeita (com a copia inteira da
