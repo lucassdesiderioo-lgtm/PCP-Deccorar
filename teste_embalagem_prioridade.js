@@ -96,7 +96,7 @@ fila('KIT32', 'estoque');
 db.prepare("INSERT INTO skus (codigo,cor,estoque,modelo_id,largura_cm,altura_cm) VALUES ('EXC110','Bege',0,1,110,110)").run();
 venda('EXC110'); fila('EXC110','estoque'); fila('EXC110','estoque'); fila('EXC110','estoque');
 
-console.log('\n── 1. os quatro blocos ──');
+console.log('\n── 1. os três blocos ──');
 let p = prio();
 eq('bloco 1: os SKUs com venda de hoje sem peça E peça aqui, mais paradas primeiro', p.dia.linhas.map(d => d.codigo), ['BEGE140','CINZA160','EXC110']);
 const B = p.dia.linhas[0];
@@ -113,9 +113,23 @@ eq('a barra: faltam embalar 6 peças do dia (3 + 2 + 1)', p.dia.faltam_embalar, 
 eq('a conta das vendas de hoje continua (a faixa "todas têm peça")', [p.dia.m, p.dia.n, p.dia.todas], [11, 2, false]);
 ok('venda futura nunca é vermelha (REPO180)', !p.dia.linhas.some(d => d.codigo === 'REPO180'));
 eq('bloco 2: HOJE100, com a ordem do dia (pede 2, falta 1)', p.hoje.map(x => [x.codigo, x.ordem_pede, x.falta, x.aqui]), [['HOJE100', 2, 1, 1]]);
-ok('o SKU vermelho não se repete nos outros blocos', !p.hoje.concat(p.reposicao, p.devolucao).some(x => ['BEGE140','CINZA160'].includes(x.codigo)));
-eq('bloco 3: REPO180 e a sobra do EXC110', p.reposicao.map(x => [x.codigo, x.aqui]).sort(), [['EXC110', 2], ['REPO180', 2]]);
-eq('bloco 4: DEV150', p.devolucao.map(x => [x.codigo, x.aqui]), [['DEV150', 1]]);
+ok('o SKU vermelho não se repete nos outros blocos', !p.hoje.concat(p.reposicao).some(x => ['BEGE140','CINZA160'].includes(x.codigo)));
+/* 30/12/2026: o bloco roxo saiu; a devolução entra na Reposição, somada ao SKU. */
+eq('bloco 3: REPO180, a sobra do EXC110 e a devolução DEV150', p.reposicao.map(x => [x.codigo, x.aqui, x.devolucoes]).sort(), [['DEV150', 1, 1], ['EXC110', 2, 0], ['REPO180', 2, 0]]);
+eq('não há bloco de devolução (a lista vai vazia, para a página antiga em cache)', p.devolucao, []);
+{ /* o SKU misturado é UMA linha, com a soma; e a sobra do vermelho diz a devolução */
+  const a = fila('REPO180', 'devolucao'), b = fila('EXC110', 'devolucao');
+  const q = prio(), so = c => q.reposicao.filter(x => x.codigo === c).map(x => [x.aqui, x.devolucoes]);
+  eq('REPO180 com 2 de reposição e 1 de devolução: um cartão só, 3 aqui, 1 de devolução', so('REPO180'), [[3, 1]]);
+  eq('EXC110 (1 no vermelho): a sobra são 3, e a devolução está nela', so('EXC110'), [[3, 1]]);
+  const f = q.reposicao.map(x => x.falta || 0);
+  ok('a devolução segue a ordem da Reposição: mais falta primeiro', f.every((v, i) => !i || f[i - 1] >= v));
+  chamar('POST', '/api/montagem/reservar', { codigo:'DEV150' }, RUI);
+  const w = prio(ANA).reposicao.filter(x => x.codigo === 'DEV150').map(x => [x.aqui, x.devolucoes, x.sendo]);
+  eq('a devolução com outra pessoa aparece uma vez, como sendo embalada', w, [[0, 0, ['Rui']]]);
+  db.prepare('DELETE FROM embalagem_reserva').run();
+  db.prepare('DELETE FROM fila WHERE id IN (?,?)').run(a, b);
+}
 eq('kit fica fora dos blocos', p.outros.map(x => x.codigo), ['KIT32']);
 eq('a medida sai do cadastro', B.medida, '1,40 × 1,40');
 eq('a reserva solta em 5 minutos', p.reserva_min, 5);
@@ -266,7 +280,7 @@ venda('UMA120'); venda('UMA120');
 fila('UMA120', 'estoque');
 chamar('POST', '/api/montagem/reservar', { codigo:'UMA120' });          // Ana fica com a única
 p = prio(RUI);
-const todos = p.dia.linhas.concat(p.hoje, p.reposicao, p.devolucao);
+const todos = p.dia.linhas.concat(p.hoje, p.reposicao);
 ok('para o Rui, UMA120 não está em bloco nenhum (nada para ele embalar)', !todos.some(x => x.codigo === 'UMA120'));
 eq('mas vem na lista das que estão só com outra pessoa, para o bipe dele dizer quem está com ela', (p.so_reservadas || []).filter(x => x.codigo === 'UMA120').map(x => x.sendo), [['Ana']]);
 ok('com os ids da fila (soltar a reserva depois não acende a faixa NOVA)', ((p.so_reservadas || []).find(x => x.codigo === 'UMA120') || {}).ids?.length === 1);

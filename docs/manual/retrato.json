@@ -98,8 +98,8 @@
   "R-EMB-09": "fc5292da3309196a",
   "R-EMB-10": "754dc6056b8f74df",
   "R-EMB-11": "c17a99ab6f2c2a88",
-  "R-EMB-12": "aeba07a109a284be",
-  "R-EMB-13": "6e0686a9edc44521",
+  "R-EMB-12": "7986e4f6f60990be",
+  "R-EMB-13": "3240949672c963aa",
   "R-ENT-01": "8c1d2c458828596a",
   "R-ENT-02": "228705614c79542f",
   "R-ENT-03": "1c7e43311eb7f0c0",
@@ -456,7 +456,8 @@
     "30/12/2026 — O botão \"Conferir a bancada\" virou \"Contar a bancada\": aparecem todos os SKUs de persiana e você digita quantas há na mesa esperando embalar. O que não bater vai para outra pessoa aprovar; aprovada, a peça a menos sai da lista e a peça a mais entra. O estoque não muda.",
     "30/12/2026 — Na contagem da mesa, a peça que alguém está embalando conta junto. Se um SKU mexeu durante a contagem, só ele se reconta; o resto segue para a aprovação.",
     "30/12/2026 — A contagem da mesa ainda não foi usada na fábrica: confira a lista desta tela com a mesa depois da primeira aprovação.",
-    "30/12/2026 — A contagem da mesa da Embalagem está no ar."
+    "30/12/2026 — A contagem da mesa da Embalagem está no ar.",
+    "30/12/2026 — O bloco roxo \"Devolução\" saiu. A peça que veio de devolução aparece na Reposição, somada às outras do mesmo produto, e o cartão diz quantas são de devolução. Embala-se do mesmo jeito."
    ],
    "situacao": "rascunho"
   },

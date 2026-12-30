@@ -71,7 +71,6 @@
   .b1{border:2px solid var(--red);background:#fff6f5}.b1 .bh{color:var(--red)}
   .b2{border-color:#e7cb8c;background:#fdf4e3}.b2 .bh{color:#8a5200}
   .b3{border-color:#a9c9ee;background:#e8f0fb}.b3 .bh{color:var(--blue)}
-  .b4{border-color:#cfb2dc;background:#f3e9f7}.b4 .bh{color:#6a1b9a}
   .b5 .bh{color:var(--muted)}
   /* O cartao e o da 101: a medida em letra grande, a cor, o codigo embaixo e o
      numero a direita. Aqui ele nao e botao: a embalagem so comeca pelo bipe. */
@@ -91,7 +90,6 @@
   .qd{grid-column:1/3;display:flex;gap:4px;margin-top:5px}.qd span{flex:1 1 0;height:16px;border-radius:5px;background:#e1e5ea}
   .qd .a{background:#f6c343}.qd .l{background:repeating-linear-gradient(45deg,#f6c343 0 5px,#fff 5px 9px);border:1px solid #f6c343}
   .selo{font-size:11px;font-weight:800;color:#fff;background:var(--red);border-radius:10px;padding:2px 8px;margin-left:6px;vertical-align:middle}
-  .selo.dev{background:#6a1b9a}
   /* os grupos do vermelho, na ordem das coletas da 201 (EMBALAGEM-ORDEM-DAS-COLETAS) */
   .b1 .gt{font-size:14px;font-weight:800;color:#3a2a5a;margin:12px 0 4px;padding-top:8px;border-top:1px solid #f1c9c4}
   .b1 .bh+.gt{border-top:0;padding-top:0;margin-top:6px}
@@ -143,7 +141,7 @@
 <script>
 const $=s=>document.querySelector(s);
 let SKUS=[], KIT=null, emb=null, tick=null, last={c:null,t:0}, FILA=[], avisoFixo=false;
-/* A PRIORIDADE (EMBALAGEM-PRIORIDADE, 23/11/2026): os quatro blocos vêm
+/* A PRIORIDADE (EMBALAGEM-PRIORIDADE, 23/11/2026): os três blocos vêm
    prontos do servidor (embalagem_prioridade.js). A tela só desenha. FILA
    continua sendo a lista "SKU → quantas esperam", para a trava da Revisão. */
 let PRIO=null, VISTOS=null, NOVA=null;
@@ -180,14 +178,14 @@ async function carregarFila(){
     }
     PRIO=p;
     const mapa={};
-    [].concat(p.dia.linhas,p.hoje,p.reposicao,p.devolucao,p.outros,p.so_reservadas||[]).forEach(function(x){ mapa[x.codigo]=(mapa[x.codigo]||0)+(x.aqui||0)+((x.sendo&&x.sendo.length)||0); });
+    [].concat(p.dia.linhas,p.hoje,p.reposicao,p.outros,p.so_reservadas||[]).forEach(function(x){ mapa[x.codigo]=(mapa[x.codigo]||0)+(x.aqui||0)+((x.sendo&&x.sendo.length)||0); });
     FILA=Object.keys(mapa).map(k=>({codigo:k,qtd:mapa[k]}));
     /* A peça do dia que acabou de sair da Revisão (F6): o SKU que não tinha
        peça aqui e agora tem. Fica marcada até o próximo bipe. */
     /* ⚠️ PELA LINHA DA FILA, E NAO PELO NUMERO "aqui" (③ REVISAO): o "aqui"
        sobe tambem quando a reserva de outra pessoa solta, ou quando um SKU com
        peca esperando entra no vermelho — e nenhuma peca saiu da Revisao. */
-    const todos=[].concat(p.dia.linhas,p.hoje,p.reposicao,p.devolucao,p.so_reservadas||[]);
+    const todos=[].concat(p.dia.linhas,p.hoje,p.reposicao,p.so_reservadas||[]);
     if(VISTOS){ const d=p.dia.linhas.find(x=>(x.ids||[]).some(id=>!VISTOS.has(id))); if(d) NOVA=d.codigo; }
     else VISTOS=new Set();
     todos.forEach(x=>(x.ids||[]).forEach(id=>VISTOS.add(id)));
@@ -270,15 +268,14 @@ function desenhar(){
     if(!lista.length) return '';
     return '<div class="bloco '+cls+'"><div class="bh">'+titulo+'</div><div class="gd">'+lista.map(function(x){
       return cartao({ codigo:x.codigo, medida:x.medida, cor:x.cor, agora:cur===x.codigo,
-        selos:(cls==='b4'?'<span class="selo dev">DEVOLUÇÃO</span>':'')+(cur===x.codigo?'<span class="selo">EMBALANDO AGORA</span>':''),
+        selos:(cur===x.codigo?'<span class="selo">EMBALANDO AGORA</span>':''),
         n:x.aqui, rot:'aqui', detalhe:[motivo(x),sendoTxt(x).replace(/^ · /,'')].filter(Boolean).join(' · ') });
     }).join('')+'</div></div>';
   }
   /* Há venda do dia sem peça, mas nenhuma peça do dia aqui para embalar. */
   const semDiaAqui=!L.length && p.dia.m>0 && !p.dia.todas;
   h+=bloco('b2','2 · PEDIDO DE HOJE'+(!L.length||semDiaAqui?' — EMBALAR AGORA':''),p.hoje,x=>x.ordem_pede?'ordem pede '+x.ordem_pede+' · falta '+x.falta:'revisada na tela vermelha');
-  h+=bloco('b3','3 · REPOSIÇÃO — pela falta do estoque',p.reposicao,x=>x.falta==null?'reposição':(x.falta>0?'abaixo do alvo em '+x.falta:'estoque no alvo'));
-  h+=bloco('b4','4 · DEVOLUÇÃO',p.devolucao,()=>'reembalar');
+  h+=bloco('b3','3 · REPOSIÇÃO — pela falta do estoque',p.reposicao,x=>(x.falta==null?'reposição':(x.falta>0?'abaixo do alvo em '+x.falta:'estoque no alvo'))+(x.devolucoes?' · '+x.devolucoes+' de devolução':''));
   h+=bloco('b5','Kit e acessório',p.outros,()=>'');
   if(!h) h='<div class="bloco"><div style="color:var(--muted);font-size:14px">Nada aguardando. A revis&atilde;o ainda n&atilde;o liberou pe&ccedil;as.</div></div>';
   /* As faixas do topo da lista (F6, F7, F8). */

@@ -1,14 +1,16 @@
 /* embalagem_prioridade.js — DONO ÚNICO de "o que a 102 embala primeiro"
  * (spec EMBALAGEM-PRIORIDADE §2 e §3, decisão do dono de 22–23/11/2026).
  *
- * Quatro blocos:
+ * Três blocos:
  *   1 vermelho  DO DIA      SKU com venda de hoje OU DA PRÓXIMA SAÍDA sem peça
  *                           livre (a `falta` do tarja_estoque.js, pela régua do
  *                           prioridade_dia.js; hoje em cima). Toda peça
  *                           aguardando do SKU conta aqui, de qualquer modo.
  *   2 âmbar     PEDIDO DE HOJE   fila modo `hoje` de SKU fora do bloco 1
- *   3 azul      REPOSIÇÃO        fila modo `estoque` de SKU fora do bloco 1
- *   4 roxo      DEVOLUÇÃO        fila modo `devolucao` de SKU fora do bloco 1
+ *   3 azul      REPOSIÇÃO        fila modo `estoque` E `devolucao` de SKU fora
+ *                                do bloco 1, somadas: na mesa são a mesma peça.
+ *                                `devolucoes` diz quantas vieram de devolução.
+ *                                (O bloco 4, roxo, saiu em 30/12/2026.)
  * Kit, acessório e sob medida (modelo sem medida) ficam fora dos blocos.
  *
  * ⚠️ NENHUMA CONTA PRÓPRIA (#12): a falta e o "pedido de hoje" são do
@@ -194,26 +196,27 @@ function montar(db, opcoes){
   catch(e){}
   const precisa = precisaPorSku(db);
 
-  const blocoDe = (modo, extra) => {
+  const blocoDe = (modos, extra) => {
     const out = [];
     for(const g of porSku.values()){
-      if(noDia.has(g.codigo) || !(g.modos[modo] > 0)) continue;
+      const aqui = modos.reduce((t, k) => t + g.modos[k], 0);
+      if(noDia.has(g.codigo) || !(aqui > 0)) continue;
       const s = sku(g.codigo);
       out.push(Object.assign({ codigo:g.codigo, medida:medida(s), cor:s ? s.cor || '' : '',
-        aqui:g.modos[modo], minha:g.minha, sendo:g.sendo, desde:g.desde, ids:g.ids }, extra(g.codigo)));
+        aqui, minha:g.minha, sendo:g.sendo, desde:g.desde, ids:g.ids }, extra(g.codigo, g)));
     }
     out.sort((a, b) => ((b.falta || 0) - (a.falta || 0)) || String(a.desde || '9').localeCompare(String(b.desde || '9')));
     return out;
   };
-  const hoje = blocoDe('hoje', c => { const o = ordem.get(c);
+  const hoje = blocoDe(['hoje'], c => { const o = ordem.get(c);
     return o ? { ordem_pede:o.q || 0, falta:Math.max(0, (o.q || 0) - (o.p || 0)) } : { ordem_pede:0, falta:0 }; });
-  const reposicao = blocoDe('estoque', c => ({ falta:precisa ? (precisa.get(c) || 0) : null }));
-  const devolucao = blocoDe('devolucao', () => ({}));
+  const reposicao = blocoDe(['estoque', 'devolucao'], (c, g) => ({ falta:precisa ? (precisa.get(c) || 0) : null, devolucoes:g.modos.devolucao }));
 
   /* A peça do dia que passa das vendas paradas (17 aqui para 9 vendas) é reposição. */
   for(const [c, n] of excesso){
     const g = porSku.get(c), s = sku(c);
     reposicao.push({ codigo:c, medida:medida(s), cor:s ? s.cor || '' : '', aqui:n, minha:false, sendo:[],
+      devolucoes:Math.min(n, g.modos.devolucao),          // o bipe consome a devolução por último: ela é a que sobra
       desde:g.desde, ids:g.ids, falta:precisa ? (precisa.get(c) || 0) : null });
   }
   reposicao.sort((a, b) => ((b.falta || 0) - (a.falta || 0)) || String(a.desde || '9').localeCompare(String(b.desde || '9')));
@@ -222,7 +225,7 @@ function montar(db, opcoes){
   for(const g of porSku.values()){
     if(noDia.has(g.codigo) || g.aqui > 0 || !g.sendo.length) continue;
     const s = sku(g.codigo);
-    reposicao.push({ codigo:g.codigo, medida:medida(s), cor:s ? s.cor || '' : '', aqui:0, minha:false, sendo:g.sendo,
+    reposicao.push({ codigo:g.codigo, medida:medida(s), cor:s ? s.cor || '' : '', aqui:0, minha:false, sendo:g.sendo, devolucoes:0,
       desde:null, ids:g.ids, falta:precisa ? (precisa.get(g.codigo) || 0) : null });
   }
 
@@ -233,7 +236,8 @@ function montar(db, opcoes){
       aqui:dia.reduce((s, d) => s + d.aqui, 0),
       /* a barra do topo: quantas peças do dia faltam embalar (decisão 1b, 24/11/2026) */
       faltam_embalar:dia.reduce((s, d) => s + d.para_embalar, 0) },
-    hoje, reposicao, devolucao,
+    hoje, reposicao,
+    devolucao:[],          // vazia de propósito: o tablet com a página antiga em cache ainda lê o campo
     outros:[...outros.values()],
     so_reservadas:soReservadas,
     reserva_min:RESERVA.minutos(db)

@@ -54,8 +54,9 @@ const PRIO_CHEIA = { hoje:'2026-12-18', proxima:{ data:'2026-12-21', rotulo:'seg
     { tipo:'coleta', inicio:'08:45', fim:'10:45', da_vez:true, faltam_embalar:7, linhas:DIA.slice(0,5) },
     { tipo:'coleta', inicio:'15:00', fim:'17:00', faltam_embalar:4, linhas:DIA.slice(5) }] },
   hoje:[{ codigo:SKU, medida:'1,40 × 1,60', cor:'CINZA', aqui:1, sendo:[], ids:[1], ordem_pede:2, falta:1 }],
-  reposicao:[{ codigo:'BK100100BEGE', medida:'1,00 × 1,00', cor:'BEGE', aqui:4, sendo:['Rui'], ids:[2], falta:3 }, { codigo:'BKSEMMEDIDA', medida:'', cor:'', aqui:1, sendo:[], ids:[3], falta:null }],
-  devolucao:[{ codigo:'BK120120BRANCO', medida:'1,20 × 1,20', cor:'BRANCO', aqui:1, sendo:[], ids:[4] }], outros:[], so_reservadas:[] };
+  reposicao:[{ codigo:'BK100100BEGE', medida:'1,00 × 1,00', cor:'BEGE', aqui:4, sendo:['Rui'], ids:[2], falta:3 }, { codigo:'BKSEMMEDIDA', medida:'', cor:'', aqui:1, sendo:[], ids:[3], falta:null },
+    { codigo:'BK120120BRANCO', medida:'1,20 × 1,20', cor:'BRANCO', aqui:3, devolucoes:1, sendo:[], ids:[4], falta:0 }],
+  devolucao:[], outros:[], so_reservadas:[] };
 
 async function abrir(browser, aparelho, prio, zoom){
   const ctx = await browser.newContext(typeof aparelho === 'string' ? Object.assign({}, pw.devices[aparelho]) : aparelho);
@@ -156,6 +157,8 @@ async function lados(browser, nome, tela, opts){
   const c1 = await p.textContent('.b1 .cd .m');
   ok('o cartão traz a medida em letra grande', c1 === '1,80 × 1,50', c1);
   ok('SKU sem medida mostra o código no lugar, uma vez só', await p.evaluate(() => { const c = [...document.querySelectorAll('.cd')].find(e => /BKSEMMEDIDA/.test(e.textContent)); return !!c && c.textContent.split('BKSEMMEDIDA').length === 2; }));
+  const bl = await p.evaluate(() => ({ t:[...document.querySelectorAll('#filaLista .bh')].map(e => e.textContent).join('|'), d:([...document.querySelectorAll('.b3 .cd')].find(e => /BK120120BRANCO/.test(e.textContent)) || {}).textContent || '' }));
+  ok('não há bloco de devolução: ela entra na Reposição, num cartão só, dizendo quantas são', !/DEVOLU/i.test(bl.t) && /3aqui/.test(bl.d) && /1 de devolução/.test(bl.d), bl);
   await bipar(p, SKU, 'Enter');            // fora da prioridade: aviso com dois botões
   m = await med(); await foto('2-fora');
   const vis = () => p.evaluate(() => { const r = document.getElementById('scan').getBoundingClientRect(), b = document.getElementById('sessBar').getBoundingClientRect(); return { y:r.top, b:r.bottom, barra:b.bottom, vh:innerHeight }; });
