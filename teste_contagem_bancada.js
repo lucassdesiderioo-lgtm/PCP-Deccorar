@@ -187,7 +187,7 @@ const cAnt = db.prepare('SELECT MAX(id) i FROM correcao').get().i; c('iniciar');
 try{ db.transaction(() => COR.desfazer(db, { id:cAnt, quem:SUP }))(); }catch(e){ recusou = true; }
 eq('...nem a peça sem número', [recusou, naFila('CINZA')], [true, 1]);
 COR.executar(db, { acao:'fila', tipo:'fila', id:db.prepare("SELECT id FROM fila WHERE codigo='CINZA'").get().id, motivo:'x', quem:SUP });
-db.exec("UPDATE bancada_contagem_item SET decidido_em='2020-01-01 00:00:00'"); COR.desfazer(db, { id:db.prepare('SELECT MAX(id) i FROM correcao').get().i, quem:SUP }); eq('...e o desfazer legítimo continua valendo', naFila('CINZA'), 1);
+db.exec("UPDATE bancada_contagem_item SET contado_em='2020-01-01 00:00:00'"); COR.desfazer(db, { id:db.prepare('SELECT MAX(id) i FROM correcao').get().i, quem:SUP }); eq('...e, contada ANTES da correção, o desfazer vale', naFila('CINZA'), 1);
 
 console.log('\n── 5. recontar e substituir ──');
 limpa(); por('CINZA', 5); por('BRANCO', 2); c('iniciar'); digitar('CINZA', 3); digitar('BRANCO', 1); fim();

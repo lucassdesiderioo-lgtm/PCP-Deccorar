@@ -104,7 +104,7 @@ require('./urgencia').aplicar(db, hoje);
   eq('⚠ digitou 7 e bipou o próximo sem Enter: o 7 fica gravado e o bipe segue', [dig(Z), await p.evaluate(() => document.activeElement.getAttribute('data-q'))], [7, B]);
   await q(Z).fill('4'); await q(Z).press('Enter'); await q(Z).focus(); await p.keyboard.press('End'); await p.keyboard.type('XYZ'); await p.keyboard.press('Enter'); await p.waitForTimeout(300);
   eq('o que não se entende avisa, e o número fica', [dig(Z), /NÃO mudou/.test(await txt(p, '#ctMsg'))], [4, true]);
-  await ct('cancelar').click(); await p.fill('#ctScan', ''); await p.locator('#ctScan').focus(); await p.keyboard.type(Z); await p.keyboard.press('Enter'); await p.waitForTimeout(300); await ct('cancelar').click(); await p.waitForTimeout(400);
+  await ct('cancelar').click(); await p.locator('[data-linha="BK001"] [data-ct=mais]').click(); await p.locator('[data-linha="BK001"] [data-ct=menos]').click(); await ct('cancelar').click(); await p.waitForTimeout(300); ok('...nem depois de contar pelo + e −', !!db.prepare("SELECT 1 FROM bancada_contagem WHERE situacao='aberta'").get()); await p.fill('#ctScan', ''); await p.locator('#ctScan').focus(); await p.keyboard.type(Z); await p.keyboard.press('Enter'); await p.waitForTimeout(300); await ct('cancelar').click(); await p.waitForTimeout(400);
   ok('⚠ desistiu de cancelar e seguiu contando: um toque só não cancela', !!db.prepare("SELECT 1 FROM bancada_contagem WHERE situacao='aberta'").get()); await p.locator('#ctScan').focus(); await p.keyboard.type(B); await p.keyboard.press('Enter'); await p.waitForTimeout(300);
   await p.route('**/contagem/contar', async r => { await new Promise(x => setTimeout(x, 300)); await r.continue(); });
   const mais = p.locator('[data-linha="' + B + '"] [data-ct=mais]'); await p.evaluate(() => document.activeElement.blur());
@@ -117,7 +117,7 @@ require('./urgencia').aplicar(db, hoje);
   await p.click('#btConferir'); await p.waitForTimeout(400); eq('reaberta, o digitado continua lá', [await q(Z).inputValue(), await q(B).inputValue()], ['4', '4']);
   for(const [w, h] of [[1080, 810], [810, 1080]]){ await p.setViewportSize({ width:w, height:h }); await p.waitForTimeout(150); eq('a janela não rola de lado em ' + w, [await larga(p), await p.evaluate(() => { const x = document.getElementById('contar'); return x.scrollWidth - x.clientWidth; })], [0, 0]); }
   await p.screenshot({ path:(process.env.FOTO || '/dev/null') + (process.env.FOTO ? '-102.png' : ''), type:'png' }).catch(() => {});
-  await ct('terminar').click(); await p.waitForTimeout(500); ok('os em branco pedem confirmação', /4 SKUs ficaram em branco/.test(await txt(p, '#ctCorpo')), await txt(p, '#ctCorpo'));
+  await ct('terminar').click(); await p.waitForTimeout(500); ok('os em branco pedem confirmação', /3 SKUs ficaram em branco/.test(await txt(p, '#ctCorpo')), await txt(p, '#ctCorpo'));
   await ct('zeros').click(); await p.waitForTimeout(600); ok('o que não bateu e tem numerada pede o bipe', /Bipe as numeradas de: BK150150BEGE/.test(await txt(p, '#ctMsg')), await txt(p, '#ctMsg'));
   await p.keyboard.type(ps[2]); await p.keyboard.press('Enter'); await p.waitForTimeout(500); ok('a só montada é mandada à Revisão', /leve para a Revisão/.test(await txt(p, '#ctMsg')), await txt(p, '#ctMsg'));
   await p.keyboard.type(ps[1]); await p.keyboard.press('Enter'); await p.waitForTimeout(500); ok('a que está na lista ganha ✓', /Nº 2 ✓/.test(await txt(p, '#ctMsg')), await txt(p, '#ctMsg'));

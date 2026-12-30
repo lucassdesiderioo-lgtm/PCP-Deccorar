@@ -84,8 +84,10 @@
       l.style.display = v ? '' : 'none'; if(v) vis++; });
     var nd = document.getElementById('ctNada'); if(nd) nd.hidden = vis > 0;
   }
+  /* Seguiu contando: desistiu de cancelar. */
+  function desarmar(){ if(!CANC) return; CANC = false; var b = corpo.querySelector('[data-ct=cancelar]'); if(b) b.textContent = 'Cancelar a contagem'; }
   function gravar(c, n){
-    var x = achar(c); if(!x) return;
+    var x = achar(c); if(!x) return; desarmar();
     var k = x.codigo; x.contado = n; PEND[k] = (PEND[k] || 0) + 1;
     return pedir('contar', { codigo:k, quantidade:n }).then(function(r){
       PEND[k]--; if(r.erro) FALHOU[k] = 1; else delete FALHOU[k];
@@ -114,7 +116,7 @@
     var serie = window.codigoSerie && window.codigoSerie.eh(v), x = achar(v);
     if(!serie && !x){ if(!soExato && S && S.aberta) filtrar(); return; }
     scan.value = ''; filtrar();
-    var t = Date.now(); if(serie && v === ult && t - ultEm < 700) return; ult = v; ultEm = t; if(CANC){ CANC = false; var bc = corpo.querySelector('[data-ct=cancelar]'); if(bc) bc.textContent = 'Cancelar a contagem'; }
+    var t = Date.now(); if(serie && v === ult && t - ultEm < 700) return; ult = v; ultEm = t; desarmar();
     if(!S || !S.aberta) return diz('O bipe não contou: toque em Começar a contar.');
     if(x){ var l = corpo.querySelector('[data-linha="' + CSS.escape(x.codigo) + '"]'), q = l.querySelector('[data-q]'); l.scrollIntoView({ block:'center' }); q.focus({ preventScroll:true }); q.select(); MSG = { t:x.codigo + ': digite quantas há na mesa.', bom:true }; msg(); som(true); return; }
     pedir('bipar', { codigo:v }).then(function(r){ if(r.erro) return diz(r.erro); diz(r.msg, r.bom); if(achar(String(r.codigo || '').toUpperCase())) acertar(String(r.codigo).toUpperCase()); });
