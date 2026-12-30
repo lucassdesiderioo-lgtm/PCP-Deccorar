@@ -118,6 +118,10 @@ aprovar('CINZA'); eq('2 chegaram depois da contagem: 5 + 2 − 2 = 5', naFila('C
 limpa(); por('CINZA', 3); c('iniciar'); digitar('CINZA', 1); fim();
 db.exec("DELETE FROM fila WHERE id IN (SELECT id FROM fila WHERE codigo='CINZA' ORDER BY id LIMIT 2)");
 eq('a fantasma que já saiu pela Mesa não se cobra da peça contada', [aprovar('CINZA').status, naFila('CINZA')], [200, 1]);
+/* ③ REVISÃO, rodada 2: um SKU sendo embalado sem parar não prende os outros */
+limpa(); por('CINZA', 3); por('PRETO', 2); c('iniciar'); digitar('CINZA', 2); digitar('PRETO', 1); ch('POST', '/api/montagem/reservar', { codigo:'CINZA' }, RUI); r = fim();
+eq('o SKU a recontar fica aberto sozinho, e os outros vão para a aprovação', [r.body.recontar, r.body.aguardando, pend()[0].itens.map(i => i.codigo), r.body.situacao.aberta.parcial, r.body.situacao.aberta.itens.map(i => i.codigo)], [['CINZA'], 1, ['PRETO'], true, ['CINZA']]);
+db.exec('DELETE FROM embalagem_reserva'); eq('...o que saiu para aprovação se aprova', aprovar('PRETO').status, 200); digitar('CINZA', 2); fim(); eq('...e o recontado vai depois', it('CINZA').saem, 1);
 limpa(); c('iniciar'); por('BRANCO', 1);
 r = fim(); eq('o SKU em branco cuja peça chegou no meio não vira peça a menos', [r.body.aguardando, r.body.recontar, naFila('BRANCO')], [0, [], 1]);
 limpa(); por('BRANCO', 2); c('iniciar'); por('BRANCO', 1);
@@ -177,6 +181,13 @@ const lf = db.prepare("SELECT id FROM fila WHERE codigo='BEGE'").get().id, corr 
 c('iniciar'); digitar('BEGE', 1); fim(); bipar(10); todas(); fim(); aprovar('BEGE'); eq('a tirada pela Mesa voltou pela contagem', naFila('BEGE'), 1);
 let recusou = false; try{ db.transaction(() => COR.desfazer(db, { id:db.prepare('SELECT MAX(id) i FROM correcao').get().i, motivo:'x', quem:SUP }))(); }catch(e){ recusou = true; }
 eq('⚠ desfazer a correção depois disso não duplica a linha', [recusou, naFila('BEGE')], [true, 1]);
+
+limpa(); por('CINZA', 1); COR.executar(db, { acao:'fila', tipo:'fila', id:db.prepare("SELECT id FROM fila WHERE codigo='CINZA'").get().id, motivo:'x', quem:SUP });
+const cAnt = db.prepare('SELECT MAX(id) i FROM correcao').get().i; c('iniciar'); digitar('CINZA', 1); fim(); aprovar('CINZA'); recusou = false;
+try{ db.transaction(() => COR.desfazer(db, { id:cAnt, quem:SUP }))(); }catch(e){ recusou = true; }
+eq('...nem a peça sem número', [recusou, naFila('CINZA')], [true, 1]);
+COR.executar(db, { acao:'fila', tipo:'fila', id:db.prepare("SELECT id FROM fila WHERE codigo='CINZA'").get().id, motivo:'x', quem:SUP });
+db.exec("UPDATE bancada_contagem_item SET decidido_em='2020-01-01 00:00:00'"); COR.desfazer(db, { id:db.prepare('SELECT MAX(id) i FROM correcao').get().i, quem:SUP }); eq('...e o desfazer legítimo continua valendo', naFila('CINZA'), 1);
 
 console.log('\n── 5. recontar e substituir ──');
 limpa(); por('CINZA', 5); por('BRANCO', 2); c('iniciar'); digitar('CINZA', 3); digitar('BRANCO', 1); fim();

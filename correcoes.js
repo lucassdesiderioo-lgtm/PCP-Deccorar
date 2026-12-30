@@ -557,6 +557,12 @@ const ACOES = {
          linhas da mesma peca, e a segunda nunca sairia da fila (30/12/2026). */
       if(a.fila.revisao_id != null && db.prepare('SELECT 1 FROM fila WHERE revisao_id=?').get(a.fila.revisao_id))
         throw erro(409, 'esta persiana já voltou à lista da Embalagem por uma contagem da mesa — não há o que devolver');
+      /* A sem numero nao diz qual e: basta uma ter ENTRADO por contagem depois
+         desta correcao para o desfazer dobrar a peca. */
+      let entrou = [];
+      try{ entrou = db.prepare("SELECT resultado r FROM bancada_contagem_item WHERE codigo=? AND estado='aprovado' AND decidido_em>=?").all(String(a.fila.codigo).toUpperCase(), c.criado_em); }catch(e){ if(!/no such table/.test(e.message)) throw e; }
+      if(entrou.some(x => (JSON.parse(x.r || '{}').entraram || []).some(y => !y.r)))
+        throw erro(409, 'uma contagem da mesa já devolveu ' + a.fila.codigo + ' à lista depois desta correção: conte a mesa de novo em vez de desfazer');
       const campos = Object.keys(a.fila);
       db.prepare('INSERT INTO fila (' + campos.join(',') + ') VALUES (' + campos.map(() => '?').join(',') + ')')
         .run(campos.map(k => a.fila[k]));

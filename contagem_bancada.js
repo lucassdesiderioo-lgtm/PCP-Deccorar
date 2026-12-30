@@ -224,7 +224,18 @@ function terminar(db, confirmaBrancos, quem){
        vale e a de agora, senao ele pediria recontagem para sempre. */
     if(recontar.length){ recontar.forEach(k => { ini[k] = fotografar(l[k] || [], pr); }); db.prepare('UPDATE bancada_contagem SET foto=? WHERE id=?').run(S(ini), c.id); }
     anotar(db, c, quem);
-    if(bipar.length || recontar.length) return { aguardando:0, bipar, recontar, situacao:situacao(db) };
+    if(bipar.length || (recontar.length && !difs.length)) return { aguardando:0, bipar, recontar, situacao:situacao(db) };
+    /* ⚠️ SO O QUE FALTA RECONTAR FICA ABERTO (③ REVISAO, rodada 2): um SKU sendo
+       embalado sem parar prendia a contagem inteira. O decidido vai para uma
+       contagem propria, terminada agora; esta continua so com o resto. */
+    const era = c.parcial;
+    if(recontar.length){
+      const novo = db.prepare(`INSERT INTO bancada_contagem (parcial, foto, pessoas, iniciada_em, iniciada_por, iniciada_por_id)
+        SELECT parcial, foto, pessoas, iniciada_em, iniciada_por, iniciada_por_id FROM bancada_contagem WHERE id=?`).run(c.id).lastInsertRowid;
+      difs.forEach(x => db.prepare('UPDATE bancada_contagem_item SET contagem_id=? WHERE id=?').run(novo, x.i.id));
+      db.prepare('UPDATE bancada_contagem SET parcial=1 WHERE id=?').run(c.id);
+      c.id = novo;
+    }
 
     let ag = 0;
     for(const { i, dif } of difs){
@@ -237,7 +248,7 @@ function terminar(db, confirmaBrancos, quem){
     db.prepare("SELECT id FROM bancada_contagem WHERE situacao='aguardando' AND id<>?").all(c.id).forEach(x => fecharSe(db, x.id, 'substituida'));
     /* A conferencia antiga, por bipe, que esperava decisao: confirmada depois
        desta, tiraria a mesma peca duas vezes. */
-    if(!c.parcial) db.prepare("UPDATE bancada_conferencia SET situacao='substituida' WHERE local='embalagem' AND situacao='aguardando'").run();
+    if(!era) db.prepare("UPDATE bancada_conferencia SET situacao='substituida' WHERE local='embalagem' AND situacao='aguardando'").run();
     return { aguardando:ag, bipar, recontar, situacao:situacao(db) };
   })();
 }

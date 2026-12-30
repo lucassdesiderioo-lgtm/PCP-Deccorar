@@ -114,7 +114,7 @@
     var serie = window.codigoSerie && window.codigoSerie.eh(v), x = achar(v);
     if(!serie && !x){ if(!soExato && S && S.aberta) filtrar(); return; }
     scan.value = ''; filtrar();
-    var t = Date.now(); if(serie && v === ult && t - ultEm < 700) return;   // bipar o SKU de novo so leva ao campo ult = v; ultEm = t; CANC = false;
+    var t = Date.now(); if(serie && v === ult && t - ultEm < 700) return; ult = v; ultEm = t; if(CANC){ CANC = false; var bc = corpo.querySelector('[data-ct=cancelar]'); if(bc) bc.textContent = 'Cancelar a contagem'; }
     if(!S || !S.aberta) return diz('O bipe não contou: toque em Começar a contar.');
     if(x){ var l = corpo.querySelector('[data-linha="' + CSS.escape(x.codigo) + '"]'), q = l.querySelector('[data-q]'); l.scrollIntoView({ block:'center' }); q.focus({ preventScroll:true }); q.select(); MSG = { t:x.codigo + ': digite quantas há na mesa.', bom:true }; msg(); som(true); return; }
     pedir('bipar', { codigo:v }).then(function(r){ if(r.erro) return diz(r.erro); diz(r.msg, r.bom); if(achar(String(r.codigo || '').toUpperCase())) acertar(String(r.codigo).toUpperCase()); });
@@ -147,7 +147,7 @@
     if(k === 'bipadas'){ som(true); MSG = null; msg(); return acertar(c); }
     if(k === 'terminar' || k === 'zeros'){
       if(r.bipar.length || r.recontar.length){ desenhar(); scan.value = ''; filtrar();
-        diz((r.recontar.length ? 'Conte de novo: ' + r.recontar.join(', ') + '. ' : '') + (r.bipar.length ? 'Bipe as numeradas de: ' + r.bipar.join(', ') + '. ' : '') + 'Depois toque em Terminei de novo.');
+        diz((r.recontar.length ? 'Conte de novo: ' + r.recontar.join(', ') + '. ' : '') + (r.bipar.length ? 'Bipe as numeradas de: ' + r.bipar.join(', ') + '. ' : '') + (r.aguardando ? 'O resto já foi para aprovação. ' : '') + 'Depois toque em Terminei de novo.');
         var p = corpo.querySelector('[data-linha="' + CSS.escape((r.bipar[0] || r.recontar[0])) + '"]'); if(p) p.scrollIntoView({ block:'center' }); return foco(); }
       FIM = r.aguardando;
     } else FIM = null;

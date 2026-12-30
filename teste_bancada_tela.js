@@ -104,6 +104,8 @@ require('./urgencia').aplicar(db, hoje);
   eq('⚠ digitou 7 e bipou o próximo sem Enter: o 7 fica gravado e o bipe segue', [dig(Z), await p.evaluate(() => document.activeElement.getAttribute('data-q'))], [7, B]);
   await q(Z).fill('4'); await q(Z).press('Enter'); await q(Z).focus(); await p.keyboard.press('End'); await p.keyboard.type('XYZ'); await p.keyboard.press('Enter'); await p.waitForTimeout(300);
   eq('o que não se entende avisa, e o número fica', [dig(Z), /NÃO mudou/.test(await txt(p, '#ctMsg'))], [4, true]);
+  await ct('cancelar').click(); await p.fill('#ctScan', ''); await p.locator('#ctScan').focus(); await p.keyboard.type(Z); await p.keyboard.press('Enter'); await p.waitForTimeout(300); await ct('cancelar').click(); await p.waitForTimeout(400);
+  ok('⚠ desistiu de cancelar e seguiu contando: um toque só não cancela', !!db.prepare("SELECT 1 FROM bancada_contagem WHERE situacao='aberta'").get()); await p.locator('#ctScan').focus(); await p.keyboard.type(B); await p.keyboard.press('Enter'); await p.waitForTimeout(300);
   await p.route('**/contagem/contar', async r => { await new Promise(x => setTimeout(x, 300)); await r.continue(); });
   const mais = p.locator('[data-linha="' + B + '"] [data-ct=mais]'); await p.evaluate(() => document.activeElement.blur());
   for(let i = 0; i < 4; i++){ await mais.click(); await p.waitForTimeout(120); } await p.waitForTimeout(1500);
