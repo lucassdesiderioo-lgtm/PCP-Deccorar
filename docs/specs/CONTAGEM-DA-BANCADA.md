@@ -1,6 +1,8 @@
 # CONTAGEM-DA-BANCADA — contar a mesa da Embalagem por SKU, com aprovação
 
-> **STATUS — 30/12/2026: RASCUNHO, esperando a aprovação do dono. Nada construído.**
+> **STATUS — 30/12/2026: APROVADA PELO DONO** (*"Aprovo, pode seguir"*) · **construída
+> em 30/12/2026, falta subir** · `teste_contagem_bancada.js` (69) e `teste_bancada_tela.js`
+> (53) · cartão R-BAN-04 em `docs/regras/estoque.md`; linha em `docs/DECISOES.md`.
 > Tipo: `REGRA` · risco 🔴 (mexe na fila da Embalagem e no schema; **não mexe em
 > saldo**) · uma fase só.
 >
@@ -11,7 +13,18 @@
 > 3. substitui a conferência por bipe da mesa da Embalagem — *"sim"*. A do carrinho
 >    da Revisão (101) fica como está.
 >
-> Falta responder: os três pontos do §8.
+> Os três pontos do §8 foram aprovados como recomendados.
+>
+> **O que mudou na construção** (vale o que está aqui):
+> - a contagem tem dono próprio, `contagem_bancada.js`; o `bancada_conferencia.js` fica
+>   com o carrinho da 101 e com a decisão da conferência antiga que esperava no deploy;
+> - **só reconta o SKU que não bateu**: a lista que mudou num SKU que bateu não pede nada;
+> - a peça na mão de quem embala pode ficar fora da contagem: o SKU bate assim mesmo;
+> - o bipe das numeradas é pedido em todo SKU que já teve etiqueta numerada, e não só no
+>   que tem numerada na lista: a já embalada contada por engano aparece ali;
+> - a 401 avisa quando houve revisão do SKU depois da contagem (a peça a mais pode ter
+>   sido levada à Revisão nesse meio, e entraria duas vezes);
+> - o Supervisor não manda recontar com uma contagem nova já aberta: ela substitui a dele.
 
 ---
 
@@ -108,7 +121,7 @@ Contar é `embalagem.executar`. Aprovar é `producao.corrigir` (Supervisor, sens
 ⚠️ Essa chave nasceu só para o Admin Geral: **os Supervisores só aprovam depois que o
 dono a marcar na tela de Acessos** (901).
 
-## 8. Falta o dono decidir
+## 8. O que o dono decidiu na aprovação (30/12/2026, como recomendado)
 
 1. **A numerada que nunca passou pela Revisão** entra com a aprovação, ou vai para a
    Revisão? Recomendação: **vai para a Revisão**. Ali não há dúvida, o sistema sabe.

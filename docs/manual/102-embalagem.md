@@ -2,8 +2,8 @@
 tela: 102
 titulo: Embalagem
 situacao: rascunho
-atualizada_em: 2026-12-29
-cartoes: R-EMB-01, R-EMB-02, R-EMB-03, R-EMB-04, R-EMB-05, R-EMB-06, R-EMB-07, R-EMB-08, R-EMB-09, R-EMB-10, R-EST-02, R-EST-05, R-KIT-03, R-TEM-01, R-EMB-11, R-EMB-12, R-EMB-13, R-BAN-01, R-BAN-03
+atualizada_em: 2026-12-30
+cartoes: R-EMB-01, R-EMB-02, R-EMB-03, R-EMB-04, R-EMB-05, R-EMB-06, R-EMB-07, R-EMB-08, R-EMB-09, R-EMB-10, R-EST-02, R-EST-05, R-KIT-03, R-TEM-01, R-EMB-11, R-EMB-12, R-EMB-13, R-BAN-01, R-BAN-03, R-BAN-04
 parametros: kit_codigo = Código do kit de instalação, emb_minimo_seg = Tempo mínimo da embalagem (segundos)
 ---
 
@@ -52,3 +52,4 @@ parametros: kit_codigo = Código do kit de instalação, emb_minimo_seg = Tempo 
 - 29/12/2026 — A atrasada do vermelho é a mesma da Etiqueta de Venda: a venda de uma coleta que já passou, mesmo sem data de despacho, aparece no grupo das atrasadas; a venda marcada numa coleta de hoje fica no grupo dessa coleta.
 - 29/12/2026 — O título do grupo das atrasadas diz "a saída já passou", porque ali também entra a venda sem data de despacho.
 - 29/12/2026 — No ar: as atrasadas da lista são as mesmas da Etiqueta de Venda.
+- 30/12/2026 — O botão "Conferir a bancada" virou "Contar a bancada": aparecem todos os SKUs de persiana e você digita quantas há na mesa esperando embalar. O que não bater vai para outra pessoa aprovar; aprovada, a peça a menos sai da lista e a peça a mais entra. O estoque não muda.
