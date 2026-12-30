@@ -42,7 +42,7 @@ module.exports = function(app, db){
   app.post(P + '/iniciar', (req, res) => fazer(res, 'começar a contagem', () => K.iniciar(db, QUEM.pessoa(req))));
   app.post(P + '/contar', (req, res) => fazer(res, 'gravar a quantidade', () => K.contar(db, corpo(req).codigo, corpo(req).quantidade, QUEM.pessoa(req))));
   app.post(P + '/bipar', (req, res) => fazer(res, 'bipar', () => K.bipar(db, corpo(req).codigo, QUEM.pessoa(req))));
-  app.post(P + '/bipadas', (req, res) => fazer(res, 'fechar os bipes', () => K.bipadas(db, corpo(req).codigo, QUEM.pessoa(req))));
+  app.post(P + '/bipadas', (req, res) => fazer(res, 'fechar os bipes', () => K.bipadas(db, corpo(req).codigo, corpo(req).sem_numero, QUEM.pessoa(req))));
   app.post(P + '/terminar', (req, res) => fazer(res, 'terminar a contagem', () => K.terminar(db, corpo(req).brancos === true, QUEM.pessoa(req))));
   app.post(P + '/cancelar', (req, res) => fazer(res, 'cancelar a contagem', () => { const s = K.cancelar(db); auditar(req, 'contagem_cancelada', 'Mesa da Embalagem'); return s; }));
   /* O tablet com a pagina de antes: o botao dele ainda le e ainda toca aqui. */

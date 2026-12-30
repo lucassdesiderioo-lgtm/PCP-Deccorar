@@ -123,8 +123,15 @@ r = fim(); eq('o SKU em branco cuja peça chegou no meio não vira peça a menos
 limpa(); por('BRANCO', 2); c('iniciar'); por('BRANCO', 1);
 r = fim(); eq('em branco, com peça antes e peça chegando: reconta', r.body.recontar, ['BRANCO']); c('cancelar');
 /* a peça na mão de quem embala */
-limpa(); por('CINZA', 3); ch('POST', '/api/montagem/reservar', { codigo:'CINZA' }, RUI); c('iniciar'); digitar('CINZA', 2); r = fim();
-eq('a que está sendo embalada pode ficar fora da contagem: bate', [r.body.aguardando, r.body.recontar], [0, []]);
+const pega = () => ch('POST', '/api/montagem/reservar', { codigo:'CINZA' }, RUI), larga = () => db.exec('DELETE FROM embalagem_reserva');
+limpa(); por('CINZA', 3); pega(); c('iniciar'); digitar('CINZA', 3); r = fim();
+eq('a que está na mão de quem embala se conta junto: bate', [r.body.aguardando, r.body.recontar], [0, []]);
+limpa(); por('CINZA', 3); pega(); c('iniciar'); digitar('CINZA', 2); larga(); r = fim();
+eq('⚠ estava na mão ao digitar e voltou à mesa: reconta, e não tira peça que existe', [r.body.aguardando, r.body.recontar], [0, ['CINZA']]); c('cancelar');
+limpa(); por('CINZA', 3); c('iniciar'); digitar('CINZA', 2); pega(); r = fim();
+eq('⚠ peça na mão no "Terminei" não esconde a fantasma: reconta', r.body.recontar, ['CINZA']);
+larga(); digitar('CINZA', 2); fim(); eq('...e recontada com a mão livre, aparece', it('CINZA').saem, 1);
+limpa(); por('CINZA', 3); pega(); c('iniciar'); larga(); r = fim(); eq('em branco, com peça na mão no começo: reconta', r.body.recontar, ['CINZA']); c('cancelar');
 limpa(); por('CINZA', 2); c('iniciar'); digitar('CINZA', 0); fim(); ch('POST', '/api/montagem/reservar', { codigo:'CINZA' }, RUI);
 r = aprovar('CINZA'); eq('⚠ a reservada não sai: o SKU continua esperando, e nada dele muda', [r.status, r.body.ficaram, naFila('CINZA'), it('CINZA').saem], [200, ['CINZA'], 2, 2]);
 ch('POST', '/api/montagem/cancelar', { codigo:'CINZA', segundos:1 }, RUI); db.exec('DELETE FROM embalagem_reserva');
@@ -135,28 +142,41 @@ limpa(); for(const i of [0, 1, 2]){ montar(i); revisar(i); } por('BEGE', 2);
 c('iniciar'); digitar('BEGE', 5); r = fim(); eq('bateu: ninguém bipa nada', [r.body.aguardando, r.body.bipar], [0, []]);
 c('iniciar'); digitar('BEGE', 3); r = fim();
 eq('não bateu e há numeradas: pede para bipar', [r.body.bipar, r.body.aguardando], [['BEGE'], 0]);
+const todas = (q) => c('bipadas', { codigo:'BEGE', sem_numero:q === undefined ? ch('GET', R, {}, ANA).body.aberta.itens.find(i => i.codigo === 'BEGE').sem_numero : q });
 const bipar = (i, codigo) => c('bipar', { codigo:codigo || ps[i] });
 bipar(0); eq('bipar a mesma duas vezes não conta em dobro', [bipar(0).body.bom, ch('GET', R, {}, ANA).body.aberta.itens.find(i => i.codigo === 'BEGE').bipadas.length], [false, 1]);
-bipar(1); c('bipadas', { codigo:'BEGE' }); r = fim(); eq('bipadas as que existem, vai para aprovação', r.body.aguardando, 1);
+bipar(1); todas(); r = fim(); eq('bipadas as que existem, vai para aprovação', r.body.aguardando, 1);
 eq('...saem a Nº 3 e uma sem número', [it('BEGE').saem, it('BEGE').series_saem.length], [2, 1]);
 aprovar('BEGE'); eq('...sai exatamente a que não foi bipada', [sit(0), sit(1), sit(2), naFila('BEGE')], ['revisada','revisada','retirada',3]);
 eq('...e a retirada não embala', embalar({ codigo:ps[2] }).status, 409);
 /* a retirada aparece: já foi revisada, e entra com a aprovação */
-c('iniciar'); digitar('BEGE', 4); fim(); [0, 1, 2].forEach(i => bipar(i)); c('bipadas', { codigo:'BEGE' }); fim();
+c('iniciar'); digitar('BEGE', 4); fim(); [0, 1, 2].forEach(i => bipar(i)); todas(); fim();
 eq('a numerada já revisada que reapareceu entra', [it('BEGE').entram, it('BEGE').series_entram.length], [1, 1]);
 aprovar('BEGE'); eq('...ligada à revisão dela, e embala pela etiqueta', [naFila('BEGE'), sit(2), embalar({ codigo:ps[2] }).status, sit(2)], [4, 'revisada', 200, 'embalada']);
 /* a nunca revisada e a já embalada nunca entram */
 montar(3); c('iniciar'); digitar('BEGE', 5); fim(); [0, 1].forEach(i => bipar(i));
 r = bipar(3); ok('a só montada: vai para a Revisão', r.body.bom === false && /Revisão/.test(r.body.msg), r.body);
 r = bipar(2); ok('a já embalada: vai para o estoque', r.body.bom === false && /já foi embalada/.test(r.body.msg), r.body);
-c('bipadas', { codigo:'BEGE' }); r = fim();
+todas(); r = fim();
 eq('...e nenhuma das duas entra: 5 contadas − 2 = as 3 da lista', [r.body.aguardando, naFila('BEGE'), sit(2), sit(3)], [0, 3, 'embalada', 'montada']);
-limpa(); montar(4); revisar(4); montar(5); revisar(5); c('iniciar'); digitar('BEGE', 1); fim(); bipar(4); bipar(5); c('bipadas', { codigo:'BEGE' });
+limpa(); montar(4); revisar(4); montar(5); revisar(5); c('iniciar'); digitar('BEGE', 1); fim(); bipar(4); bipar(5); todas();
 r = fim(); eq('bipou mais numeradas do que contou: pede para contar de novo', [r.body.recontar, r.body.aguardando], [['BEGE'], 0]);
 eq('digitar de novo zera os bipes', digitar('BEGE', 0).body.aberta.itens.find(i => i.codigo === 'BEGE').bipadas, []);
 r = fim(); eq('contou zero: não há o que bipar, e as duas saem', [r.body.bipar, it('BEGE').saem], [[], 2]);
 eq('etiqueta de tecido é recusada', (c('iniciar'), bipar(0, cod('TC', 1)).status), 400);
 eq('numerada de SKU que não pediu bipe avisa', bipar(4).body.bom, false); c('cancelar');
+
+/* ③ REVISÃO: a numerada esquecida no bipe não vira "peça sem número" calada */
+limpa(); for(const i of [6, 7, 8]){ montar(i); revisar(i); } c('iniciar'); digitar('BEGE', 2); fim(); bipar(6);
+r = c('bipadas', { codigo:'BEGE' }); eq('contou 2 e bipou 1: pergunta se há 1 sem número', [r.status, r.body.motivo, r.body.sem_numero], [409, 'sem_numero', 1]);
+bipar(7); eq('...bipou a esquecida: nada a perguntar', c('bipadas', { codigo:'BEGE' }).status, 200); fim(); eq('...e sai só a que falta', [it('BEGE').saem, it('BEGE').entram], [1, 0]);
+limpa(); montar(9); c('iniciar'); digitar('BEGE', 1); fim(); r = todas(1); fim();
+eq('peça "sem número" com numerada do SKU por revisar: a 401 avisa', [it('BEGE').entram, it('BEGE').por_revisar], [1, 1]);
+limpa(); montar(10); revisar(10); const COR = require('./correcoes'); COR.garantirSchema(db);
+const lf = db.prepare("SELECT id FROM fila WHERE codigo='BEGE'").get().id, corr = COR.executar(db, { acao:'fila', tipo:'fila', id:lf, motivo:'não estava', quem:SUP });
+c('iniciar'); digitar('BEGE', 1); fim(); bipar(10); todas(); fim(); aprovar('BEGE'); eq('a tirada pela Mesa voltou pela contagem', naFila('BEGE'), 1);
+let recusou = false; try{ db.transaction(() => COR.desfazer(db, { id:db.prepare('SELECT MAX(id) i FROM correcao').get().i, motivo:'x', quem:SUP }))(); }catch(e){ recusou = true; }
+eq('⚠ desfazer a correção depois disso não duplica a linha', [recusou, naFila('BEGE')], [true, 1]);
 
 console.log('\n── 5. recontar e substituir ──');
 limpa(); por('CINZA', 5); por('BRANCO', 2); c('iniciar'); digitar('CINZA', 3); digitar('BRANCO', 1); fim();

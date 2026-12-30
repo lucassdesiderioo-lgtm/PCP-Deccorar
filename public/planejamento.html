@@ -827,6 +827,8 @@ function epCorrigir(){
         const f=[]; if(i.saem) f.push('<b style="color:#ff8a80">'+(i.saem===1?'sai 1':'saem '+i.saem)+'</b>'+(i.series_saem.length?' ('+epEsc(i.series_saem.join(', '))+')':''));
         if(i.entram) f.push('<b style="color:#6fdc8c">'+(i.entram===1?'entra 1':'entram '+i.entram)+'</b>'+(i.series_entram.length?' ('+epEsc(i.series_entram.join(', '))+')':''));
         if(i.sem_numero_entram) f.push('<span class="sub">⚠ confira na mesa se '+(i.sem_numero_entram===1?'a peça foi revisada':'as peças foram revisadas')+'</span>');
+        if(i.por_revisar) f.push('<span class="sub" style="color:#ff8a80">há '+i.por_revisar+' numerada(s) deste SKU que ainda não passou pela Revisão: veja se não é ela</span>');
+        if(i.series_saem.length&&i.sem_numero_entram) f.push('<span class="sub" style="color:#ff8a80">sai numerada e entra sem número: na dúvida, mande recontar</span>');
         if(i.revisadas_depois) f.push('<span class="sub" style="color:#ff8a80">'+i.revisadas_depois+' revisada(s) depois da contagem: se é a mesma peça, mande recontar</span>');
         if(i.fora.length) f.push('<span class="sub">contadas e fora da lista: '+epEsc(i.fora.join(', '))+'</span>');
         return '<tr><td class="l"><b>'+epEsc(i.codigo)+'</b></td><td>'+i.lista+'</td><td>'+i.contado+'</td><td class="l">'+f.join('<br>')+'</td><td style="white-space:nowrap">'+(x.pode_aprovar?'<button data-ep="ctSim" data-id="'+x.id+'" data-sku="'+epEsc(i.codigo)+'">Aprovar</button> <button class="ghost" data-ep="ctRec" data-id="'+x.id+'" data-sku="'+epEsc(i.codigo)+'">Recontar</button>':'')+'</td></tr>'; }).join('')+'</tbody></table></div>'+

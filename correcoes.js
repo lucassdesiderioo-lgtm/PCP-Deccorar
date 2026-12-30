@@ -553,6 +553,10 @@ const ACOES = {
       if(db.prepare('SELECT 1 FROM fila WHERE id=?').get(c.alvo_id))
         throw erro(409, 'o número #' + c.alvo_id + ' da fila já está ocupado por outra linha: devolver por cima ' +
                         'apagaria o que está lá');
+      /* A persiana numerada que a contagem da mesa ja devolveu (R-BAN-04): duas
+         linhas da mesma peca, e a segunda nunca sairia da fila (30/12/2026). */
+      if(a.fila.revisao_id != null && db.prepare('SELECT 1 FROM fila WHERE revisao_id=?').get(a.fila.revisao_id))
+        throw erro(409, 'esta persiana já voltou à lista da Embalagem por uma contagem da mesa — não há o que devolver');
       const campos = Object.keys(a.fila);
       db.prepare('INSERT INTO fila (' + campos.join(',') + ') VALUES (' + campos.map(() => '?').join(',') + ')')
         .run(campos.map(k => a.fila[k]));

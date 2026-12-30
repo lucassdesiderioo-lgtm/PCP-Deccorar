@@ -53,13 +53,13 @@
   function extra(x){
     var h = x.aviso ? '<div style="margin-top:6px;padding:8px 10px;border-radius:8px;background:#fff4e0;color:#8a5200;font-weight:700">' + esc(x.aviso) + '</div>' : '';
     if(x.pede_bipe || x.bipado) h += '<div style="margin-top:6px;padding:10px;border-radius:8px;background:#fff4e0"><b>' + (x.bipado ? 'Numeradas bipadas ✓' : 'Não bateu. Bipe aqui em cima cada persiana numerada deste SKU que está na mesa.') + '</b><div style="margin:6px 0">' + (x.bipadas.length ? x.bipadas.map(function(r){ return '<span style="display:inline-block;margin:2px 4px 2px 0;padding:4px 8px;border-radius:8px;background:#fff">' + esc(r) + '</span>'; }).join('') : 'Nenhuma bipada.') + '</div>'
-      + (x.bipado ? '' : '<button type="button" data-ct="bipadas" data-c="' + esc(x.codigo) + '" style="' + G + '">' + (x.bipadas.length ? 'Bipei todas' : 'Não há nenhuma com número') + '</button>') + '</div>';
+      + (x.bipado ? '' : '<button type="button" data-ct="bipadas" data-c="' + esc(x.codigo) + '" style="' + G + '">' + (x.sem_numero ? 'Pronto: ' + (x.sem_numero === 1 ? 'há 1 SEM número' : 'há ' + x.sem_numero + ' SEM número') : 'Bipei todas') + '</button>') + '</div>';
     return h; }
   function desenhar(){
     var a = S && S.aberta, h = ''; msg();
     if(!S) h = '<p>Não deu para carregar. Feche e tente de novo.</p>';
     else if(a){
-      h = '<p style="font-size:16px;margin:6px 0 10px">Digite quantas há <b>na mesa, esperando embalar</b>. Não conte a que já foi embalada nem a que espera a Revisão. <b id="ctConta">' + porContar() + '</b></p>'
+      h = '<p style="font-size:16px;margin:6px 0 10px">Digite quantas há <b>na mesa, esperando embalar</b>, contando junto a que alguém está embalando agora. Não conte a que já foi embalada nem a que espera a Revisão. <b id="ctConta">' + porContar() + '</b></p>'
         + '<div id="ctLinhas">' + a.itens.map(linha).join('') + '</div><p id="ctNada" hidden>Nenhum SKU com esse texto.</p>'
         + (BRANCOS ? '<div style="margin-top:14px;padding:12px;border-radius:10px;background:#fff4e0"><b>' + (BRANCOS.length === 1 ? '1 SKU ficou em branco e conta como zero:' : BRANCOS.length + ' SKUs ficaram em branco e contam como zero:') + '</b><div style="margin:6px 0;overflow-wrap:anywhere">' + esc(BRANCOS.join(', ')) + '</div><button type="button" data-ct="zeros" style="' + V + '">Sim, não há nenhuma na mesa</button> <button type="button" data-ct="voltar" style="' + G + '">Voltar e contar</button></div>'
           : '<div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:16px"><button type="button" data-ct="terminar" style="' + V + '">Terminei de contar</button><button type="button" data-ct="cancelar" style="' + B + 'border:1px solid #c62828;background:#fff;color:#c62828">' + (CANC ? 'Toque de novo para cancelar' : 'Cancelar a contagem') + '</button></div>');
@@ -92,10 +92,18 @@
       if(r.erro){ diz(x.codigo + ': ' + r.erro); var q = corpo.querySelector('[data-q="' + CSS.escape(x.codigo) + '"]'); if(q) q.style.borderColor = '#c62828'; return false; }
       acertar(c); return true; });
   }
+  function conhece(v){ return !!(achar(v) || (window.codigoSerie && window.codigoSerie.eh(v))); }
   /* O que saiu do campo da quantidade. Devolve o bipe, se era um. */
   function sair(q){
     var c = q.getAttribute('data-q').toUpperCase(), x = achar(c), v = q.value.trim(); if(!x) return null;
-    if(/[A-Za-z]/.test(v) || v.replace(/\D/g, '').length > 3){ q.value = x.contado == null ? '' : x.contado; return v; }
+    if(/[A-Za-z]/.test(v) || v.replace(/\D/g, '').length > 3){
+      /* Digitou "3" e ja bipou o proximo: "3BK150150BEGE" (③ REVISAO). O numero se
+         grava e o bipe segue; o que nao se entende avisa, em vez de sumir. */
+      var u = v.toUpperCase(), m = conhece(u) ? null : [1, 2, 3].map(function(n){ return [u.slice(0, n), u.slice(n)]; }).filter(function(y){ return /^\d+$/.test(y[0]) && conhece(y[1]); })[0];
+      if(m){ q.value = +m[0]; if(+m[0] !== x.contado) gravar(c, +m[0]); return m[1]; }
+      q.value = x.contado == null ? '' : x.contado;
+      if(!conhece(u)){ diz('Não entendi "' + v + '" em ' + x.codigo + ': a quantidade NÃO mudou. Digite de novo.'); return null; }
+      return v; }
     if(v === ''){ q.value = x.contado == null ? '' : x.contado; return null; }
     if(!/^\d+$/.test(v)){ q.style.borderColor = '#c62828'; diz('A quantidade de ' + x.codigo + ' tem que ser um número inteiro.'); return null; }
     if(+v !== x.contado){ MSG = null; msg(); gravar(c, +v); }
@@ -106,7 +114,7 @@
     var serie = window.codigoSerie && window.codigoSerie.eh(v), x = achar(v);
     if(!serie && !x){ if(!soExato && S && S.aberta) filtrar(); return; }
     scan.value = ''; filtrar();
-    var t = Date.now(); if(v === ult && t - ultEm < 700) return; ult = v; ultEm = t; CANC = false;
+    var t = Date.now(); if(serie && v === ult && t - ultEm < 700) return;   // bipar o SKU de novo so leva ao campo ult = v; ultEm = t; CANC = false;
     if(!S || !S.aberta) return diz('O bipe não contou: toque em Começar a contar.');
     if(x){ var l = corpo.querySelector('[data-linha="' + CSS.escape(x.codigo) + '"]'), q = l.querySelector('[data-q]'); l.scrollIntoView({ block:'center' }); q.focus({ preventScroll:true }); q.select(); MSG = { t:x.codigo + ': digite quantas há na mesa.', bom:true }; msg(); som(true); return; }
     pedir('bipar', { codigo:v }).then(function(r){ if(r.erro) return diz(r.erro); diz(r.msg, r.bom); if(achar(String(r.codigo || '').toUpperCase())) acertar(String(r.codigo).toUpperCase()); });
@@ -120,7 +128,9 @@
   function fechar(){ scan.value = ''; clearTimeout(tmr); if(document.activeElement && box.contains(document.activeElement)) document.activeElement.blur(); box.hidden = true; MSG = null; FIM = null; CANC = false; BRANCOS = null; FALHOU = {}; if(C.aoFechar) C.aoFechar(); ler(); }
   box.addEventListener('click', async function(e){
     e.stopPropagation();
-    var b = e.target.closest('[data-ct]'), r; if(!b) return;
+    var b = e.target.closest('[data-ct]'), r, fo = document.activeElement; if(!b) return;
+    /* No iPad o toque num botao pode nao tirar o foco do campo: o ultimo numero se grava aqui. */
+    if(fo && fo.hasAttribute('data-q')){ var bp = sair(fo); if(bp) processa(bp); }
     var k = b.getAttribute('data-ct'), c = (b.getAttribute('data-c') || '').toUpperCase();
     if(k === 'fechar') return fechar();
     if(k === 'mais' || k === 'menos'){ var x = achar(c); if(!x) return; var cq = corpo.querySelector('[data-q="' + CSS.escape(x.codigo) + '"]'), n = Math.max(0, Math.min(999, (parseInt(cq.value, 10) || 0) + (k === 'mais' ? 1 : -1))); cq.value = n; MSG = null; msg(); gravar(c, n); return; }
@@ -129,7 +139,7 @@
     CANC = false; if(OCUP) return; OCUP = true;
     /* O numero que a rede perdeu nao pode virar o de antes, nem zero. */
     if(k === 'terminar' || k === 'zeros'){ await FILA; var fl = Object.keys(FALHOU); if(fl.length){ OCUP = false; return diz('Não gravou: ' + fl.join(', ') + '. Digite de novo antes de terminar.'); } }
-    r = await pedir(k === 'zeros' ? 'terminar' : k, k === 'zeros' ? { brancos:true } : k === 'bipadas' ? { codigo:c } : {});
+    r = await pedir(k === 'zeros' ? 'terminar' : k, k === 'zeros' ? { brancos:true } : k === 'bipadas' ? { codigo:c, sem_numero:(achar(c) || {}).sem_numero } : {});
     OCUP = false;
     if(r.motivo === 'brancos'){ BRANCOS = r.brancos; MSG = null; desenhar(); corpo.lastElementChild.scrollIntoView({ block:'end' }); return; }
     BRANCOS = null;

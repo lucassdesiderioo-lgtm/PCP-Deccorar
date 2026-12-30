@@ -60,6 +60,10 @@ function lista(db){
     .forEach(x => { (m[x.c] = m[x.c] || []).push(x.p != null ? { f:x.f, p:x.p, r:x.c + ' Nº ' + x.n } : { f:x.f }); });
   return m;
 }
+/* ⚠️ QUEM ESTAVA COM PECA NA MAO NA HORA DE DIGITAR FICA NA FOTO (③ REVISAO): so
+   pelas reservas do "Terminei", a peca que voltou a mesa (embalagem cancelada)
+   era tirada da lista, e a pega depois escondia a fantasma. */
+const fotografar = (linhas, presasDe) => { const m = new Set(presasDe(linhas).map(x => x.f)); return linhas.map(x => m.has(x.f) ? Object.assign({ m:1 }, x) : x); };
 const igual = (a, b) => a.map(x => x.f).join() === b.map(x => x.f).join();
 /* As linhas do SKU presas por quem esta embalando agora. */
 function presas(db){ const m = require('./embalagem_reserva').mapa(db); return linhas => linhas.filter(x => m.has(x.f)); }
@@ -82,13 +86,15 @@ function situacao(db){
     FROM skus s LEFT JOIN cor c ON c.codigo=s.cor_codigo`).all().forEach(s => { sk[s.c] = s; });
   base.aberta = { id:a.id, parcial:!!a.parcial, iniciada_em:a.iniciada_em, iniciada_por:a.iniciada_por,
     itens:itens(db, a.id).map(i => { const s = sk[i.codigo] || {}; return { codigo:s.codigo || i.codigo, descricao:s.descricao || '', largura_cm:s.l, altura_cm:s.a, cor:s.cor || '',
-        contado:i.contado, aviso:i.aviso || null, pede_bipe:!!i.pede_bipe && !i.bipado, bipado:!!i.bipado, bipadas:J(i.bipadas).map(x => x.r) }; })
+        contado:i.contado, aviso:i.aviso || null, pede_bipe:!!i.pede_bipe && !i.bipado, bipado:!!i.bipado, bipadas:J(i.bipadas).map(x => x.r),
+        sem_numero:i.pede_bipe ? Math.max(0, i.contado - J(i.bipadas).length) : 0 }; })
       .sort((x, y) => (x.largura_cm || 9999) - (y.largura_cm || 9999) || (x.altura_cm || 9999) - (y.altura_cm || 9999) || x.cor.localeCompare(y.cor) || x.codigo.localeCompare(y.codigo)) };
   return base;
 }
 
 function criar(db, parcial, codigos, quem){
-  const p = pessoa(quem), l = lista(db);
+  const p = pessoa(quem), l = lista(db), pr = presas(db);
+  Object.keys(l).forEach(k => { l[k] = fotografar(l[k], pr); });
   const id = db.prepare('INSERT INTO bancada_contagem (parcial, foto, iniciada_por, iniciada_por_id) VALUES (?,?,?,?)').run(parcial ? 1 : 0, S(l), p.nome, p.id).lastInsertRowid;
   const ins = db.prepare('INSERT INTO bancada_contagem_item (contagem_id, codigo, aviso) VALUES (?,?,?)');
   [...new Set(codigos.map(up))].forEach(c => ins.run(id, c, parcial ? 'Recontar: a contagem anterior não foi aprovada.' : null));
@@ -119,7 +125,7 @@ function contar(db, codigo, qtd, quem){
     if(!i) throw new Recusa(up(codigo) + ' não está nesta contagem.', 404);
     if(typeof qtd !== 'number' || !Number.isInteger(qtd) || qtd < 0 || qtd > 999) throw new Recusa('A quantidade de ' + i.codigo + ' tem que ser um número inteiro, de 0 a 999.');
     db.prepare(`UPDATE bancada_contagem_item SET contado=?, foto=?, bipadas='[]', pede_bipe=0, bipado=0, aviso=NULL, contado_por=?, contado_por_id=?, contado_em=${AGORA} WHERE id=?`)
-      .run(qtd, S(lista(db)[i.codigo] || []), p.nome, p.id, i.id);
+      .run(qtd, S(fotografar(lista(db)[i.codigo] || [], presas(db))), p.nome, p.id, i.id);
     anotar(db, c, quem);
     return situacao(db);
   })();
@@ -155,11 +161,18 @@ function bipar(db, codigo, quem){
     return { bom:true, msg:rot + ' ✓', codigo:t.sku, situacao:situacao(db) };
   })();
 }
-/* "Bipei todas as numeradas deste SKU." */
-function bipadas(db, codigo, quem){
+/* "Bipei todas as numeradas deste SKU." O que sobra do contado e peca SEM numero,
+   e a pessoa confirma quantas sao (③ REVISAO): a numerada esquecida no bipe
+   virava "peca sem numero", e a verdadeira era retirada. */
+function bipadas(db, codigo, semNumero, quem){
   garantirSchema(db);
   const c = exigirAberta(db), i = item(db, c.id, codigo);
   if(!i || !i.pede_bipe) throw new Recusa(up(codigo) + ' não está esperando bipe.', 409);
+  const sem = i.contado - J(i.bipadas).length;
+  if(sem > 0 && semNumero !== sem){
+    const e = new Recusa('Você contou ' + i.contado + ' de ' + i.codigo + ' e bipou ' + J(i.bipadas).length + '. Há mesmo ' + sem + (sem === 1 ? ' persiana' : ' persianas') + ' SEM número na mesa? Se faltou bipar, bipe agora.', 409);
+    e.extra = { motivo:'sem_numero', sem_numero:sem }; throw e;
+  }
   db.prepare('UPDATE bancada_contagem_item SET bipado=1 WHERE id=?').run(i.id); anotar(db, c, quem);
   return situacao(db);
 }
@@ -168,10 +181,10 @@ function bipadas(db, codigo, quem){
 function julgar(db, i, foto, agora, presasDe){
   const n = i.contado, tem = foto.length;
   if(n === tem) return { ok:true };
-  const mexeu = !igual(foto, agora), emMao = presasDe(agora).length;
-  /* A peca na mao de quem embala pode nao ter sido contada. */
-  if(!mexeu && emMao && n < tem && n >= tem - emMao) return { ok:true };
-  if(mexeu || emMao) return { recontar:'Mexeram neste SKU durante a contagem' + (emMao ? ' (há peça sendo embalada: espere terminar)' : '') + '. Conte de novo.' };
+  const mexeu = !igual(foto, agora), emMao = presasDe(agora).length || foto.some(x => x.m);
+  /* A que alguem esta embalando se conta JUNTO (a tela diz). Nao bateu com peca
+     na mao, antes ou agora: nao se sabe se ela foi contada. */
+  if(mexeu || emMao) return { recontar:'Mexeram neste SKU durante a contagem. Conte de novo' + (emMao ? ', junto com a que está sendo embalada, ou espere terminar' : '') + '.' };
   const b = J(i.bipadas), haSerie = !!db.prepare('SELECT 1 FROM persiana WHERE UPPER(sku)=? LIMIT 1').get(i.codigo);
   if(haSerie && n > 0 && !i.bipado) return { bipar:true };
   /* As numeradas bipadas estao dentro do contado — inclusive a que nao pode entrar. */
@@ -209,7 +222,7 @@ function terminar(db, confirmaBrancos, quem){
     }
     /* O SKU a recontar perde a foto do comeco: em branco outra vez, a lista que
        vale e a de agora, senao ele pediria recontagem para sempre. */
-    if(recontar.length){ recontar.forEach(k => { ini[k] = l[k] || []; }); db.prepare('UPDATE bancada_contagem SET foto=? WHERE id=?').run(S(ini), c.id); }
+    if(recontar.length){ recontar.forEach(k => { ini[k] = fotografar(l[k] || [], pr); }); db.prepare('UPDATE bancada_contagem SET foto=? WHERE id=?').run(S(ini), c.id); }
     anotar(db, c, quem);
     if(bipar.length || recontar.length) return { aguardando:0, bipar, recontar, situacao:situacao(db) };
 
@@ -253,6 +266,8 @@ function pendentes(db, quem){
     itens:itens(db, c.id).filter(i => i.estado === 'aguardando').sort((a, b) => a.codigo.localeCompare(b.codigo)).map(i => { const d = J(i.diferenca), t = tot(d);
       return { codigo:i.codigo, lista:d.lista, contado:d.contado, saem:t.saem, entram:t.entram, sem_numero_entram:Math.max(0, d.antigas),
         series_saem:d.series_saem.map(x => x.r), series_entram:d.series_entram.map(x => x.r), fora:d.fora,
+        /* peca "sem numero" num SKU com numerada esperando a Revisao: pode ser ela */
+        por_revisar:d.antigas > 0 ? Math.max(0, MONT.porRevisar(db, i.codigo) - d.series_entram.length) : 0,
         /* a peca a mais levada a Revisao no meio-tempo entraria duas vezes */
         revisadas_depois:t.entram && rev ? rev.get(i.codigo, c.terminada_em).n : 0 }; }) })).filter(c => c.itens.length);
 }
