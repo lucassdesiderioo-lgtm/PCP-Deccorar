@@ -558,7 +558,7 @@ module.exports=function(app,db){
       res.status(500).json({erro:'Não deu para devolver a peça à Revisão: '+e.message+' — NADA foi gravado.'});
     }
   });
-  /* A PRIORIDADE DA EMBALAGEM (EMBALAGEM-PRIORIDADE, 23/11/2026): os quatro
+  /* A PRIORIDADE DA EMBALAGEM (EMBALAGEM-PRIORIDADE, 23/11/2026): os tres
      blocos prontos, pelo dono unico (embalagem_prioridade.js). Quem pergunta
      ve a propria reserva como "aqui" e a dos outros como "sendo embalada". */
   app.get('/api/montagem/prioridade',(req,res)=>{

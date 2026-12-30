@@ -26,3 +26,4 @@ parametros:
 - 26/11/2026 — O registro da regra "fechar vencidos só até ontem" passou a dizer que ela está em uso e foi conferida (desde 28/10/2026). Nada mudou no que a tela faz.
 - 28/12/2026 — O fechamento das caixas que saíram sem conferência ganhou uma opção: quando o saldo da persiana já foi ajustado depois da impressão da etiqueta, a caixa é fechada sem baixar o estoque de novo. A contagem pelo Inventário não entra nisso, porque ela já conta a caixa impressa.
 - 30/12/2026 — Desfazer um "Tirar da fila" é recusado quando uma contagem da mesa da Embalagem já devolveu a peça à lista.
+- 30/12/2026 — A contagem da mesa da Embalagem, que pode devolver à lista a peça tirada aqui, está no ar.
