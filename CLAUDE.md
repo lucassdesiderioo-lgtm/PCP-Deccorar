@@ -1089,7 +1089,7 @@ encerra, consome a `fila`, soma **+1** e abate a ordem do dia.
 > RESERVADA PARA QUEM EMBALA (23/11/2026)** — spec `EMBALAGEM-PRIORIDADE`, cartões
 > R-EMB-12 e R-EMB-13, seis linhas em `docs/DECISOES.md`. O que parece bug e não é:
 > - ⚠️ **a lista são três blocos desde 30/12/2026** (o roxo, Devolução, saiu: AJUSTE, linha em
->   `docs/DECISOES.md`; construído, falta subir): a peça de devolução soma no cartão da
+>   `docs/DECISOES.md`; no ar desde 30/12/2026, PR #430): a peça de devolução soma no cartão da
 >   **Reposição** do SKU, que diz *"1 de devolução"*. Por dentro o modo `devolucao` continua,
 >   e não é sobra: ela não baixa material (§24), volta do defeito direto à fila e é a última
 >   que o bipe final consome. A resposta manda `devolucao:[]` só para a página antiga em cache;
@@ -7177,7 +7177,7 @@ O que parece bug e não é:
 > - sem internet nenhuma o bipe não fica guardado: a tela avisa.
 > **Rode `node teste_bancada_fila_tela.js` (49, num Chromium; sem navegador diz
 > PULADO) ao mexer no `bancada_producao.js`**, e `node teste_bancada_tela.js`.
-> ⚠️ Construído, falta subir. **Depois do deploy, recarregue os
+> ✅ No ar desde 30/12/2026 (PR #428): o dono disse *"Deploy deu certo"*. **Depois do deploy, recarregue os
 > tablets da 107, 108 e 110**: a página antiga continua perdendo o bipe. Ainda não
 > provado com o leitor na rede da fábrica.
 
