@@ -57,3 +57,4 @@ parametros: kit_codigo = Código do kit de instalação, emb_minimo_seg = Tempo 
 - 30/12/2026 — A contagem da mesa ainda não foi usada na fábrica: confira a lista desta tela com a mesa depois da primeira aprovação.
 - 30/12/2026 — A contagem da mesa da Embalagem está no ar.
 - 30/12/2026 — O bloco roxo "Devolução" saiu. A peça que veio de devolução aparece na Reposição, somada às outras do mesmo produto, e o cartão diz quantas são de devolução. Embala-se do mesmo jeito.
+- 30/12/2026 — A devolução dentro da Reposição está no ar.
