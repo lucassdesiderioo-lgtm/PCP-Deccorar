@@ -312,7 +312,7 @@
 - **Por quê:** o dono, 30/12/2026: *"o ponto central é a lista da embalagem estar coerente com o que de fato tem"*. A conferência por bipe só tirava, não mostrava o SKU fora da lista e recusava a peça a mais.
 - **Exceções:** **não mexe em saldo** (o +1 é do último bipe) e **não trava ninguém**. Aplica-se a **diferença** (contado − lista na hora em que se digitou), porque a bancada embala até a aprovação; por isso as linhas que saem se contam por **quantidade**, a mais antiga primeiro. **A que alguém está embalando se conta junto** (a tela diz). O SKU que não bateu e cuja lista mudou no meio, ou que tinha peça na mão ao digitar ou ao terminar, reconta; o que bateu não, e o resto segue para a aprovação sem esperar por ele. A que está sendo embalada não sai: o SKU continua esperando. **A numerada nunca revisada não entra** (vai para a Revisão) **nem a já embalada** (somaria +2): bipadas, só se descontam do contado. O que sobra do contado depois dos bipes é peça **sem número**, e a pessoa confirma quantas são. ⚠ **Se uma numerada nunca revisada for declarada "sem número" e aprovada, ela entra**: a 401 só avisa em vermelho ("há N numeradas deste SKU que ainda não passaram pela Revisão"), porque travar recusaria a peça sem número de verdade. Desfazer na 205 um "Tirar da fila" que a contagem já devolveu é recusado. A peça a mais entra como reposição (não abate a ordem do dia) e guarda `fila.contagem_id`; é a única exceção da R-EMB-02, e a tela avisa quem aprova para conferir se foi revisada. A contagem nova vale no lugar da que esperava, SKU a SKU, só no "Terminei". Na recontagem, branco não vale zero.
 - **Teste que trava:** `teste_contagem_bancada.js` (85) e `teste_bancada_tela.js` (62).
-- **Status:** construída em 30/12/2026, falta subir.
+- **Status:** construída em 30/12/2026, falta subir; ainda não provado com dado real.
 
 ---
 
@@ -596,9 +596,9 @@ Ficam aqui para virar trabalho, e não esquecimento.
 - ❌ Fazer a embalagem em modo teste consumir a fila REAL — era a dívida 1c, e a
   peça de verdade sumia quando os testes eram apagados (§4, armadilha #26)
 - ❌ Deixar a persiana embalar sem a linha dela na fila, ou criar uma liberação
-  "só desta vez": sem exceção, a peça é revisada de novo (R-EMB-02, 21/11/2026)
+  "só desta vez": sem exceção além da contagem da mesa aprovada (R-BAN-04), a peça é revisada de novo (R-EMB-02, 21/11/2026)
 - ❌ Tirar da fila uma peça que existe "para limpar": ela deixa de poder ser
-  embalada até ser revisada de novo (R-EMB-02)
+  embalada até ser revisada de novo ou entrar por uma contagem da mesa aprovada (R-BAN-04) (R-EMB-02)
 - ❌ Criar um campo separado para o código de barras da etiqueta do kit: ele é
   sempre o **Código do kit** salvo, senão o impresso e o bipe divergem (§4)
 - ❌ Decidir "cabe na etiqueta?" contando caracteres: 16 letras estreitas cabem
