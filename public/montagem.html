@@ -250,6 +250,9 @@ function desenhar(){
   const cur=emb?String(emb.codigo).toUpperCase():null;
   let h='', fx='';
   const L=p.dia.linhas;
+  /* O "EMBALANDO AGORA" acende só no cartão de cima do SKU: ele pode estar no
+     vermelho, no pedido de hoje e na reposição ao mesmo tempo. */
+  const visto={};
   if(L.length){
     /* SÓ O TRABALHO DA EMBALAGEM (decisão do dono, 24/11/2026): o número
        grande é quanto embalar agora; nada de estoque nem de produção. */
@@ -259,16 +262,16 @@ function desenhar(){
     const GR=p.dia.grupos&&p.dia.grupos.length?p.dia.grupos:null;
     const cima=topoGrupos(GR,fp);
     h+='<div class="bloco b1"><div class="bh">1 · DO DIA — EMBALAR PRIMEIRO<span class="bd">faltam embalar <b>'+fe+'</b> '+(fe===1?'peça':'peças')+' do dia'+(fp&&!GR?' ('+fp+' para '+esc(rot)+')':'')+cima+'</span></div>';
-    const visto={};
     if(GR) GR.forEach(function(g){ h+='<div class="gt">'+tituloGrupo(g,p)+'</div><div class="gd">'; g.linhas.forEach(function(d){ h+=linhaVermelha(d,p,cur,g,!visto[d.codigo]); visto[d.codigo]=1; }); h+='</div>'; });
-    else h+='<div class="gd">'+L.map(function(d){ return linhaVermelha(d,p,cur); }).join('')+'</div>';
+    else h+='<div class="gd">'+L.map(function(d){ visto[d.codigo]=1; return linhaVermelha(d,p,cur); }).join('')+'</div>';
     h+='</div>';
   }
   function bloco(cls,titulo,lista,motivo){
     if(!lista.length) return '';
     return '<div class="bloco '+cls+'"><div class="bh">'+titulo+'</div><div class="gd">'+lista.map(function(x){
-      return cartao({ codigo:x.codigo, medida:x.medida, cor:x.cor, agora:cur===x.codigo,
-        selos:(cur===x.codigo?'<span class="selo">EMBALANDO AGORA</span>':''),
+      const agora=cur===x.codigo&&!visto[x.codigo]; visto[x.codigo]=1;
+      return cartao({ codigo:x.codigo, medida:x.medida, cor:x.cor, agora:agora,
+        selos:(agora?'<span class="selo">EMBALANDO AGORA</span>':''),
         n:x.aqui, rot:'aqui', detalhe:[motivo(x),sendoTxt(x).replace(/^ · /,'')].filter(Boolean).join(' · ') });
     }).join('')+'</div></div>';
   }
@@ -278,11 +281,14 @@ function desenhar(){
   h+=bloco('b3','3 · REPOSIÇÃO — pela falta do estoque',p.reposicao,x=>(x.falta==null?'reposição':(x.falta>0?'abaixo do alvo em '+x.falta:'estoque no alvo'))+(x.devolucoes?' · '+x.devolucoes+' de devolução':''));
   h+=bloco('b5','Kit e acessório',p.outros,()=>'');
   if(!h) h='<div class="bloco"><div style="color:var(--muted);font-size:14px">Nada aguardando. A revis&atilde;o ainda n&atilde;o liberou pe&ccedil;as.</div></div>';
-  /* As faixas do topo da lista (F6, F7, F8). */
+  /* As faixas do topo da lista (F6, F7, F8). Elas apontam o primeiro bloco que
+     TEM peça livre para embalar (o cartão "0 aqui" está com outra pessoa). */
+  const tem=l=>l.some(x=>x.aqui>0);
+  const onde=tem(p.hoje)?'o bloco 2':tem(p.reposicao)?'o bloco 3, a Reposição':tem(p.outros)?'kit e acessório':null;
   const ln=NOVA&&linhaDia(NOVA);
   if(ln && ln.aqui) fx='<div class="faixa nova"><span class="selo" style="margin:0 8px 0 0">NOVA</span><span class="ft1">Chegou da Revisão uma peça do dia</span><div class="ft2"><b style="font-family:ui-monospace,monospace">'+esc(ln.codigo)+'</b> — '+vendasDia(ln,PRIO)+' esperando. Ela está no bloco vermelho.</div></div>';
-  else if(semDiaAqui) fx='<div class="faixa esp"><div class="ft1">Nenhuma peça do dia para embalar agora</div><div class="ft2">Embale o bloco 2. Quando uma peça do dia sair da Revisão, ela aparece em cima.</div></div>';
-  else if(p.dia.todas) fx='<div class="faixa feito"><div class="ft1">Todas as '+p.dia.m+' vendas de hoje'+(p.dia.m_proxima?' e de '+esc(proxRot(p)):'')+' têm peça ✓</div><div class="ft2">A prioridade agora é o bloco 2. Se entrar venda nova de hoje sem peça, o vermelho volta aqui em cima.</div></div>';
+  else if(semDiaAqui) fx='<div class="faixa esp"><div class="ft1">Nenhuma peça do dia para embalar agora</div><div class="ft2">'+(onde?'Embale '+onde+'.':'Não há outra peça livre para embalar.')+' Quando uma peça do dia sair da Revisão, ela aparece em cima.</div></div>';
+  else if(p.dia.todas) fx='<div class="faixa feito"><div class="ft1">Todas as '+p.dia.m+' vendas de hoje'+(p.dia.m_proxima?' e de '+esc(proxRot(p)):'')+' têm peça ✓</div><div class="ft2">'+(onde?'A prioridade agora é '+onde+'.':'Não há outra peça livre para embalar.')+' Se entrar venda nova de hoje sem peça, o vermelho volta aqui em cima.</div></div>';
   document.getElementById('faixa').innerHTML=fx;
   document.getElementById('filaLista').innerHTML=h;
 }

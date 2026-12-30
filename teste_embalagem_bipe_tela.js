@@ -201,6 +201,38 @@ async function lados(browser, nome, tela, opts){
   await t.ctx.close();
 }
 
+/* A FAIXA APONTA O PRIMEIRO BLOCO QUE TEM PEÇA, e o "EMBALANDO AGORA" acende só
+   no cartão de cima do SKU (CONSERTO de 30/12/2026). */
+async function faixaESelo(browser){
+  const AP = { viewport:{ width:1024, height:768 }, hasTouch:true };
+  const x = (codigo, aqui, sendo) => ({ codigo, medida:'1,40 × 1,60', cor:'CINZA', aqui, sendo:sendo || [], ids:[aqui ? 7 : 8], falta:1, ordem_pede:1, devolucoes:0 });
+  const dia = todas => ({ linhas:[], grupos:[], m:3, todas, faltam_embalar:0 });
+  const P = (todas, hoje, reposicao, outros) => ({ hoje:'2026-12-18', proxima:PRIO_CHEIA.proxima, dia:dia(todas), hoje, reposicao, devolucao:[], outros, so_reservadas:[] });
+  const sit = [
+    ['com o bloco 2', [x(SKU,1)], [x('BKREPO',1)], [], /bloco 2/, /bloco 3|kit e acess/i],
+    ['bloco 2 vazio, com Reposição', [], [x('BKREPO',1)], [x('KIT32',1)], /bloco 3, a Reposição/, /bloco 2/],
+    ['Reposição toda com outra pessoa, com kit', [], [x('BKREPO',0,['Rui'])], [x('KIT32',1)], /kit e acessório/i, /bloco [23]/],
+    ['sem nada livre', [], [x('BKREPO',0,['Rui'])], [], /não há outra peça/i, /bloco [23]/],
+  ];
+  await Promise.all(sit.flatMap(s => [false, true].map(async todas => {
+    const t = await abrir(browser, AP, P(todas, s[1], s[2], s[3])), f = await t.p.textContent('#faixa');
+    ok('faixa ' + (todas ? 'verde' : 'amarela') + ' · ' + s[0] + ': aponta o que tem peça', s[4].test(f) && !s[5].test(f), f);
+    await t.ctx.close();
+  })));
+  const conta = async (nome, prio, cls) => {
+    const t = await abrir(browser, AP, prio);
+    await t.p.evaluate(c => { emb = { codigo:c, seg:0 }; desenhar(); }, SKU);
+    const m = await t.p.evaluate(c => { const q = [...document.querySelectorAll('.cd')].filter(e => e.textContent.includes(c)), a = q.filter(e => e.classList.contains('agora'));
+      return { cartoes:q.length, agora:a.length, selos:(document.getElementById('filaLista').textContent.match(/EMBALANDO AGORA/g) || []).length, bloco:a[0] ? a[0].closest('.bloco').className : '' }; }, SKU);
+    ok('selo · ' + nome + ': dois cartões, e só o de cima acende', m.cartoes === 2 && m.agora === 1 && m.selos === 1 && m.bloco.includes(cls), m);
+    await t.ctx.close();
+  };
+  const D = Object.assign({}, DIA[0], { codigo:SKU }), dv = g => Object.assign({ linhas:[D], m:1, todas:false, faltam_embalar:1 }, g);
+  await conta('Pedido de hoje e Reposição', P(true, [x(SKU,1)], [x(SKU,1)], []), 'b2');
+  await conta('vermelho com coleta e Reposição', Object.assign(P(false, [], [x(SKU,1)], []), { dia:dv({ grupos:[{ tipo:'coleta', inicio:'08:45', fim:'10:45', faltam_embalar:1, linhas:[D] }] }) }), 'b1');
+  await conta('vermelho sem grupos e Reposição', Object.assign(P(false, [], [x(SKU,1)], []), { dia:dv({ grupos:[] }) }), 'b1');
+}
+
 (async () => {
   let browser;
   try { browser = await pw.chromium.launch(); }
@@ -209,6 +241,8 @@ async function lados(browser, nome, tela, opts){
     await caso(browser, 'iPad (gen 7) landscape', 'Enter');
     await caso(browser, 'iPad (gen 7)', 'Enter');
     await caso(browser, 'iPad (gen 7) landscape', 'Tab');
+    console.log('\n── a faixa e o selo ──');
+    await faixaESelo(browser);
     console.log('\n── os dois lados, como a 101 (ao mesmo tempo) ──');
     await Promise.all([
       lados(browser, 'computador 1440', { viewport:{ width:1440, height:800 } }),
