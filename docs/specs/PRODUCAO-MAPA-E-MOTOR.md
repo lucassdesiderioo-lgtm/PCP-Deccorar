@@ -536,7 +536,8 @@ cliente. Numa devolução, bipa-se o saco e vê-se a história inteira daquela p
 
 1. **A Embalagem só embala a persiana revisada**, pela etiqueta numerada dela, e consome
    a linha dela na fila. O SKU comum fica para a peça antiga (§14.7).
-2. **Conferir a bancada**: na 101 e na 102, bipa-se o que existe; o que não foi achado o
+2. **Conferir a bancada** (⚠ desde 30/12/2026 só na 101: na 102 a mesa se conta por SKU, spec
+   `CONTAGEM-DA-BANCADA`): na 101 e na 102, bipa-se o que existe; o que não foi achado o
    Supervisor tira da lista na 401, com motivo. Não mexe em saldo, não trava ninguém.
    O Supervisor também cancela a montagem ou o corte largado aberto.
 3. **A Revisão mostra as montadas** que esperam no carrinho.
